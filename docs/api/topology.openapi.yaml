@@ -34,6 +34,8 @@ tags:
     description: Single point of failure detection
   - name: risks
     description: Aggregated risk findings across cycles, SPOFs, orphans, and drift
+  - name: span-intake
+    description: Status of the OTLP Intake of the tenant (5.9)
   - name: health
     description: Liveness and readiness probes
 
@@ -328,6 +330,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SpofsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /span-intake/status:
+    get:
+      summary: Status of the span intake of the tenant
+      description: |
+        `lastSpanAt` is the time of the last ingested batch of the tenant, stored at most one time per minute
+        (null when no span came in). `observedEdgeCount` counts the live observed edges. `unresolvedServiceCount`
+        counts the open unresolved span services. Any authenticated user of the tenant can read it, guests
+        included. The endpoint runs three fixed queries.
+      operationId: getSpanIntakeStatus
+      tags: [span-intake]
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The intake status
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpanIntakeStatusResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -887,6 +915,27 @@ components:
           items:
             type: string
             format: uuid
+
+    SpanIntakeStatusResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponse"
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [lastSpanAt, observedEdgeCount, unresolvedServiceCount]
+              properties:
+                lastSpanAt:
+                  type: [string, "null"]
+                  format: date-time
+                observedEdgeCount:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                unresolvedServiceCount:
+                  type: integer
+                  format: int64
+                  minimum: 0
 
     RisksResponse:
       allOf:

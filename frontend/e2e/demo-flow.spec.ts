@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-import { expect, test } from '@playwright/test'
+import { expect, request as playwrightRequest, test } from '@playwright/test'
 import { Client } from 'pg'
 
 import { runInfoPath } from './global-setup'
 import { waitForGraphSettled } from './graph'
 
 const dbUrl = process.env.E2E_DB_URL ?? 'postgresql://cartogra:cartogra@localhost:5436/cartogra'
-const otlpTracesUrl = process.env.E2E_OTLP_TRACES_URL ?? 'http://localhost:4318/v1/traces'
+const otlpTracesUrl = process.env.E2E_OTLP_TRACES_URL ?? 'http://localhost:8080/api/otlp/v1/traces'
 
 async function lookupE2eTenantId() {
   const { orgName } = JSON.parse(await readFile(runInfoPath, 'utf8')) as { orgName: string }
@@ -33,7 +33,7 @@ function uniqueName(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`
 }
 
-test('register services, declare a dependency, and see it on the graph', async ({ page, request }) => {
+test('register services, declare a dependency, and see it on the graph', async ({ page }) => {
   const upstreamService = uniqueName('checkout')
   const downstreamService = uniqueName('payments')
   const thirdService = uniqueName('ledger')
@@ -246,8 +246,14 @@ test('register services, declare a dependency, and see it on the graph', async (
   await page.getByRole('radio', { name: 'Observed' }).click()
   await expect(page.getByText(/no observed dependencies yet/i)).toBeVisible()
 
-  // Feed one CLIENT span through the real collector -> Kafka -> Topology path. The span carries
-  // its own cartogra.tenant.id, which the collector's `insert` leaves alone.
+  // Feed one CLIENT span through the gateway -> Kafka -> Topology path. The gateway authenticates the
+  // `spans:write` key and overwrites cartogra.tenant.id with the tenant of the key.
+  const keyResponse = await page.request.post('/api/v1/registry/api-keys', {
+    data: { name: uniqueName('e2e-demo-otlp'), scopes: ['spans:write'] },
+  })
+  expect(keyResponse.status(), await keyResponse.text()).toBe(201)
+  const otlpKeyBody = (await keyResponse.json()) as { data: { id: string; key: string } }
+  const otlpKey = otlpKeyBody.data.key
   const spanTemplate = await readFile(path.join(import.meta.dirname, 'fixtures', 'client-peer-service.json'), 'utf8')
   const spanPayload = spanTemplate
     .replaceAll('__TENANT__', await lookupE2eTenantId())
@@ -255,13 +261,21 @@ test('register services, declare a dependency, and see it on the graph', async (
     .replaceAll('__TARGET__', downstreamService)
     .replaceAll('__TRACE__', hexId(16))
     .replaceAll('__CLIENT_SPAN__', hexId(8))
-  const otlpResponse = await request.post(otlpTracesUrl, {
-    data: spanPayload,
-    headers: { 'Content-Type': 'application/json' },
-  })
-  expect(otlpResponse.ok()).toBe(true)
+  // A clean context sends no session cookie, so the key is the only credential.
+  const sender = await playwrightRequest.newContext()
+  try {
+    const otlpResponse = await sender.post(otlpTracesUrl, {
+      data: spanPayload,
+      headers: { 'Content-Type': 'application/json', 'X-Cartogra-Api-Key': otlpKey },
+    })
+    expect(otlpResponse.status(), await otlpResponse.text()).toBe(200)
+  } finally {
+    await sender.dispose()
+    // Revoke the key: the e2e database persists, and active keys count against max_api_keys of the plan.
+    await page.request.delete(`/api/v1/registry/api-keys/${otlpKeyBody.data.id}`)
+  }
 
-  // Collector batch (<=5s) + debounced MV refresh (<=5s): toggle until the observed edge is drawn.
+  // Kafka consume + debounced MV refresh (<=5s): toggle until the observed edge is drawn.
   await expect(async () => {
     await page.getByRole('radio', { name: 'Declared' }).click()
     await page.getByRole('radio', { name: 'Observed' }).click()

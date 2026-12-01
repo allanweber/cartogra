@@ -42,4 +42,15 @@ describe('ApiKeyCreateDialog', () => {
     expect(parsed.getHours()).toBe(23)
     expect(parsed.getMilliseconds()).toBe(999)
   })
+
+  it('sends the fixed scope', () => {
+    render(<ApiKeyCreateDialog open onOpenChange={() => {}} onCreated={() => {}} fixedScope="spans:write" />)
+    expect(screen.queryByLabelText('ci:check')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('spans:write')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'e2e-otel' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create key' }))
+
+    expect(mutate).toHaveBeenCalledTimes(1)
+    expect(mutate.mock.calls[0][0].scopes).toEqual(['spans:write'])
+  })
 })

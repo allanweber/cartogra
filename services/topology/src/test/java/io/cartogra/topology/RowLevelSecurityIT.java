@@ -49,6 +49,12 @@ class RowLevelSecurityIT extends AbstractTopologyIT {
     }
 
     @Test
+    void theSpanIntakeStatsSeeOnlyTheBoundTenant() {
+        RlsChecks.assertIsolatesTenants(jdbc, "span_intake_stats",
+                "INSERT INTO span_intake_stats (tenant_id, last_span_at) VALUES (?, now())");
+    }
+
+    @Test
     void theAppRoleRefreshesTheGraphViewForAllTenantsWithoutAScope() {
         UUID tenantA = UUID.randomUUID();
         UUID tenantB = UUID.randomUUID();

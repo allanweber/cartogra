@@ -6,9 +6,24 @@ import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node'
 
 export interface TracingConfig {
   serviceName: string
-  tenantId: string
   namespace: string
   otlpEndpoint: string
+  /** A spans:write key of the tenant. The gateway sets the tenant from the key (ADR-0035). */
+  apiKey: string
+}
+
+export interface ExporterOptions {
+  url: string
+  headers: Record<string, string>
+}
+
+/** Returns null when there is no API key: the gateway refuses spans without a key. */
+export function exporterOptions(config: Pick<TracingConfig, 'otlpEndpoint' | 'apiKey'>): ExporterOptions | null {
+  if (!config.apiKey) return null
+  return {
+    url: `${config.otlpEndpoint.replace(/\/$/, '')}/v1/traces`,
+    headers: { 'X-Cartogra-Api-Key': config.apiKey },
+  }
 }
 
 export interface Tracing {
@@ -21,15 +36,15 @@ export interface Tracing {
   shutdown: () => Promise<void>
 }
 
-export function startTracing(config: TracingConfig): Tracing {
-  const exporter = new OTLPTraceExporter({ url: `${config.otlpEndpoint.replace(/\/$/, '')}/v1/traces` })
+export function startTracing(config: TracingConfig, warn: (message: string) => void = console.warn): Tracing {
+  const options = exporterOptions(config)
+  if (!options) warn('ACME_OTLP_API_KEY is not set: no spans are sent. Create a spans:write key in Cartogra.')
   const provider = new NodeTracerProvider({
     resource: resourceFromAttributes({
       'service.name': config.serviceName,
       'service.namespace': config.namespace,
-      'cartogra.tenant.id': config.tenantId,
     }),
-    spanProcessors: [new BatchSpanProcessor(exporter, { scheduledDelayMillis: 1000 })],
+    spanProcessors: options ? [new BatchSpanProcessor(new OTLPTraceExporter(options), { scheduledDelayMillis: 1000 })] : [],
   })
   provider.register()
   const tracer = trace.getTracer('acme-fintech-service')

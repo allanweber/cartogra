@@ -31,7 +31,7 @@ Topology maintains the live dependency graph of all Services within a tenant. It
 ## Core Responsibilities
 
 1. **Dependency CRUD** — create, read, soft-delete declared dependencies
-2. **Observed edge ingestion** — `OtelSpanWorker` consumes raw OTLP/JSON from `cartogra.observability.spans` and upserts observed edges (ADR-0029): `http`/`grpc` from CLIENT↔SERVER spans, `kafka` from PRODUCER/CONSUMER spans joined on the topic name, `db` from CLIENT spans with `db.system` whose DB matches a catalog service
+2. **Observed edge ingestion** — `OtelSpanWorker` consumes raw OTLP/JSON from `cartogra.observability.spans` (written only by the gateway OTLP Intake, ADR-0035) and upserts observed edges (ADR-0029): `http`/`grpc` from CLIENT↔SERVER spans, `kafka` from PRODUCER/CONSUMER spans joined on the topic name, `db` from CLIENT spans with `db.system` whose DB matches a catalog service
 3. **Blast radius computation** — recursive CTE traversal downstream from a given node
 4. **Cycle detection** — recursive CTE looking for back-edges
 5. **Drift detection** — `DriftService` owns the lifecycle: a sweep (one instance at a time, REPEATABLE READ per tenant) compares declared vs. observed pairs and raises *undeclared* (observed within `topology.drift.missing-after`, never declared) or *missing* (declared longer than that, not observed since); users accept/remove/dismiss; dependency changes go through `DependencyService` pair operations
@@ -57,7 +57,8 @@ Cross-context references stored as IDs only — Topology never hydrates a `Servi
 |---|---|
 | `dependencies` | Directional edges; `dependency_type`: declared/observed; `protocol`: http/grpc/kafka/db |
 | `dependency_drifts` | Drift records: `drift_type`: undeclared/missing; `detected_at`/`resolved_at`/`resolved_by`; `resolution`: accepted/removed/dismissed/auto (auto = condition cleared on its own) |
-| `pending_span_links` | Join buffer for span halves (ADR-0029): CLIENT/SERVER halves parked until their partner arrives (`topology.span-links.ttl`, default 5 min), and PRODUCER/CONSUMER endpoints per (topic, kind, service), kept for `topology.span-links.messaging-ttl` (default 24 h); expired rows deleted by `PendingSpanLinkReaperScheduler` every `topology.span-links.reap-interval` |
+| `pending_span_links` | Join buffer for span halves (ADR-0029): CLIENT/SERVER halves parked until their partner arrives (`topology.span-links.ttl`, default 24 h, so that customers who send a few times a day still get edges), and PRODUCER/CONSUMER endpoints per (topic, kind, service), kept for `topology.span-links.messaging-ttl` (default 24 h); expired rows deleted by `PendingSpanLinkReaperScheduler` every `topology.span-links.reap-interval` |
+| `span_intake_stats` | One row per tenant: `last_span_at`, set by each ingested batch (also one with only skipped spans) when the stored value is more than one minute old. RLS like the other tenant tables |
 | `unresolved_span_services` | Unknown `peer.service` names from spans, capped per tenant (`topology.span-links.max-unresolved-per-tenant`); `seen_count`/`last_seen_at`; soft-deleted with `resolution`: dismissed/registered and `resolved_by` |
 | `graph_nodes` | Local projection of Registry services (`GraphNodeEventConsumer` — [1.1]); one row per (tenant_id, service_id), soft-deleted on `service.deleted` |
 | `processed_events` | Consumer-side idempotency ledger, keyed `(tenant_id, event_id)` — a replayed envelope is a no-op |
@@ -82,6 +83,7 @@ Implemented: dependency CRUD, graph read (`[1.1]`–`[1.3]`), blast radius (`[2.
 | GET | `/api/v1/topology/spofs` | Fan-in ≥ tenant-configurable threshold (default 5); severity escalates to CRITICAL for CRITICAL-tier or orphan services; threshold + rationale ship in the payload — [2.4] |
 | GET | `/api/v1/topology/unresolved-span-services` | Live unresolved span services, sorted by `seen_count` desc, paginated (`limit` ≤ 200, `offset`) — [3.6] |
 | POST | `/api/v1/topology/unresolved-span-services/{id}/dismiss` | Soft delete, sticky (never re-recorded from spans); any tenant user, recorded in `resolved_by`; already resolved 409 `UNRESOLVED_SPAN_SERVICE_ALREADY_RESOLVED` — [3.6] |
+| GET | `/api/v1/topology/span-intake/status` | `lastSpanAt` (null when no span came in), `observedEdgeCount` (live observed edges), `unresolvedServiceCount` (open unresolved span services); any tenant user, guests included; three fixed queries — [5.9] |
 | GET | `/api/v1/topology/risks` | Paginated SPOF + cycle + drift + orphan findings, severity-sorted — [2.5] |
 
 ---
@@ -93,7 +95,7 @@ Implemented: dependency CRUD, graph read (`[1.1]`–`[1.3]`), blast radius (`[2.
 | Topic | Source | Action |
 |---|---|---|
 | `cartogra.registry.service.changed` | Registry | By `event_type`: `service.registered` creates the node (no-op if it exists); `service.updated` refreshes node metadata, including `team_id`/`tier` (orphan risk and SPOF severity — ADR-0028); `service.deleted` soft-deletes the node and all its edges. Failures go to `cartogra.registry.service.changed.dlq` |
-| `cartogra.observability.spans` | OTel Collector | Raw OTLP/JSON, not an `EventEnvelope`; upsert observed edges; unattributable records go to `cartogra.observability.spans.dlq` (ADR-0029) |
+| `cartogra.observability.spans` | Gateway (OTLP Intake, ADR-0035) | Raw OTLP/JSON, not an `EventEnvelope`; upsert observed edges; unattributable records go to `cartogra.observability.spans.dlq` (ADR-0029) |
 
 **Produced:**
 
@@ -116,7 +118,7 @@ Other lifecycle events are deferred to Phase 7 (roadmap 7.7) until a consumer ex
 | Neighbour | Relationship | Notes |
 |---|---|---|
 | Service Catalog (Registry) | Downstream (Conformist) | Consumes registry lifecycle events; references service IDs only. `team_id`/`tier` from those same events also feed orphan risk and SPOF severity (ADR-0028) — no separate topic. Additionally calls Registry's internal `POST /internal/services/access` synchronously (direct service-to-service, bypasses the Gateway) to authorize declared-dependency mutations — "is this user a member of the team owning this service?" — fail closed on error — [1.2] |
-| OTel Collector | Downstream (Conformist) | Consumes its OTLP/JSON span export; Ingestion is not on this path |
+| Gateway | Downstream (Conformist) | Consumes the minimised OTLP/JSON records of the OTLP Intake; the tenant comes from the `spans:write` key; Ingestion is not on this path |
 | Intelligence | Upstream (Customer/Supplier) | Produces graph + drift + cycle events |
 | Identity & Access (Gateway) | Conformist | Receives proxied requests with `X-Tenant-Id` |
 | Shared Kernel | Shared Kernel | `EventEnvelope`, `ApiResponse`, `ErrorCodes` |
@@ -128,5 +130,6 @@ Other lifecycle events are deferred to Phase 7 (roadmap 7.7) until a consumer ex
 - ADR-0001 — PostgreSQL + recursive CTEs (no graph database)
 - ADR-0016 — OTel span worker ingestion path — **superseded by ADR-0029**
 - ADR-0029 — Observed edges from OTel spans: raw OTLP topic, tenant stamping, span-id join fallback
+- ADR-0035 — Trusted OTLP intake in the gateway: the tenant comes from the API key (amends ADR-0029 point 2)
 - ADR-0027 — Topology consumes Registry `ownership-changed` events for orphan risk (chosen over a client-side merge) — **superseded by ADR-0028**
 - ADR-0028 — Topology reads `graph_nodes.team_id` directly for orphan risk (no new topic needed; the existing lifecycle sync already carries it)

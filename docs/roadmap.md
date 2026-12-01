@@ -138,6 +138,8 @@ No user-facing value. It exists because the next phases are unverifiable without
 - Declared versus observed dependencies: the gap between them *is* the product. (article)
 - Turning OTel spans into graph edges: peer resolution, sampling, and what you deliberately throw away. (deep dive)
 - Drift as a workflow, not an alert. (short post)
+- An ADR reversed before it was built: ADR-0027 to ADR-0028. (short post)
+- Kafka edges join on the topic name, and never forget. (short post)
 
 ---
 
@@ -160,6 +162,8 @@ No user-facing value. It exists because the next phases are unverifiable without
 - Guest mode without an anonymous auth path. (short post)
 - Seed data as product storytelling: designing a fake company that shows real value. (article)
 - The demo link itself, with the three questions it answers. (launch-ish post)
+- Why the core stays Apache 2.0, and where the money comes from (ADR-0031). (article)
+- We called it a demo, so we accepted demo risks: production on one node (ADR-0032). (article)
 
 ---
 
@@ -187,8 +191,8 @@ Stories are listed in execution order; numbers are kept stable for their issues,
   *Acme test:* ✅ on `Acme-cartogra/ledger-service`, a PR that removes a path fails the Action (1 breaking change, 12 affected consumers), and a PR that adds a path passes.
 - [x] **5.7 — Notifications on breaking checks.** Contract owns `notification_rules` + `notification_log` and sends to Slack, Teams, and email from one tenant rule with an optional Service scope. A breaking check returns before a virtual thread sends to every matching enabled rule. Each try writes a log row, with three tries and waits of 1 s and 2 s. Slack and Teams receive one text payload; Contract sends email directly to Resend. Rule changes are audited with no destination value. The settings page replaces the notifications stub with rules, attempts, and a test button. No Kafka topic carries a check result.
   *Acme test:* n/a: needs a real Slack webhook; an IT covers delivery against a stub server.
-- [ ] **5.9 — Trusted OTLP intake.** A gateway OTLP/HTTP endpoint `POST /v1/otlp/traces`, authenticated by `X-Cartogra-Api-Key` with a new scope `spans:write`. The gateway overwrites `cartogra.tenant.id` from the key and forwards to the collector; once it exists the collector stops accepting unauthenticated external traffic. This story drops the per-tenant `CARTOGRA_TENANT_ID` collector env var (still set in `values-production.yaml`), and the in-cluster Acme pods send through the gateway too. Settings → SCM Configuration → OpenTelemetry card (currently an inactive placeholder, `settings.connections.tsx`): create/revoke a `spans:write` key (hashed, shown once), show the endpoint URL and a copy-paste snippet (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS=X-Cartogra-Api-Key=<key>`), and status — last span received, edges created, quarantined count — read from a per-tenant stats row topology persists (the `cartogra.spans.*` counters carry no tenant). Depends on 5.5.
-  *Acme test:* ❌ add an `ACME_OTLP_HEADERS` option so pods send through the gateway with an API key.
+- [ ] **5.9 — Trusted OTLP intake.** A gateway OTLP/HTTP endpoint `POST /api/otlp/v1/traces` (so `OTEL_EXPORTER_OTLP_ENDPOINT=<origin>/api/otlp` works), authenticated by `X-Cartogra-Api-Key` with a new scope `spans:write` (ADR-0035, amends ADR-0029). The gateway decodes protobuf or JSON (gzip or none) with hard size limits, rejects a broken request with 400, keeps only the attributes that Topology reads, sets `cartogra.tenant.id` from the key, and produces to Kafka. The gateway is the only writer of the spans topic: the collector loses its Kafka exporter, and `CARTOGRA_TENANT_ID` goes away from compose, Helm, and `values-production.yaml`. The Intake Limit is one token bucket for each tenant, shared by all its keys, from the plan (Free 100/day, Business 50/s, Enterprise 100/s) with an SQL override on `tenants`. The join wait of span halves becomes 24 h. Settings → Connections → OpenTelemetry card: create/revoke `spans:write` keys (hashed, shown once), a copy-paste snippet (endpoint, header, 1% parent-based sampling), and status — last span (`span_intake_stats` in Topology), observed edge count, unknown service names, and the plan limit. The in-cluster Acme pods send through the gateway with `ACME_OTLP_API_KEY`; after the deploy, an admin creates the key and seals it as `acme-otlp` (manual step, `deployment.md` section 13). Depends on 5.5.
+  *Acme test:* ❌ the Acme pods read the key from the Secret file `acme-otlp` (`ACME_OTLP_API_KEY_FILE`) and send through the gateway; `verify` must assert that observed edges come in.
 
 **Demo:** open a PR that deletes a required field; CI fails with the affected consumers named; Slack shows it.
 
@@ -220,6 +224,12 @@ Stories are listed in execution order; numbers are kept stable for their issues,
 - Hashing and scoping tenant API keys. (short post)
 - Shipping a GitHub Action that blocks a merge on your own API. (article)
 - Screen recording: PR blocked, affected consumers named. (video)
+- Six months of row-level security that protected nothing (audit F7). (article)
+- An 8 KiB request held 208 MiB of heap: trusted OTLP intake (5.9). (deep dive)
+- Kafka orders only within a topic: one topic for each entity (5.10). (short post)
+- A lost event is a permanent error: the transactional outbox (5.4). (article)
+- Notifications without a Kafka topic (5.7). (short post)
+- When the spec arrives before its service (5.8). (short post)
 
 ---
 
@@ -326,6 +336,8 @@ A token that lets Cartogra make the GitHub org webhook is not a path: it needs w
 - Tracking tokens and latency per tenant request. (short post)
 - The trust model users need before they believe an AI finding. (article)
 - NL query demo against the live Acme tenant. (video)
+- Endpoint-level consumers: name only the callers of the changed operation (7.6). (short post)
+- v3 is published, v2 is deployed (7.8). (short post)
 
 ---
 
@@ -368,6 +380,8 @@ Triggered by real users, not by a calendar. Before this, Phase 4's single-node k
 - The observability stack that answers "what is broken" in under a minute. (deep dive)
 - Before/after k6 numbers from index and MV tuning. (short post)
 - A real DLQ incident — only if one happens, and only if the write-up is honest. (post)
+- A direct call that skips the gateway is refused (8.4). (short post)
+- Cartogra traces itself (8.9). (short post)
 
 ---
 

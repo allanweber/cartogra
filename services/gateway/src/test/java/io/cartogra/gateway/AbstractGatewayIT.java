@@ -47,7 +47,8 @@ public abstract class AbstractGatewayIT {
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
         .withDatabaseName("cartogra_test")
         .withUsername("cartogra")
-        .withPassword("cartogra");
+        .withPassword("cartogra")
+        .withCommand("postgres", "-c", "max_connections=300");
 
     @SuppressWarnings("resource")
     static final RedisContainer REDIS = new RedisContainer("redis:7-alpine");
@@ -73,6 +74,21 @@ public abstract class AbstractGatewayIT {
     protected static NamedParameterJdbcTemplate superuserJdbc() {
         return new NamedParameterJdbcTemplate(
             new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+    }
+
+    /**
+     * Inserts the tenant row of a key (the key lookup joins the tenant and its plan). Does nothing when the
+     * tenant exists. A null override means the plan value.
+     */
+    protected static void seedTenant(java.util.UUID tenantId, String planSlug, Long requestsPerDayOverride,
+            Integer burstOverride) {
+        superuserJdbc().update("""
+            INSERT INTO tenants (id, tenant_id, name, slug, plan_id, otlp_requests_per_day_override, otlp_burst_override)
+            VALUES (:id, :id, :name, :slug, (SELECT id FROM billing_plans WHERE slug = :plan), :perDay, :burst)
+            ON CONFLICT DO NOTHING
+            """, new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+            .addValue("id", tenantId).addValue("name", "t-" + tenantId).addValue("slug", "t-" + tenantId)
+            .addValue("plan", planSlug).addValue("perDay", requestsPerDayOverride).addValue("burst", burstOverride));
     }
 
     /** Runs the test schema as the superuser: the application role has DML grants only. */

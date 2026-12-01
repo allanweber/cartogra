@@ -10,7 +10,7 @@ import org.springframework.kafka.config.TopicBuilder;
 import java.time.Duration;
 
 /**
- * The span topics are written by the collector, so the broker may auto-create them with its 7-day
+ * The span topics are written by the gateway, so the broker may auto-create them with its 7-day
  * default; {@code spring.kafka.admin.modify-topic-configs} lets these beans fix retention in place.
  * Segments roll at the retention too: Kafka only deletes closed segments, and the 1 GiB default
  * would otherwise keep a quiet topic's data forever.

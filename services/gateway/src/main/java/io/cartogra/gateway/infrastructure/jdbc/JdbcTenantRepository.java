@@ -46,7 +46,8 @@ public class JdbcTenantRepository implements TenantRepository {
     @Override
     public Optional<Tenant> findByTenantId(UUID tenantId) {
         String sql = """
-            SELECT t.id, t.tenant_id, t.name, t.slug, bp.slug AS plan_slug, t.public_sandbox, t.created_at, t.updated_at
+            SELECT t.id, t.tenant_id, t.name, t.slug, bp.slug AS plan_slug, t.public_sandbox, t.created_at, t.updated_at,
+                   t.otlp_requests_per_day_override, t.otlp_burst_override
             FROM tenants t
             JOIN billing_plans bp ON bp.id = t.plan_id
             WHERE t.tenant_id = :tenantId AND t.deleted_at IS NULL
@@ -61,7 +62,9 @@ public class JdbcTenantRepository implements TenantRepository {
             rs.getTimestamp("created_at").toInstant(),
             rs.getTimestamp("updated_at").toInstant(),
             null,
-            rs.getBoolean("public_sandbox")
+            rs.getBoolean("public_sandbox"),
+            rs.getObject("otlp_requests_per_day_override", Long.class),
+            rs.getObject("otlp_burst_override", Integer.class)
         )).stream().findFirst();
     }
 

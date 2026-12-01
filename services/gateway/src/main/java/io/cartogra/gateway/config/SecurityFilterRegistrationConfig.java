@@ -25,6 +25,11 @@ public class SecurityFilterRegistrationConfig {
     }
 
     @Bean
+    public FilterRegistrationBean<OtlpIntakeFilter> otlpIntakeFilterRegistration(OtlpIntakeFilter f) {
+        return disabled(f);
+    }
+
+    @Bean
     public FilterRegistrationBean<GuestWriteDenyFilter> guestWriteDenyFilterRegistration(GuestWriteDenyFilter f) {
         return disabled(f);
     }

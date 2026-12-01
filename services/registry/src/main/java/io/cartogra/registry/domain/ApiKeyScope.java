@@ -3,7 +3,8 @@ package io.cartogra.registry.domain;
 import java.util.Arrays;
 
 public enum ApiKeyScope {
-    CI_CHECK("ci:check");
+    CI_CHECK("ci:check"),
+    SPANS_WRITE("spans:write");
 
     private final String value;
 

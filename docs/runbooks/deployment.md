@@ -245,6 +245,7 @@ only the encrypted files are committed.
 | `cartogra` | `postgres-secrets` | `DB_USERNAME` `DB_PASSWORD` (superuser) `CARTOGRA_OWNER_PASSWORD` `CARTOGRA_APP_PASSWORD` |
 | `cartogra` | `backup-secrets` | `S3_ACCESS_KEY` `S3_SECRET_KEY` |
 | `acme-system` | `acme-bootstrap` | `ACME_PASSWORD` (= `BOOTSTRAP_ADMIN_PASSWORD`), `ACME_GITHUB_TOKEN` |
+| `acme-fintech` | `acme-otlp` (optional, after the first deploy, see section 13) | `ACME_OTLP_API_KEY` (a `spans:write` key of the Acme tenant) |
 
 Generate the values. Save all of them in your password manager; only the ciphertext is recoverable from git.
 `CLUSTER_CREDENTIALS_KEY` must stay the same for as long as the database lives, because it decrypts stored credentials.
@@ -565,17 +566,43 @@ How to connect SCM providers, webhooks and Kubernetes clusters: [`connections.md
 
 ## 13. Observed edges / OTel intake
 
-Observed edges ([ADR-0029](../adr/0029-observed-edges-from-otel-spans.md)) need the OTel collector to export spans
-to Kafka. The deployable compose and the Helm `collector` subchart share one config
-(`infra/helm/cartogra/charts/collector/files/otel-collector.yml`). Each collector serves one tenant
-(`collector.env.CARTOGRA_TENANT_ID`). Local procedure and troubleshooting:
+Observed edges ([ADR-0029](../adr/0029-observed-edges-from-otel-spans.md)) come from customer spans. A customer sends
+OTLP/HTTP to `https://cartogra.dev/api/otlp/v1/traces` with a `spans:write` API key in `X-Cartogra-Api-Key`
+([ADR-0035](../adr/0035-trusted-otlp-intake.md)). The ingress already routes `/api` to the gateway. The gateway sets
+the tenant from the key and is the only writer of `cartogra.observability.spans`. Local procedure and troubleshooting:
 [`local-development.md` → Testing observed edges](local-development.md#testing-observed-edges-otel-spans).
 
-Keep ports 4317/4318 off the ingress. The tenant attribute is not authenticated until roadmap 5.9: a client that
-can reach the collector or the topic can write spans for any tenant UUID that has live nodes.
+The collector (`infra/helm/cartogra/charts/collector/files/otel-collector.yml`, also mounted by the deployable compose)
+receives only Cartogra's own telemetry. It has no Kafka exporter and stamps no tenant. Keep ports 4317/4318 and the
+Kafka ports off the ingress.
+
+**Acme key (manual, one time after the deploy).** The Acme pods send to the gateway with `ACME_OTLP_API_KEY` from the
+optional Secret `acme-otlp` in `acme-fintech`. Without the Secret, the pods start, send no spans, and log one warning.
+
+1. Sign in as the Acme admin, open Settings → Connections → OpenTelemetry, and create a key named `acme-samples`.
+2. Seal the key, with the `seal` function of section 4 (`KUBECONFIG=~/.kube/cartogra-production`):
+   ```bash
+   read -rsp 'ACME_OTLP_API_KEY: ' ACME_OTLP_API_KEY; echo
+   seal acme-fintech acme-otlp --from-literal=ACME_OTLP_API_KEY="$ACME_OTLP_API_KEY"
+   kubectl apply -f infra/k8s/sealed/
+   ```
+3. Restart the Acme pods, so that they read the new file:
+   ```bash
+   kubectl -n acme-fintech rollout restart deployment
+   ```
+4. After about one minute, the OpenTelemetry card shows a last span.
+
+**Intake Limit override.** The plan gives the Intake Limit of a tenant. To give one tenant more, run SQL on the
+registry database. Set both columns to `null` to use the plan again. The change applies on the next request.
+
+```sql
+update registry.tenants
+set otlp_requests_per_day_override = 43200000, otlp_burst_override = 1000   -- 500/s, burst 1000
+where tenant_id = '<tenant-uuid>';
+```
 
 After a deploy, check:
 
-1. Collector logs (`kubectl -n cartogra logs deploy/collector`) show no Kafka exporter errors.
-2. `cartogra_spans_quarantined_total` stays flat. If `reason=tenant_malformed` increases, the tenant env var is missing or not valid.
+1. Gateway logs (`kubectl -n cartogra logs deploy/gateway`) show no Kafka producer errors.
+2. `cartogra_spans_quarantined_total` stays flat. An increase means a record that did not come from the gateway.
 3. Consumer lag on `cartogra.observability.spans` stays near 0.

@@ -68,6 +68,16 @@ public class JdbcDependencyRepository implements DependencyRepository {
     }
 
     @Override
+    public long countObserved(UUID tenantId) {
+        String sql = """
+                SELECT COUNT(*) FROM dependencies
+                WHERE tenant_id = :tenantId AND dependency_type = 'observed' AND deleted_at IS NULL
+                """;
+        Long result = jdbc.queryForObject(sql, new MapSqlParameterSource().addValue("tenantId", tenantId), Long.class);
+        return result != null ? result : 0L;
+    }
+
+    @Override
     public List<Dependency> findByService(UUID tenantId, UUID serviceId) {
         String sql = """
                 SELECT * FROM dependencies

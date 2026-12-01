@@ -25,6 +25,9 @@ class JdbcApiKeyRepositoryIT extends AbstractGatewayIT {
     @Autowired
     private ApiKeyAuthenticator authenticator;
 
+    @Autowired
+    private javax.sql.DataSource dataSource;
+
     private UUID tenantId;
     private UUID userId;
 
@@ -40,6 +43,7 @@ class JdbcApiKeyRepositoryIT extends AbstractGatewayIT {
 
     private UUID seed(String raw, Instant expiresAt, Instant revokedAt) {
         UUID id = UUID.randomUUID();
+        seedTenant(tenantId, "business", null, null);
         superuserJdbc().update("""
             INSERT INTO api_keys (id, tenant_id, name, key_hash, key_prefix, scopes, expires_at, revoked_at, created_by)
             VALUES (:id, :tenantId, 'ci', :hash, 'ctg_test', '{ci:check}', :expiresAt, :revokedAt, :createdBy)
@@ -65,6 +69,38 @@ class JdbcApiKeyRepositoryIT extends AbstractGatewayIT {
         assertThat(key.id()).isEqualTo(id);
         assertThat(key.tenantId()).isEqualTo(tenantId);
         assertThat(key.scopes()).containsExactly("ci:check");
+    }
+
+    @Test
+    void findActiveByHashReturnsIntakeLimitWithOverride() throws Exception {
+        UUID overrideTenant = UUID.randomUUID();
+        seedTenant(overrideTenant, "business", 43_200_000L, 1000);
+        seedKeyFor("ctg_override", overrideTenant);
+        seed("ctg_plan", null, null);
+
+        ApiKeyRepository repositoryOnCountingDataSource = new JdbcApiKeyRepository(
+            new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(
+                io.cartogra.test.SqlStatementCounter.wrap(dataSource)));
+        String planHash = ApiKeyAuthenticator.hash("ctg_plan");
+        ApiKey[] plan = new ApiKey[1];
+        int statements = io.cartogra.test.SqlStatementCounter.count(
+            () -> plan[0] = repositoryOnCountingDataSource.findActiveByHash(planHash).orElseThrow());
+        assertThat(statements).isEqualTo(1);
+        assertThat(plan[0].intakeLimit().requestsPerDay()).isEqualTo(4_320_000L);
+        assertThat(plan[0].intakeLimit().burst()).isEqualTo(100);
+        ApiKey override = authenticator.authenticate("ctg_override").orElseThrow();
+
+        assertThat(override.intakeLimit().requestsPerDay()).isEqualTo(43_200_000L);
+        assertThat(override.intakeLimit().burst()).isEqualTo(1000);
+        assertThat(override.intakeLimit().refillPerSecond()).isEqualTo(500.0);
+    }
+
+    private void seedKeyFor(String raw, UUID forTenant) {
+        superuserJdbc().update("""
+            INSERT INTO api_keys (id, tenant_id, name, key_hash, key_prefix, scopes, created_by)
+            VALUES (:id, :tenantId, 'ci', :hash, 'ctg_test', '{spans:write}', :createdBy)
+            """, new MapSqlParameterSource().addValue("id", UUID.randomUUID()).addValue("tenantId", forTenant)
+            .addValue("hash", ApiKeyAuthenticator.hash(raw)).addValue("createdBy", userId));
     }
 
     @Test

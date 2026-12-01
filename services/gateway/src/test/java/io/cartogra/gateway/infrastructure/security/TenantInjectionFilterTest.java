@@ -144,7 +144,8 @@ class TenantInjectionFilterTest {
 
     @Test
     void apiKeyRequestSignsTheKeySubjectAndRoleAndStripsTheKeyHeader() throws Exception {
-        var key = new io.cartogra.gateway.domain.ApiKey(UUID.randomUUID(), tenantId, java.util.Set.of("ci:check"));
+        var key = new io.cartogra.gateway.domain.ApiKey(UUID.randomUUID(), tenantId, java.util.Set.of("ci:check"),
+                new io.cartogra.gateway.domain.IntakeLimit(100, 10));
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(new ApiKeyAuthentication(key));
         SecurityContextHolder.setContext(context);

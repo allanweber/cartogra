@@ -7,6 +7,8 @@ import io.cartogra.topology.domain.DependencyType;
 import io.cartogra.topology.repository.DependencyRepository;
 import io.cartogra.topology.repository.GraphNodeRepository;
 import io.cartogra.topology.repository.GraphNodeUpsert;
+import io.cartogra.topology.repository.SpanIntakeStatsRepository;
+import io.cartogra.web.tenant.TenantDb;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -72,6 +74,7 @@ class OtelSpanWorkerIT {
     @Autowired NamedParameterJdbcTemplate jdbc;
     @Autowired MeterRegistry meterRegistry;
     @Autowired KafkaAdmin kafkaAdmin;
+    @Autowired SpanIntakeStatsRepository spanIntakeStatsRepository;
 
     private KafkaTemplate<String, String> template;
     private UUID tenant;
@@ -348,6 +351,7 @@ class OtelSpanWorkerIT {
         assertThat(count("dependencies")).isZero();
         assertThat(meterRegistry.counter("cartogra.spans.quarantined", "reason", "tenant_missing").count())
                 .isGreaterThan(before);
+        assertThat(lastSpanAt(tenant)).isEmpty();
     }
 
     @Test
@@ -366,8 +370,10 @@ class OtelSpanWorkerIT {
     @Test
     void unknownTenantIsDeadLettered() throws Exception {
         String trace = newId(16);
+        UUID unknownTenant = UUID.randomUUID();
+        double before = meterRegistry.counter("cartogra.spans.quarantined", "reason", "tenant_unknown").count();
         var vars = new java.util.HashMap<>(vars(trace, newId(8), "checkout", "payments"));
-        vars.put("__TENANT__", UUID.randomUUID().toString());
+        vars.put("__TENANT__", unknownTenant.toString());
 
         send("client-peer-service.json", vars);
 
@@ -377,6 +383,13 @@ class OtelSpanWorkerIT {
             assertThat(new String(dead.headers().lastHeader("kafka_dlt-exception-message").value(),
                     StandardCharsets.UTF_8)).contains("TENANT_UNKNOWN");
         }
+        assertThat(meterRegistry.counter("cartogra.spans.quarantined", "reason", "tenant_unknown").count())
+                .isGreaterThan(before);
+        assertThat(lastSpanAt(unknownTenant)).isPresent();
+    }
+
+    private java.util.Optional<java.time.Instant> lastSpanAt(UUID tenantId) {
+        return TenantDb.asSystem(() -> spanIntakeStatsRepository.find(tenantId));
     }
 
     private KafkaConsumer<String, String> dlqConsumer() {

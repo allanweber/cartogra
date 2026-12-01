@@ -233,66 +233,73 @@ Open `http://localhost:3001` → Explore → Tempo Search to browse traces. Clic
 
 ## Testing observed edges (OTel spans)
 
-Observed edges (`dependency_type = 'observed'`, [ADR-0029](../adr/0029-observed-edges-from-otel-spans.md)) are built from OpenTelemetry spans. There is no UI to enable it yet — the setup below is manual until roadmap 5.9 (see [Limitations](#limitations)).
+Observed edges (`dependency_type = 'observed'`, [ADR-0029](../adr/0029-observed-edges-from-otel-spans.md)) are built from OpenTelemetry spans. A service sends spans to the OTLP Intake of the gateway with a `spans:write` API key ([ADR-0035](../adr/0035-trusted-otlp-intake.md)). Create the key in Settings → Connections → OpenTelemetry.
 
 ### How it flows
 
 ```
-instrumented service ──OTLP──▶ otel-collector ──▶ Kafka cartogra.observability.spans ──▶ Topology OtelSpanWorker
-                               (stamps tenant)                                           │ resolves CLIENT spans to catalog services
-                                                                                         ▼
+instrumented service ──OTLP/HTTP + X-Cartogra-Api-Key──▶ gateway /api/otlp/v1/traces ──▶ Kafka cartogra.observability.spans ──▶ Topology OtelSpanWorker
+                                                         (tenant from the key,                                                   │ resolves CLIENT spans to catalog services
+                                                          allowlisted attributes only)                                           ▼
                                               topology.dependencies (observed) ──▶ dependency_graph_view ──▶ /graph?type=OBSERVED
 ```
 
-- The collector has two trace pipelines: `traces` (→ Tempo, unchanged) and `traces/spans` (→ Kafka). The second stamps the resource attribute `cartogra.tenant.id` and drops Topology's own spans (`service.name == "topology"`), otherwise consuming a record would create the next one.
+- The gateway is the only writer of `cartogra.observability.spans`. It removes each `cartogra.tenant.id` in the body and sets the tenant of the key. It keeps only the attributes that Topology reads, and drops the others.
+- The dev collector (`otel-collector`, ports 4317/4318) receives only Cartogra's own telemetry (Tempo, Prometheus, Loki). It has no Kafka exporter. Spans sent to `localhost:4318` never become edges.
 - **CLIENT** spans with `http.request.method` / `http.method` (→ `http`) or `rpc.system=grpc` (→ `grpc`) become edges.
 - **PRODUCER/CONSUMER** spans with `messaging.system=kafka` and `messaging.destination.name` (→ `kafka`) are joined on the topic name: each producer of a topic gets an edge to each consumer of it. No shared trace is needed. Each (topic, producer/consumer, service) is one row in `topology.pending_span_links`, kept for `topology.span-links.messaging-ttl` after the last span.
 - **CLIENT** spans with `db.system` (→ `db`) become an edge only when `peer.service`, `db.namespace` (or `db.name`) or the `server.address` host matches a catalog service; otherwise they are dropped, not listed as unresolved.
 - Everything else (INTERNAL, other messaging systems) is skipped.
 - Source = the span's `service.name`. Target = `peer.service`, else the host of `server.address` (port stripped). Both are matched against catalog service names, case-insensitively.
-- If the target is an IP or unknown host, Topology waits for the matching SERVER span (same trace, `parentSpanId` = the client's `spanId`) and takes the target from that span's `service.name`. Unmatched halves are kept in `topology.pending_span_links` for 5 minutes.
+- If the target is an IP or unknown host, Topology waits for the matching SERVER span (same trace, `parentSpanId` = the client's `spanId`) and takes the target from that span's `service.name`. Unmatched halves are kept in `topology.pending_span_links` for 24 hours.
 
 ### Configuration reference
 
 | Setting | Where | Default | Meaning |
 |---------|-------|---------|---------|
-| `CARTOGRA_TENANT_ID` | collector container env (`docker-compose.dev.yml`) | `unset` | Tenant UUID stamped on spans that don't already carry `cartogra.tenant.id`. `unset` is a placeholder: the collector's `filter/no-self` drops `unset` spans before Kafka, so they never reach Topology or the DLQ. Read only at container start. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | each service | `http://localhost:4318` | Where services send OTLP/HTTP. Already points at the dev collector. |
-| `KAFKA_BOOTSTRAP_SERVERS` | Topology | `localhost:9092` | Same Kafka the collector exports to (`kafka:29092` inside the compose network). |
-| `topology.span-links.ttl` | Topology `application.yml` | `PT5M` | How long an unmatched CLIENT/SERVER half waits for its partner. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | the customer service | — | `http://localhost:8080/api/otlp` locally. The SDK adds `/v1/traces`. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | the customer service | — | `X-Cartogra-Api-Key=<spans:write key>`. |
+| `gateway.otlp.max-body-bytes` | gateway `application.yml` | `4194304` | Body limit (413). |
+| `gateway.otlp.max-decoded-bytes` | same | `8388608` | Limit after gzip (413). |
+| `gateway.otlp.max-spans` | same | `5000` | Spans in one request (413). |
+| `gateway.otlp.max-concurrent` | same | `4` | Parallel decodes in one gateway (503 with `Retry-After: 1`). |
+| `gateway.otlp.send-timeout` | same | `10s` | Kafka ack wait (503 with `Retry-After`). |
+| `SPRING_KAFKA_BOOTSTRAP_SERVERS` | gateway and Topology | `localhost:9092` | The Kafka of the spans topic (`kafka:29092` inside the compose network). |
+| `topology.span-links.ttl` | Topology `application.yml` (`TOPOLOGY_SPAN_LINKS_TTL`) | `PT24H` | How long an unmatched CLIENT/SERVER half waits for its partner. |
 | `topology.span-links.messaging-ttl` | same | `PT24H` | How long a topic's producer/consumer row lives without a new span. A producer and consumer only join if both were seen within this window. |
 | `topology.span-links.reap-interval` | same | `PT1M` | How often expired rows are deleted. |
 | `topology.span-links.max-unresolved-per-tenant` | same | `1000` | Cap on distinct unknown peer names recorded per tenant. |
 | `topology.span-topics.retention` | same (`TOPOLOGY_SPAN_TOPICS_RETENTION`) | `PT1H` | Kafka retention of `cartogra.observability.spans`. Topology reads records within seconds. |
 | `topology.span-topics.dlq-retention` | same (`TOPOLOGY_SPAN_TOPICS_DLQ_RETENTION`) | `P3D` | Kafka retention of `cartogra.observability.spans.dlq`. |
 
-Topology creates `cartogra.observability.spans` and `.dlq` at startup with the retentions above, and fixes the retention in place if the broker auto-created them first (`spring.kafka.admin.modify-topic-configs`). The collector also drops spans from Cartogra's own `topology`, `gateway`, `registry` and `ingestion` services.
+Topology creates `cartogra.observability.spans` and `.dlq` at startup with the retentions above, and fixes the retention in place if the broker auto-created them first (`spring.kafka.admin.modify-topic-configs`).
+
+The Intake Limit of the tenant comes from the plan (Free 100/day burst 10, Business 50/s burst 100, Enterprise 100/s burst 200). All keys of a tenant share it. An operator can set an override with SQL:
+
+```sql
+update registry.tenants
+set otlp_requests_per_day_override = 43200000, otlp_burst_override = 1000
+where tenant_id = '<tenant-uuid>';
+```
+
+Set both columns to `null` to use the plan again. The change applies on the next request.
 
 ### Procedure
 
-1. **Start the infrastructure and Topology.** Kafka must be healthy before the collector (the compose file enforces it). Restart Topology after pulling so Flyway applies `V011__observed_edges.sql`.
-2. **Register two services** in the UI (Catalog), e.g. `checkout` and `payments`.
-3. **Find your tenant id** (`tenant_id` column, not `id`):
+1. **Start the infrastructure, the gateway, and Topology.** Restart them after a pull so that Flyway applies the new migrations.
+2. **Register two services** in the UI (Catalog), for example `checkout` and `payments`.
+3. **Create a key.** As an admin, open Settings → Connections → OpenTelemetry, and create a key. Copy the key. It shows one time only.
+4. **Send a test span.** The fixture `services/topology/src/test/resources/otel/client-peer-service.json` is an OTLP/JSON body with placeholders: `__SOURCE__` (caller `service.name`), `__TARGET__` (`peer.service`), `__TENANT__`, `__TRACE__` (32 hex), `__CLIENT_SPAN__` (16 hex). The gateway replaces `__TENANT__` with the tenant of the key, so any value works.
    ```bash
-   docker exec cartogra-postgres psql -U cartogra -d cartogra -c "select tenant_id, name from registry.tenants"
-   ```
-   Adjust user/database to your `.env` if different. The JWT `tid` claim is the same value.
-4. **Recreate the collector with the tenant** (a plain restart keeps the old env):
-   ```bash
-   CARTOGRA_TENANT_ID=<tenant-uuid> docker compose -f infra/docker-compose/docker-compose.dev.yml \
-     up -d --force-recreate otel-collector
-   docker logs cartogra-otel-collector --tail 20   # expect "Everything is ready"
-   ```
-   Put `CARTOGRA_TENANT_ID` in your `.env` to avoid retyping it.
-5. **Send a test span.** The fixture `services/topology/src/test/resources/otel/client-peer-service.json` is an OTLP/JSON body with placeholders: `__SOURCE__` (caller `service.name`), `__TARGET__` (`peer.service`), `__TENANT__`, `__TRACE__` (32 hex), `__CLIENT_SPAN__` (16 hex).
-   ```bash
-   sed -e "s/__TENANT__/<tenant-uuid>/" -e "s/__SOURCE__/checkout/" -e "s/__TARGET__/payments/" \
+   export CARTOGRA_SPANS_KEY=<spans:write key>
+   sed -e "s/__TENANT__/$(uuidgen)/" -e "s/__SOURCE__/checkout/" -e "s/__TARGET__/payments/" \
        -e "s/__TRACE__/$(openssl rand -hex 16)/" -e "s/__CLIENT_SPAN__/$(openssl rand -hex 8)/" \
        services/topology/src/test/resources/otel/client-peer-service.json \
-     | curl -s -i -X POST localhost:4318/v1/traces -H 'Content-Type: application/json' -d @-
+     | curl -s -i -X POST localhost:8080/api/otlp/v1/traces \
+         -H 'Content-Type: application/json' -H "X-Cartogra-Api-Key: $CARTOGRA_SPANS_KEY" -d @-
    ```
-   `200` with `{"partialSuccess":{}}` means the collector accepted it. The span carries its own tenant, so step 4 is only needed for spans from real services.
-6. **Verify.** Wait ~10 s (collector batch ≤5 s + graph view refresh ≤5 s), then open `/graph?type=OBSERVED`: one `checkout → payments` edge and no "No observed dependencies yet" alert. Blast radius and SPOF analysis include observed edges.
+   `200` with `{}` means the gateway wrote the record to Kafka.
+5. **Verify.** Wait about 5 s (graph view refresh), then open `/graph?type=OBSERVED`: one `checkout → payments` edge. The OpenTelemetry card shows the last span and the edge count. Blast radius and SPOF analysis include observed edges.
    ```sql
    select d.dependency_type, d.protocol, d.last_seen_at
    from topology.dependencies d where d.dependency_type = 'observed' and d.deleted_at is null;
@@ -303,23 +310,21 @@ Topology creates `cartogra.observability.spans` and `.dlq` at startup with the r
 | Scenario | How | Expected |
 |----------|-----|----------|
 | Unknown target | `__TARGET__` = a name not in the catalog | no edge; row in `topology.unresolved_span_services` (`seen_count` grows) |
-| IP target + SERVER half | send `client-ip-target.json` (`__SOURCE__`, `__TENANT__`, `__TRACE__`, `__CLIENT_SPAN__`), then `server-child.json` (`__TARGET__` = the server's `service.name`, `__SERVER_SPAN__` 16 hex, **same** `__TENANT__`/`__TRACE__`/`__CLIENT_SPAN__` values) | edge created; `topology.pending_span_links` empty again |
+| IP target + SERVER half | send `client-ip-target.json` (`__SOURCE__`, `__TENANT__`, `__TRACE__`, `__CLIENT_SPAN__`), then `server-child.json` (`__TARGET__` = the server's `service.name`, `__SERVER_SPAN__` 16 hex, **same** `__TRACE__`/`__CLIENT_SPAN__` values) | edge created; `topology.pending_span_links` empty again |
 | Kafka edge | send `messaging-endpoint.json` twice with the same `__DESTINATION__` (e.g. `orders.paid`) and `__SYSTEM__=kafka`: once `__KIND__=4` (producer, `__SOURCE__=checkout`), once `__KIND__=5` (consumer, `__SOURCE__=payments`); any order, separate traces | `checkout → payments` edge with protocol `kafka`; 2 rows stay in `topology.pending_span_links` |
 | DB edge | register a service named after the DB (e.g. `ledger-db`), send `db-client.json` with `__TARGET__=ledger-db` (the `db.namespace`) | `__SOURCE__ → ledger-db` edge with protocol `db`; an unmatched `__TARGET__` creates nothing |
-| Missing tenant | send `no-tenant.json` with the collector started without `CARTOGRA_TENANT_ID` | dropped by the collector (stamped `unset`): nothing on `cartogra.observability.spans` or `.dlq` |
-| Invalid/unknown tenant | send `client-peer-service.json` with `__TENANT__` = `not-a-uuid` or a random UUID | record on `cartogra.observability.spans.dlq`, Topology logs `Span batch quarantined: TENANT_MALFORMED` / `TENANT_UNKNOWN` |
-| Real traffic | set `OTEL_EXPORTER_OTLP_ENDPOINT` on your own instrumented services | edges for each CLIENT span whose peer is in the catalog |
+| No key, or a revoked key | send without `X-Cartogra-Api-Key`, or after a revoke on the card | `401`; nothing on `cartogra.observability.spans` |
+| Broken request | for example a `traceId` of 30 hex characters | `400` that names the fault; nothing on the topic |
+| Real traffic | set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` on your own instrumented services (the card shows the snippet) | edges for each CLIENT span whose peer is in the catalog |
 
 ### Inspecting each hop
 
-There is no collector UI. Use:
-
 | What | How |
 |------|-----|
-| Collector accepted the span | HTTP `200` from `curl`; `docker logs cartogra-otel-collector` |
-| Span reached Kafka | Kafka UI `http://localhost:8086` → topic `cartogra.observability.spans` |
-| Span was rejected | Kafka UI → `cartogra.observability.spans.dlq`; header `kafka_dlt-exception-message` holds the reason |
-| Topology outcome | counters (below) via Prometheus `http://localhost:9090`; tables `dependencies`, `unresolved_span_services`, `pending_span_links` |
+| The gateway accepted the request | HTTP `200` from `curl`; else the error envelope names the fault |
+| Span reached Kafka | Kafka UI `http://localhost:8086` → topic `cartogra.observability.spans` (key = tenant ID) |
+| Span was rejected by Topology | Kafka UI → `cartogra.observability.spans.dlq`; header `kafka_dlt-exception-message` holds the reason |
+| Topology outcome | counters (below) via Prometheus `http://localhost:9090`; tables `dependencies`, `unresolved_span_services`, `pending_span_links`, `span_intake_stats` |
 
 Counters: `cartogra_spans_edges_total{result}` (created/updated/unchanged), `cartogra_spans_skipped_total{reason}` (unsupported_protocol, unresolved_source, unresolved_target, unresolved_db, self), `cartogra_spans_fallback_matched_total`, `cartogra_spans_messaging_matched_total`, `cartogra_spans_quarantined_total{reason}`.
 
@@ -327,13 +332,15 @@ Counters: `cartogra_spans_edges_total{result}` (created/updated/unchanged), `car
 
 | Symptom | Cause / fix |
 |---------|-------------|
-| `TENANT_MALFORMED` in the Topology log | Record has a non-UUID `cartogra.tenant.id` (`unset` is dropped by the collector and never gets here). Old records stay on the DLQ until its 3-day retention. |
-| Spans from your own services never arrive | The collector was started without `CARTOGRA_TENANT_ID`, so they are stamped `unset` and dropped (recreate it, step 4). |
-| `TENANT_MISSING` | Span has no `cartogra.tenant.id` and the collector didn't add one (spans sent straight to Kafka, or a custom collector config). |
-| Collector exits on start | `docker logs cartogra-otel-collector`. An empty `CARTOGRA_TENANT_ID` fails validation (compose defaults it to `unset`); Kafka must be healthy. |
+| `401` | No key, or the key is not valid, revoked, or expired. Create a new key on the card. |
+| `403` | The key has no `spans:write` scope, or the request has a JWT and no key. |
+| `413` / `415` | The body is too large, has more than 5000 spans, or has a wrong `Content-Type` or `Content-Encoding`. Use `application/x-protobuf` or `application/json`, with `gzip` or no encoding. |
+| `429` | The Intake Limit of the tenant is empty. Wait for `Retry-After`, or set an override (above). |
+| `503` | Kafka did not ack in time, or more than 4 requests were decoded at the same time. The SDK sends the request again. Check that Kafka is healthy. |
+| `TENANT_MALFORMED` / `TENANT_UNKNOWN` in the Topology log | A record that did not come from the gateway (for example the perf span producer, or a direct write to Kafka). |
 | `200` from curl but no edge | Check Kafka UI for the message. Then `unresolved_span_services` (name not in catalog), then `cartogra_spans_skipped_total` (kind/protocol/self). Source and target must differ and both be live catalog services. |
 | Edge in the DB but not in the graph | The view refreshes at most every 5 s; check `dependency_graph_view` and that the UI is on the **Observed** tab. |
-| IP-target edge never appears | The SERVER span must share the trace id and have `parentSpanId` = the client's `spanId`, and arrive within 5 minutes. |
+| IP-target edge never appears | The SERVER span must share the trace id and have `parentSpanId` = the client's `spanId`, and arrive within 24 hours. |
 
 ### Cleanup
 
@@ -346,12 +353,13 @@ delete from topology.pending_span_links;
 update topology.unresolved_span_services set deleted_at = now() where deleted_at is null;
 ```
 
-`demo-flow.spec.ts` (Playwright) writes to this same database. Its observed-edge step always runs and posts a span to `localhost:4318`, so a collector must be up: the dev stack's, or the deployable `docker-compose.yml`'s (`infra/helm/cartogra/charts/collector/files/otel-collector.yml`, bound to `127.0.0.1:4318`).
+`demo-flow.spec.ts` and `otel-intake.spec.ts` (Playwright) write to this same database. They create a `spans:write` key and post spans to `localhost:8080/api/otlp/v1/traces`, so the gateway on port 8080 and Kafka must be up.
 
 ### Limitations
 
-- `cartogra.tenant.id` is **unauthenticated**: anyone who can reach the collector or the Kafka topic can attribute spans to any tenant UUID that has live nodes. Keep ports 4317/4318 on localhost.
-- One collector = one tenant. Multi-tenant intake and the Settings → Connections → OpenTelemetry card (currently an inactive placeholder) arrive with roadmap 5.9 (`X-Cartogra-Api-Key`, scope `spans:write`).
+- OTLP/HTTP only. There is no gRPC intake through the gateway.
+- Only traces. Metrics and logs of customers are not accepted.
+- A key is not bound to one service. A key can send spans for each service of its tenant.
 - Cartogra's own services mostly emit no CLIENT spans yet (roadmap 8.9), so the dev stack won't produce edges by itself; use the fixtures or your own instrumented services.
 
 ## To remove the database container + volume and recreate it

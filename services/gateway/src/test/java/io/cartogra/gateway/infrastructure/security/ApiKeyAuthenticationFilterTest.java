@@ -4,6 +4,7 @@ import io.cartogra.gateway.config.ApiKeyAllowlist;
 import io.cartogra.gateway.config.ApiKeyAuthenticationFilter;
 import io.cartogra.gateway.config.RateLimiter;
 import io.cartogra.gateway.domain.ApiKey;
+import io.cartogra.gateway.domain.IntakeLimit;
 import io.cartogra.gateway.domain.ApiKeyAuthenticator;
 import io.cartogra.gateway.infrastructure.jwt.JwtClaims;
 import io.cartogra.gateway.infrastructure.tracing.TraceContext;
@@ -133,7 +134,7 @@ class ApiKeyAuthenticationFilterTest {
     @Test
     void keyWithoutTheScopeGets403() throws Exception {
         when(authenticator.authenticate("cgk_other"))
-                .thenReturn(Optional.of(new ApiKey(UUID.randomUUID(), tenantA, Set.of("spans:write"))));
+                .thenReturn(Optional.of(new ApiKey(UUID.randomUUID(), tenantA, Set.of("spans:write"), new IntakeLimit(100, 10))));
         var response = new MockHttpServletResponse();
 
         filter.doFilter(check("cgk_other"), response, chain);
@@ -147,7 +148,7 @@ class ApiKeyAuthenticationFilterTest {
         withJwt(tenantB);
         var keyId = UUID.randomUUID();
         when(authenticator.authenticate("cgk_ok"))
-                .thenReturn(Optional.of(new ApiKey(keyId, tenantA, Set.of("ci:check"))));
+                .thenReturn(Optional.of(new ApiKey(keyId, tenantA, Set.of("ci:check"), new IntakeLimit(100, 10))));
         AtomicReference<Authentication> seen = new AtomicReference<>();
         doAnswer(inv -> {
             seen.set(SecurityContextHolder.getContext().getAuthentication());

@@ -1,5 +1,5 @@
 -- Test schema for gateway integration tests.
--- Mirrors the registry Flyway migrations (V001, V002, V003, V008, V009, V010, V011, V012, V013, V014, V015, V016, V017, V020).
+-- Mirrors the registry Flyway migrations (V001, V002, V003, V008, V009, V010, V011, V012, V013, V014, V015, V016, V017, V020, V022).
 -- Used instead of Flyway since the gateway has no migrations of its own. AbstractGatewayIT runs it
 -- with psql as the superuser; the application connects as cartogra_app.
 
@@ -195,3 +195,14 @@ ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE api_keys FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON api_keys;
 CREATE POLICY tenant_isolation ON api_keys USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid OR current_setting('app.rls_bypass', true) = 'on');
+
+-- V022: Intake Limit of the trusted OTLP intake (plan values and tenant overrides).
+ALTER TABLE billing_plans
+    ADD COLUMN IF NOT EXISTS otlp_requests_per_day BIGINT NOT NULL DEFAULT 100 CHECK (otlp_requests_per_day > 0),
+    ADD COLUMN IF NOT EXISTS otlp_burst            INT    NOT NULL DEFAULT 10  CHECK (otlp_burst > 0);
+UPDATE billing_plans SET otlp_requests_per_day = 100,     otlp_burst = 10  WHERE slug = 'free';
+UPDATE billing_plans SET otlp_requests_per_day = 4320000, otlp_burst = 100 WHERE slug = 'business';
+UPDATE billing_plans SET otlp_requests_per_day = 8640000, otlp_burst = 200 WHERE slug = 'enterprise';
+ALTER TABLE tenants
+    ADD COLUMN IF NOT EXISTS otlp_requests_per_day_override BIGINT CHECK (otlp_requests_per_day_override > 0),
+    ADD COLUMN IF NOT EXISTS otlp_burst_override            INT    CHECK (otlp_burst_override > 0);

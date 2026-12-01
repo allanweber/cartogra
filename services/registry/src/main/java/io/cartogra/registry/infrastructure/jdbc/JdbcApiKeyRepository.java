@@ -55,23 +55,30 @@ public class JdbcApiKeyRepository implements ApiKeyRepository {
     }
 
     @Override
-    public List<ApiKey> findAll(UUID tenantId, int limit, int offset) {
+    public List<ApiKey> findAll(UUID tenantId, String scope, int limit, int offset) {
         String sql = """
                 SELECT * FROM api_keys
                 WHERE tenant_id = :tenantId AND deleted_at IS NULL
+                  AND (CAST(:scope AS TEXT) IS NULL OR CAST(:scope AS TEXT) = ANY(scopes))
                 ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset
                 """;
         var params = new MapSqlParameterSource()
                 .addValue("tenantId", tenantId)
+                .addValue("scope", scope)
                 .addValue("limit", limit)
                 .addValue("offset", offset);
         return jdbc.query(sql, params, MAPPER);
     }
 
     @Override
-    public long count(UUID tenantId) {
-        String sql = "SELECT COUNT(*) FROM api_keys WHERE tenant_id = :tenantId AND deleted_at IS NULL";
-        Long result = jdbc.queryForObject(sql, new MapSqlParameterSource("tenantId", tenantId), Long.class);
+    public long count(UUID tenantId, String scope) {
+        String sql = """
+                SELECT COUNT(*) FROM api_keys
+                WHERE tenant_id = :tenantId AND deleted_at IS NULL
+                  AND (CAST(:scope AS TEXT) IS NULL OR CAST(:scope AS TEXT) = ANY(scopes))
+                """;
+        var params = new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("scope", scope);
+        Long result = jdbc.queryForObject(sql, params, Long.class);
         return result != null ? result : 0L;
     }
 

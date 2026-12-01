@@ -54,6 +54,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (OtlpIntakeFilter.isOtlpPath(request)
+                && SecurityContextHolder.getContext().getAuthentication() instanceof ApiKeyAuthentication) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         boolean isAuthPath = path.startsWith("/api/auth/");
         String bucketScope = resolveBucketScope(request);
 

@@ -1,6 +1,7 @@
 package io.cartogra.gateway.infrastructure.jdbc;
 
 import io.cartogra.gateway.domain.ApiKey;
+import io.cartogra.gateway.domain.IntakeLimit;
 import io.cartogra.gateway.repository.ApiKeyRepository;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -24,11 +25,16 @@ public class JdbcApiKeyRepository implements ApiKeyRepository {
     @Override
     public Optional<ApiKey> findActiveByHash(String keyHash) {
         String sql = """
-            SELECT id, tenant_id, scopes FROM api_keys
-            WHERE key_hash = :hash
-              AND revoked_at IS NULL
-              AND deleted_at IS NULL
-              AND (expires_at IS NULL OR expires_at > now())
+            SELECT k.id, k.tenant_id, k.scopes,
+                   COALESCE(t.otlp_requests_per_day_override, p.otlp_requests_per_day) AS otlp_requests_per_day,
+                   COALESCE(t.otlp_burst_override, p.otlp_burst) AS otlp_burst
+            FROM api_keys k
+            JOIN tenants t ON t.tenant_id = k.tenant_id
+            JOIN billing_plans p ON p.id = t.plan_id
+            WHERE k.key_hash = :hash
+              AND k.revoked_at IS NULL
+              AND k.deleted_at IS NULL
+              AND (k.expires_at IS NULL OR k.expires_at > now())
             """;
         return jdbc.query(sql, new MapSqlParameterSource("hash", keyHash), JdbcApiKeyRepository::mapRow)
                 .stream().findFirst();
@@ -47,6 +53,6 @@ public class JdbcApiKeyRepository implements ApiKeyRepository {
     private static ApiKey mapRow(ResultSet rs, int rowNum) throws SQLException {
         String[] scopes = (String[]) rs.getArray("scopes").getArray();
         return new ApiKey(UUID.fromString(rs.getString("id")), UUID.fromString(rs.getString("tenant_id")),
-                Set.of(scopes));
+                Set.of(scopes), new IntakeLimit(rs.getLong("otlp_requests_per_day"), rs.getInt("otlp_burst")));
     }
 }

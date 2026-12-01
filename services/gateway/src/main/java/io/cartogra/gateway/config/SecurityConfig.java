@@ -1,6 +1,7 @@
 package io.cartogra.gateway.config;
 
 import io.cartogra.common.identity.Roles;
+import jakarta.servlet.DispatcherType;
 import io.cartogra.gateway.infrastructure.security.JsonAccessDeniedHandler;
 import io.cartogra.gateway.infrastructure.security.JsonAuthenticationEntryPoint;
 import io.cartogra.gateway.infrastructure.tracing.TraceContext;
@@ -57,6 +58,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http,
             JwtAuthenticationFilter jwtFilter,
             ApiKeyAuthenticationFilter apiKeyFilter,
+            OtlpIntakeFilter otlpIntakeFilter,
             RateLimitFilter rateLimitFilter,
             GuestWriteDenyFilter guestWriteDenyFilter,
             TenantInjectionFilter tenantFilter,
@@ -69,11 +71,13 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(apiKeyFilter, JwtAuthenticationFilter.class)
-                .addFilterAfter(rateLimitFilter, ApiKeyAuthenticationFilter.class)
+                .addFilterAfter(otlpIntakeFilter, ApiKeyAuthenticationFilter.class)
+                .addFilterAfter(rateLimitFilter, OtlpIntakeFilter.class)
                 .addFilterAfter(guestWriteDenyFilter, RateLimitFilter.class)
                 .addFilterAfter(tenantFilter, GuestWriteDenyFilter.class)
                 .addFilterAfter(proxyLoggingFilter, TenantInjectionFilter.class)
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/verify",
                                 "/api/auth/resend-verification",
                                 "/api/auth/login", "/api/auth/refresh",
@@ -97,6 +101,9 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/contracts/check",
                                 "/api/v1/contracts/check/")
                         .hasRole("CI_CHECK")
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, ApiKeyAllowlist.OTLP_TRACES_PATH,
+                                ApiKeyAllowlist.OTLP_TRACES_PATH + "/")
+                        .hasRole("SPANS_WRITE")
                         .requestMatchers("/api/v1/**").hasAnyRole("VIEWER", "MEMBER", "TEAM_OWNER", "ADMIN", Roles.GUEST)
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e

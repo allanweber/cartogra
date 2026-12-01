@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { CallScheduler, type CallConfig } from './calls.ts'
 import { startTracing } from './tracing.ts'
@@ -13,9 +14,9 @@ const intervalMs = Number(process.env.ACME_CALL_INTERVAL_MS ?? 5000)
 
 const tracing = startTracing({
   serviceName,
-  tenantId: requireEnv('ACME_TENANT_ID'),
   namespace,
   otlpEndpoint: requireEnv('ACME_OTLP_ENDPOINT'),
+  apiKey: readApiKey(),
 })
 
 const scheduler = new CallScheduler({
@@ -72,4 +73,16 @@ function requireEnv(name: string): string {
   const value = process.env[name]
   if (!value) throw new Error(`${name} is required`)
   return value
+}
+
+/** ACME_OTLP_API_KEY, else the file of ACME_OTLP_API_KEY_FILE (an optional Secret volume). Empty when neither is set. */
+function readApiKey(): string {
+  if (process.env.ACME_OTLP_API_KEY) return process.env.ACME_OTLP_API_KEY.trim()
+  const file = process.env.ACME_OTLP_API_KEY_FILE
+  if (!file) return ''
+  try {
+    return readFileSync(file, 'utf8').trim()
+  } catch {
+    return ''
+  }
 }

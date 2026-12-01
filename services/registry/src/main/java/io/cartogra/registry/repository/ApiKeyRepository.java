@@ -12,9 +12,9 @@ public interface ApiKeyRepository {
 
     Optional<ApiKey> findById(UUID tenantId, UUID id);
 
-    List<ApiKey> findAll(UUID tenantId, int limit, int offset);
+    List<ApiKey> findAll(UUID tenantId, String scope, int limit, int offset);
 
-    long count(UUID tenantId);
+    long count(UUID tenantId, String scope);
 
     long countActive(UUID tenantId);
 

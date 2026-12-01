@@ -6,14 +6,14 @@ global:
   host: cartogra.dev
 
 # Fixed Acme tenant UUID, created by the step-6 bootstrap Job. Referenced below for guest
-# mode (gateway) and span stamping (collector); keep the three in sync.
+# mode (gateway); keep the references in sync.
 x-acmeTenantId: &acmeTenantId "a0000000-0000-4000-8000-00000000ac3e"
 
 x-jvm: &jvm
   replicaCount: 1
   pdb: { enabled: false }
   autoscaling: { enabled: false }
-  javaOpts: "-XX:+UseSerialGC -Xss512k"
+  javaOpts: "-XX:+UseSerialGC -Xss512k -XX:+ExitOnOutOfMemoryError"  # an OOM restarts the pod, not a half-broken JVM
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { cpu: 500m, memory: 512Mi }
@@ -65,8 +65,6 @@ frontend:
 collector:
   replicaCount: 1
   pdb: { enabled: false }
-  env:
-    CARTOGRA_TENANT_ID: *acmeTenantId
   # Uses ~65Mi (2026-11-18).
   resources:
     requests: { cpu: 50m, memory: 128Mi }

@@ -1,10 +1,6 @@
-# collector — span pipeline only (ADR-0029). Config: files/otel-collector.yml (also mounted by docker-compose.yml).
-# NEVER expose 4317/4318/8889 through ingress: cartogra.tenant.id is unauthenticated until roadmap 5.9.
-
-env:
-  KAFKA_BROKERS: kafka:9092
-  # Tenant stamped on every span; "unset" drops spans (filter/no-self).
-  CARTOGRA_TENANT_ID: unset
+# collector — Cartogra's own telemetry only. The gateway writes the spans topic (ADR-0035).
+# Config: files/otel-collector.yml (also mounted by docker-compose.yml).
+# NEVER expose 4317/4318/8889 through ingress. The collector does no authentication.
 
 image:
   registry: docker.io

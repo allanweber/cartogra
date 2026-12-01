@@ -3,7 +3,7 @@ info:
   title: Cartogra Gateway Error Paths
   version: "0.1.0"
   description: |
-    Minimal spec covering gateway-owned error responses (401, 429, 400).
+    Minimal spec covering gateway-owned error responses (400, 401, 403, 413, 415, 429, 503).
     Used only by GatewayEnvelopeContractTest to validate error response shapes.
     Proxy paths (2xx forwarded from downstream services) are not covered here.
 
@@ -38,6 +38,28 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+
+  /api/otlp/v1/traces:
+    post:
+      summary: OTLP Intake (error responses only; see gateway.openapi.yaml)
+      operationId: exportTraces
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "408":
+          $ref: "#/components/responses/RequestTimeout"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /api/auth/userinfo:
     get:
@@ -125,6 +147,59 @@ components:
       headers:
         X-Trace-Id:
           $ref: "#/components/headers/XTraceId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
+    Forbidden:
+      description: Authenticated but not authorised (for example a JWT, or a key without the scope, on an allowlisted path)
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/XTraceId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
+    RequestTimeout:
+      description: "`OTLP_TIMEOUT`: the body did not arrive before the read deadline"
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/XTraceId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
+    PayloadTooLarge:
+      description: "`OTLP_TOO_LARGE`: a body, decompressed body, span count, or attribute count above its limit"
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/XTraceId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
+    UnsupportedMediaType:
+      description: "`OTLP_UNSUPPORTED_MEDIA_TYPE`: a Content-Type or Content-Encoding that is not supported"
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/XTraceId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
+    ServiceUnavailable:
+      description: "`SERVICE_UNAVAILABLE`: too many parallel decodes, or Kafka did not acknowledge in time"
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/XTraceId"
+        Retry-After:
+          schema:
+            type: integer
       content:
         application/json:
           schema:

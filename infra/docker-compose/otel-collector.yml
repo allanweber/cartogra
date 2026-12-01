@@ -1,3 +1,5 @@
+# Dev collector: Cartogra's own telemetry to Tempo, Prometheus, and Loki only.
+# It is not on the span path. The gateway is the only writer of the spans topic (ADR-0035).
 extensions:
   health_check: {}
 
@@ -18,26 +20,6 @@ processors:
   resource:
     attributes:
       - { action: upsert, key: service.namespace, value: cartogra }
-  # Dev-only tenant stamp for the observed-edges feed (ADR-0029). `insert` keeps a tenant already
-  # on the span; compose defaults CARTOGRA_TENANT_ID to "unset" (empty fails collector validation), which filter/no-self drops.
-  resource/tenant:
-    attributes:
-      - { action: insert, key: cartogra.tenant.id, value: "${env:CARTOGRA_TENANT_ID}" }
-
-  # Cartogra's own spans must not feed the span worker: they carry no tenant, and Topology's own
-  # (Kafka consumer, JDBC, DLQ publishes) would make consuming a record generate the next one.
-  # Spans still on the "unset" tenant would only be quarantined, so they are dropped here too.
-  # Revisit with 7.9 when Cartogra's own CLIENT spans are meant to become edges.
-  filter/no-self:
-    error_mode: ignore
-    traces:
-      span:
-        - 'resource.attributes["service.name"] == "topology"'
-        - 'resource.attributes["service.name"] == "gateway"'
-        - 'resource.attributes["service.name"] == "registry"'
-        - 'resource.attributes["service.name"] == "ingestion"'
-        - 'resource.attributes["service.name"] == "contract"'
-        - 'resource.attributes["cartogra.tenant.id"] == "unset"'
 
 exporters:
   otlp/tempo:
@@ -50,11 +32,6 @@ exporters:
       enabled: true
   otlphttp/loki:
     endpoint: http://loki:3100/otlp
-  kafka/spans:
-    brokers: [kafka:29092]
-    traces:
-      topic: cartogra.observability.spans
-      encoding: otlp_json
 
 service:
   extensions: [health_check]
@@ -63,10 +40,6 @@ service:
       receivers: [otlp]
       processors: [memory_limiter, resource, batch]
       exporters: [otlp/tempo]
-    traces/spans:
-      receivers: [otlp]
-      processors: [memory_limiter, resource, resource/tenant, filter/no-self, batch]
-      exporters: [kafka/spans]
     metrics:
       receivers: [otlp]
       processors: [memory_limiter, resource, batch]

@@ -97,8 +97,10 @@
 
 **Observed dependencies (Phase 3) no longer route through Ingestion.** Earlier drafts of this map had
 Ingestion publish `cartogra.ingestion.dependency.observed` for Topology to consume. The current plan of
-record (`docs/roadmap.md` 3.1) instead has the OTel Collector export spans directly to
-`cartogra.observability.spans`, consumed by Topology's own `OtelSpanWorker` — Ingestion is not in that path.
+record has the customer send OTLP/HTTP to the gateway (`POST /api/otlp/v1/traces` with a `spans:write` key, 5.9,
+ADR-0035). The gateway sets the tenant from the key, keeps only the allowlisted attributes, and produces to
+`cartogra.observability.spans`, consumed by Topology's own `OtelSpanWorker`. Path: customer → gateway → Kafka →
+Topology. The collector and Ingestion are not in that path.
 
 **Orphan-risk ownership source, resolved (ADR-0028).** ADR-0027 originally proposed Registry publishing a new
 `cartogra.registry.service.ownership-changed` topic for this. `docs/roadmap.md` 3.4 instead described Topology

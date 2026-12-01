@@ -17,7 +17,9 @@ public record BillingPlan(
     int rateLimitBurst,
     Instant createdAt,
     Instant updatedAt,
-    Instant deletedAt
+    Instant deletedAt,
+    long otlpRequestsPerDay,
+    int otlpBurst
 ) {
     public static final int UNLIMITED = -1;
 }

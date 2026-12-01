@@ -15,8 +15,11 @@ image:
   # Required, never `latest`.
   tag: ""
 
-# Where the fake services send spans (the cartogra release's collector).
-otlpEndpoint: http://collector.cartogra.svc.cluster.local:4318
+# Where the fake services send spans: the OTLP Intake of the gateway (ADR-0035).
+otlpEndpoint: http://gateway.cartogra.svc.cluster.local:8080/api/otlp
+# Optional Secret in the namespace of each Acme pod, with the file ACME_OTLP_API_KEY (a spans:write key).
+# An admin creates the key in Cartogra after the deploy. Without it, the pods send no spans.
+otlpKeySecretName: acme-otlp
 
 # Each fake service is a small Node.js process (~30-50Mi; more at start). 48Mi was OOMKilled at start (2026-11-18).
 nodeOptions: "--max-old-space-size=24"

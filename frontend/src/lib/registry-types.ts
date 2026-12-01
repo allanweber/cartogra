@@ -69,6 +69,14 @@ export interface PlanInfo {
   ssoEnabled: boolean
   rateLimitReplenish: number
   rateLimitBurst: number
+  otlpRequestsPerDay: number
+  otlpBurst: number
+}
+
+export interface SpanIntakeStatus {
+  lastSpanAt: string | null
+  observedEdgeCount: number
+  unresolvedServiceCount: number
 }
 
 export interface TenantInfo {

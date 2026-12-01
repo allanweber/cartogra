@@ -94,11 +94,12 @@ public class ApiKeyService {
         }
     }
 
-    public PageResult<ApiKey> list(UUID tenantId, int limit, int offset) {
+    public PageResult<ApiKey> list(UUID tenantId, String rawScope, int limit, int offset) {
+        String scope = rawScope == null ? null : ApiKeyScope.parse(rawScope).value();
         int boundedLimit = Math.clamp(limit, 1, MAX_LIST_LIMIT);
         int boundedOffset = Math.max(offset, 0);
-        List<ApiKey> items = apiKeyRepository.findAll(tenantId, boundedLimit, boundedOffset);
-        return PageResult.of(items, apiKeyRepository.count(tenantId), boundedLimit, boundedOffset);
+        List<ApiKey> items = apiKeyRepository.findAll(tenantId, scope, boundedLimit, boundedOffset);
+        return PageResult.of(items, apiKeyRepository.count(tenantId, scope), boundedLimit, boundedOffset);
     }
 
     @PreAuthorize(Roles.ADMIN_ONLY)
