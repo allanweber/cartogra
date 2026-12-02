@@ -138,6 +138,19 @@ history table is simply `flyway_schema_history` — scoping comes from the schem
 
 ---
 
+## Telemetry Terms
+
+Cartogra has two types of telemetry. Do not mix them.
+
+| Term | Meaning |
+|---|---|
+| **Self-telemetry** | The traces, metrics, and logs that Cartogra and its cluster make about themselves: the services, Kafka, Postgres, Valkey, k3s, and the node. It is operational data. It can leave Cartogra to an external monitoring service. |
+| **Tenant span** | A span that a tenant sends to Cartogra (OTLP intake, ADR-0035). It is customer data and an input to Topology. It never leaves Cartogra as telemetry. |
+
+Cartogra also catalogs itself as a tenant. The collector sends a copy of each self-telemetry span to the OTLP intake of that tenant. Inside Cartogra, that copy is a tenant span of the Cartogra tenant.
+
+---
+
 ## Event Flow Summary
 
 ```
