@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OauthHandoffRouteImport } from './routes/oauth-handoff'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -64,6 +65,11 @@ const DemoRoute = DemoRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HealthzRoute = HealthzRouteImport.update({
+  id: '/healthz',
+  path: '/healthz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/accept-invite': typeof AcceptInviteRoute
   '/demo': typeof DemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
   '/oauth-handoff': typeof OauthHandoffRoute
   '/register': typeof RegisterRoute
@@ -253,6 +260,7 @@ export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
   '/demo': typeof DemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
   '/oauth-handoff': typeof OauthHandoffRoute
   '/register': typeof RegisterRoute
@@ -285,6 +293,7 @@ export interface FileRoutesById {
   '/accept-invite': typeof AcceptInviteRoute
   '/demo': typeof DemoRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/healthz': typeof HealthzRoute
   '/login': typeof LoginRoute
   '/oauth-handoff': typeof OauthHandoffRoute
   '/register': typeof RegisterRoute
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/demo'
     | '/forgot-password'
+    | '/healthz'
     | '/login'
     | '/oauth-handoff'
     | '/register'
@@ -353,6 +363,7 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/demo'
     | '/forgot-password'
+    | '/healthz'
     | '/login'
     | '/oauth-handoff'
     | '/register'
@@ -384,6 +395,7 @@ export interface FileRouteTypes {
     | '/accept-invite'
     | '/demo'
     | '/forgot-password'
+    | '/healthz'
     | '/login'
     | '/oauth-handoff'
     | '/register'
@@ -419,6 +431,7 @@ export interface RootRouteChildren {
   AcceptInviteRoute: typeof AcceptInviteRoute
   DemoRoute: typeof DemoRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  HealthzRoute: typeof HealthzRoute
   LoginRoute: typeof LoginRoute
   OauthHandoffRoute: typeof OauthHandoffRoute
   RegisterRoute: typeof RegisterRoute
@@ -461,6 +474,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/healthz': {
+      id: '/healthz'
+      path: '/healthz'
+      fullPath: '/healthz'
+      preLoaderRoute: typeof HealthzRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -749,6 +769,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInviteRoute: AcceptInviteRoute,
   DemoRoute: DemoRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  HealthzRoute: HealthzRoute,
   LoginRoute: LoginRoute,
   OauthHandoffRoute: OauthHandoffRoute,
   RegisterRoute: RegisterRoute,

@@ -88,18 +88,21 @@ spec:
             httpGet:
               path: {{ .Values.probes.basePath }}{{ .Values.probes.livePath }}
               port: {{ .Values.probes.port | default "http" }}
+            timeoutSeconds: {{ .Values.probes.timeoutSeconds | default 1 }}
             periodSeconds: 15
             failureThreshold: 3
           readinessProbe:
             httpGet:
               path: {{ .Values.probes.basePath }}{{ .Values.probes.readyPath }}
               port: {{ .Values.probes.port | default "http" }}
+            timeoutSeconds: {{ .Values.probes.timeoutSeconds | default 1 }}
             periodSeconds: 10
             failureThreshold: 3
           startupProbe:
             httpGet:
               path: {{ .Values.probes.basePath }}{{ .Values.probes.startupPath }}
               port: {{ .Values.probes.port | default "http" }}
+            timeoutSeconds: {{ .Values.probes.timeoutSeconds | default 1 }}
             periodSeconds: 5
             failureThreshold: {{ .Values.probes.startupFailureThreshold | default 36 }}
           volumeMounts:
