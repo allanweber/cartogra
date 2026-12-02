@@ -208,9 +208,11 @@ services:
         limits:
           memory: 320M
           cpus: "0.5"
-    command: ["--config=/etc/otel-collector.yml"]
+    # redaction.yml is the shared fragment that production also loads (BR-5).
+    command: ["--config=/etc/otel-collector.yml", "--config=/etc/redaction.yml"]
     volumes:
       - ./otel-collector.yml:/etc/otel-collector.yml:ro
+      - ../helm/cartogra/charts/collector/files/redaction.yml:/etc/redaction.yml:ro
     ports:
       - "4317:4317"
       - "4318:4318"

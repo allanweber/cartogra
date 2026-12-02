@@ -1,0 +1,42 @@
+# Shared redaction fragment (BR-4, ADR-0036). Load it with a second --config next to a base config.
+# Each pipeline that exports outside the process boundary must list transform/redact.
+# It removes emails, user IDs, API keys, JWTs, and the values of auth headers. Service and repository
+# names stay. The regexes use [.] and no backslash, so the YAML and OTTL escape rules do not apply.
+processors:
+  transform/redact:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - replace_pattern(body, "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}", "[email]") where IsString(body)
+          - replace_pattern(body, "cgk_[A-Za-z0-9_-]{16,}", "[redacted]") where IsString(body)
+          - replace_pattern(body, "eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+", "[redacted]") where IsString(body)
+          - replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}", "[email]")
+          - replace_all_patterns(attributes, "value", "cgk_[A-Za-z0-9_-]{16,}", "[redacted]")
+          - replace_all_patterns(attributes, "value", "eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+", "[redacted]")
+          - replace_pattern(attributes["user.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
+          - replace_pattern(attributes["user_id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
+          - replace_pattern(attributes["enduser.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
+          - replace_pattern(attributes["actor.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
+          - set(attributes["X-Cartogra-Api-Key"], "[redacted]") where attributes["X-Cartogra-Api-Key"] != nil
+          - set(attributes["Authorization"], "[redacted]") where attributes["Authorization"] != nil
+          - set(attributes["Cookie"], "[redacted]") where attributes["Cookie"] != nil
+          - set(attributes["http.request.header.x-cartogra-api-key"], "[redacted]") where attributes["http.request.header.x-cartogra-api-key"] != nil
+          - set(attributes["http.request.header.authorization"], "[redacted]") where attributes["http.request.header.authorization"] != nil
+          - set(attributes["http.request.header.cookie"], "[redacted]") where attributes["http.request.header.cookie"] != nil
+    trace_statements:
+      - context: span
+        statements:
+          - replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}", "[email]")
+          - replace_all_patterns(attributes, "value", "cgk_[A-Za-z0-9_-]{16,}", "[redacted]")
+          - replace_all_patterns(attributes, "value", "eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+", "[redacted]")
+          - replace_pattern(attributes["user.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
+          - replace_pattern(attributes["user_id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
+          - replace_pattern(attributes["enduser.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
+          - replace_pattern(attributes["actor.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
+          - set(attributes["X-Cartogra-Api-Key"], "[redacted]") where attributes["X-Cartogra-Api-Key"] != nil
+          - set(attributes["Authorization"], "[redacted]") where attributes["Authorization"] != nil
+          - set(attributes["Cookie"], "[redacted]") where attributes["Cookie"] != nil
+          - set(attributes["http.request.header.x-cartogra-api-key"], "[redacted]") where attributes["http.request.header.x-cartogra-api-key"] != nil
+          - set(attributes["http.request.header.authorization"], "[redacted]") where attributes["http.request.header.authorization"] != nil
+          - set(attributes["http.request.header.cookie"], "[redacted]") where attributes["http.request.header.cookie"] != nil
