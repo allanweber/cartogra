@@ -86,8 +86,8 @@ public class ContractCheckService {
                 try {
                     TenantContext.runAs(tenantId, () -> notifier.notifyBreaking(tenantId, serviceId, contractId,
                             serviceName, checkId, result));
-                } catch (Exception _) {
-                    log.warn("Notification delivery failed for check {}", checkId);
+                } catch (Exception e) {
+                    log.warn("Notification delivery failed for check {}", checkId, e);
                 }
             });
         }

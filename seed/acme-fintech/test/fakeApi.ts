@@ -2,6 +2,7 @@ import {
   ApiError, type ApiKey, type CartograApi, type CatalogService, type Compatibility, type CompatibilityChange, type Contract, type ContractCheck, type ContractConsumer, type ContractVersion, type Drift, type Graph, type PublishedVersion, type Risk,
   type Team, type UnresolvedSpanService, type VersionDiff,
 } from '../src/api.ts'
+import { openapiSpec } from '../src/repos.ts'
 import { declaredCycles, type Protocol, type SeedData } from '../src/schema.ts'
 
 export class FakeApi implements CartograApi {
@@ -151,6 +152,16 @@ export class FakeApi implements CartograApi {
       }
     }
   }
+  /** What spec discovery does after a merged repo change: the spec becomes the next version, from discovery. */
+  discoverRepoChange(serviceName: string, spec: string): void {
+    const contract = [...this.contracts.values()].find((c) => c.serviceId === `svc-${serviceName}`)!
+    const latest = contract.versions.at(-1)!
+    contract.versions.push({
+      ...fakeVersion(latest.versionNumber + 1, spec, fakeCompatibility(latest.specHash, spec).isBreaking),
+      source: 'discovery',
+    })
+  }
+
   /** The sources of declared HTTP edges into the contract's service, as contract would project them. */
   async contractConsumers(contractId: string): Promise<ContractConsumer[]> {
     const contract = this.contracts.get(contractId)
@@ -245,4 +256,11 @@ function fakeVersion(versionNumber: number, spec: string, breaking: boolean | nu
     id: `v-${versionNumber}`, versionNumber, label: /version: "([^"]+)"/.exec(spec)?.[1] ?? null, specHash: spec,
     breaking, source: 'manual',
   }
+}
+
+/** A merged mirror PR (the 5.6 proof): the v2 spec of ledger-service plus one path, with the label of the breaking version. */
+export function mirrorSpec(seed: SeedData): string {
+  const ledger = seed.services.find((s) => s.name === 'ledger-service')!
+  return openapiSpec(ledger, 2).replace('version: "1.1.0"', 'version: "1.2.0"')
+    .replace('paths:\n', 'paths:\n  "/ledgers/{id}/balance":\n    get:\n      summary: "Get the balance of a ledger"\n      responses:\n        "200":\n          description: OK\n')
 }

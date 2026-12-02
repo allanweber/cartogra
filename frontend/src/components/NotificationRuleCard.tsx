@@ -161,6 +161,16 @@ export function NotificationRuleCard({ rule }: NotificationRuleCardProps) {
           </div>
         </div>
 
+        {toggleMutation.error && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {toggleMutation.error.message}
+              {toggleMutation.error instanceof ApiError &&
+                ` (trace: ${toggleMutation.error.traceId})`}
+            </AlertDescription>
+          </Alert>
+        )}
+
         {canWrite && (
           <div className="flex flex-wrap gap-2 border-t pt-3">
             <Button type="button" size="sm" variant="outline" onClick={startEditing}>
@@ -171,7 +181,10 @@ export function NotificationRuleCard({ rule }: NotificationRuleCardProps) {
               size="sm"
               variant="outline"
               disabled={toggleMutation.isPending}
-              onClick={() => toggleMutation.mutate(!rule.enabled)}
+              onClick={() => {
+                toggleMutation.reset()
+                toggleMutation.mutate(!rule.enabled)
+              }}
             >
               {rule.enabled ? 'Pause' : 'Enable'}
             </Button>

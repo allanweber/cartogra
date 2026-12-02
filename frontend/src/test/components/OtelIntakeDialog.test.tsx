@@ -74,4 +74,23 @@ describe('OtelIntakeDialog', () => {
     expect(screen.queryByRole('button', { name: 'Create key' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument()
   })
+
+  it('shows the status of each key', async () => {
+    vi.mocked(apiFetch).mockImplementation((path: string) => {
+      if (path.includes('/api-keys')) {
+        return Promise.resolve({
+          items: [KEY, { ...KEY, id: 'k3', name: 'otel-old', status: 'revoked' }],
+          total: 2,
+          limit: 200,
+          offset: 0,
+        })
+      }
+      if (path.includes('/auth/tenant')) return Promise.resolve({ plan: { otlpRequestsPerDay: 100, otlpBurst: 10 } })
+      return Promise.resolve({ lastSpanAt: null, observedEdgeCount: 0, unresolvedServiceCount: 0 })
+    })
+    renderDialog()
+    expect(await screen.findByText('otel-old')).toBeInTheDocument()
+    expect(screen.getByText('Revoked')).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
+  })
 })

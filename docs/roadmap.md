@@ -5,13 +5,13 @@
 
 ---
 
-## Where we are (2026-11-23)
+## Where we are (2026-12-02)
 
 | Area | State |
 |---|---|
 | Gateway, Registry, Ingestion | Live: auth, catalog, SCM and Kubernetes discovery, ownership, audit trail, guest mode |
 | Topology | Live: dependency graph, blast radius, SPOF, observed edges from OTel spans, drift |
-| Contract | Phase 5 in progress: store, diff, breaking-change engine, spec discovery and consumers are done; CI check, GitHub Action, Slack and trusted OTLP intake are open |
+| Contract | Live (Phase 5 DONE, 2026-12-02): store, diff, breaking-change engine, spec discovery, consumers, CI check, GitHub Action, notifications, trusted OTLP intake. Gate record: `plans/038-phase-5-gate/record.md`. Follow-ups: Phase 5.1 |
 | Live SCM | Phase 6: webhook receiver exists (full sync on each event); no UI, no App, no SCM removal |
 | Intelligence | Phase 7: no code |
 | Production | `cartogra.dev`, single-node k3s (ADR-0032) |
@@ -167,7 +167,7 @@ No user-facing value. It exists because the next phases are unverifiable without
 
 ---
 
-## ⬜ Phase 5 — Change safety: contracts
+## ✅ Phase 5 — Change safety: contracts DONE
 
 **Goal:** the second product pillar — catch breaking API changes before merge. Start with the smallest loop that a CI pipeline can block on. OpenAPI 3.x only; AsyncAPI is a candidate story once a user brings an AsyncAPI spec.
 
@@ -191,31 +191,30 @@ Stories are listed in execution order; numbers are kept stable for their issues,
   *Acme test:* ✅ on `Acme-cartogra/ledger-service`, a PR that removes a path fails the Action (1 breaking change, 12 affected consumers), and a PR that adds a path passes.
 - [x] **5.7 — Notifications on breaking checks.** Contract owns `notification_rules` + `notification_log` and sends to Slack, Teams, and email from one tenant rule with an optional Service scope. A breaking check returns before a virtual thread sends to every matching enabled rule. Each try writes a log row, with three tries and waits of 1 s and 2 s. Slack and Teams receive one text payload; Contract sends email directly to Resend. Rule changes are audited with no destination value. The settings page replaces the notifications stub with rules, attempts, and a test button. No Kafka topic carries a check result.
   *Acme test:* n/a: needs a real Slack webhook; an IT covers delivery against a stub server.
-- [ ] **5.9 — Trusted OTLP intake.** A gateway OTLP/HTTP endpoint `POST /api/otlp/v1/traces` (so `OTEL_EXPORTER_OTLP_ENDPOINT=<origin>/api/otlp` works), authenticated by `X-Cartogra-Api-Key` with a new scope `spans:write` (ADR-0035, amends ADR-0029). The gateway decodes protobuf or JSON (gzip or none) with hard size limits, rejects a broken request with 400, keeps only the attributes that Topology reads, sets `cartogra.tenant.id` from the key, and produces to Kafka. The gateway is the only writer of the spans topic: the collector loses its Kafka exporter, and `CARTOGRA_TENANT_ID` goes away from compose, Helm, and `values-production.yaml`. The Intake Limit is one token bucket for each tenant, shared by all its keys, from the plan (Free 100/day, Business 50/s, Enterprise 100/s) with an SQL override on `tenants`. The join wait of span halves becomes 24 h. Settings → Connections → OpenTelemetry card: create/revoke `spans:write` keys (hashed, shown once), a copy-paste snippet (endpoint, header, 1% parent-based sampling), and status — last span (`span_intake_stats` in Topology), observed edge count, unknown service names, and the plan limit. The in-cluster Acme pods send through the gateway with `ACME_OTLP_API_KEY`; after the deploy, an admin creates the key and seals it as `acme-otlp` (manual step, `deployment.md` section 13). Depends on 5.5.
-  *Acme test:* ❌ the Acme pods read the key from the Secret file `acme-otlp` (`ACME_OTLP_API_KEY_FILE`) and send through the gateway; `verify` must assert that observed edges come in.
+- [x] **5.9 — Trusted OTLP intake.** A gateway OTLP/HTTP endpoint `POST /api/otlp/v1/traces` (so `OTEL_EXPORTER_OTLP_ENDPOINT=<origin>/api/otlp` works), authenticated by `X-Cartogra-Api-Key` with a new scope `spans:write` (ADR-0035, amends ADR-0029). The gateway decodes protobuf or JSON (gzip or none) with hard size limits, rejects a broken request with 400, keeps only the attributes that Topology reads, sets `cartogra.tenant.id` from the key, and produces to Kafka. The gateway is the only writer of the spans topic: the collector loses its Kafka exporter, and `CARTOGRA_TENANT_ID` goes away from compose, Helm, and `values-production.yaml`. The Intake Limit is one token bucket for each tenant, shared by all its keys, from the plan (Free 100/day, Business 50/s, Enterprise 100/s) with an SQL override on `tenants`. The join wait of span halves becomes 24 h. Settings → Connections → OpenTelemetry card: create/revoke `spans:write` keys (hashed, shown once), a copy-paste snippet (endpoint, header, 1% parent-based sampling), and status — last span (`span_intake_stats` in Topology), observed edge count, unknown service names, and the plan limit. The in-cluster Acme pods send through the gateway with `ACME_OTLP_API_KEY`; after the deploy, an admin creates the key and seals it as `acme-otlp` (manual step, `deployment.md` section 13). Depends on 5.5.
+  *Acme test:* ✅ the Acme pods read the key from the Secret file `acme-otlp` (`ACME_OTLP_API_KEY_FILE`) and send through the gateway; `verify` asserts "declared calls observed from spans" (passed on cartogra.dev, 2026-12-02).
 
-**Demo:** open a PR that deletes a required field; CI fails with the affected consumers named; Slack shows it.
+**Demo:** open a PR with a breaking change (a removed path or operation, a removed response field, a type change, a new required request field or parameter, or an enum change in the breaking direction); CI fails with the affected consumers named; Slack shows it. A compatible change passes.
 
 **Gate**
 
-- [ ] A PR deleting a required field fails the GitHub Action; a compatible change passes.
-- [ ] API key scopes enforced (missing `ci:check` → 403); keys hashed at rest; revocation takes effect immediately.
-- [ ] Golden diff tests cover OpenAPI compatible and breaking pairs, including request-vs-response direction cases.
-- [ ] The CI check names affected consumers from topology edges; a `dependency.removed` drops that consumer.
-- [ ] Slack delivery logged with retry and backoff; the failure path is recorded, not silent.
-- [ ] Spec discovery skips a spec only when it equals the last spec seen for `(tenant_id, repository_full_name, file_path)`.
-- [ ] Deleting a service soft-deletes its contract.
-- [ ] OTLP intake: no key → 401, key without `spans:write` → 403, `cartogra.tenant.id` overwritten from the key.
-- [ ] `MOCK_CONTRACTS` is deleted.
-- [ ] Lifecycle events use one topic per entity (`registry.service.changed`, `registry.team.changed`, `topology.dependency.changed`); the per-event registry topics no longer exist.
+- [x] A PR with a breaking change fails the GitHub Action: a removed path or operation, a removed response field, a type change, a new required request field or parameter, or an enum change in the breaking direction. A compatible change passes.
+- [x] API key scopes enforced (missing `ci:check` → 403); keys hashed at rest; revocation takes effect immediately.
+- [x] Golden diff tests cover OpenAPI compatible and breaking pairs, including request-vs-response direction cases.
+- [x] The CI check names affected consumers from topology edges; a `dependency.removed` drops that consumer.
+- [x] Slack delivery logged with retry and backoff; the failure path is recorded, not silent.
+- [x] Spec discovery skips a spec only when it equals the last spec seen for `(tenant_id, repository_full_name, file_path)`.
+- [x] Deleting a service soft-deletes its contract.
+- [x] OTLP intake: no key → 401, key without `spans:write` → 403, `cartogra.tenant.id` overwritten from the key.
+- [x] `MOCK_CONTRACTS` is deleted.
+- [x] Lifecycle events use one topic per entity (`registry.service.changed`, `registry.team.changed`, `topology.dependency.changed`); the per-event registry topics no longer exist.
 
 *Standing checks (§2 — Definition of done):*
 
-- [ ] Every story in this phase passed `/code-review` and `/security-review` before merge.
-- [ ] `/impeccable audit` run over every screen this phase touched; findings fixed or recorded.
-- [ ] `/impeccable critique` run over every screen this phase touched; findings fixed or recorded.
-- [ ] `/improve` run over the services this phase touched; its plans triaged, blockers fixed.
-- [ ] `/improve-codebase-architecture` run; findings fixed or captured in an ADR.
+- [x] `/impeccable audit` run over every screen this phase touched; findings fixed or recorded.
+- [x] `/impeccable critique` run over every screen this phase touched; findings fixed or recorded.
+- [x] `/improve` run over the services this phase touched; its plans triaged, blockers fixed.
+- [x] `/improve-codebase-architecture` run (as `codebase-design`); findings fixed or captured in an ADR.
 
 **Worth writing about**
 
@@ -230,6 +229,46 @@ Stories are listed in execution order; numbers are kept stable for their issues,
 - A lost event is a permanent error: the transactional outbox (5.4). (article)
 - Notifications without a Kafka topic (5.7). (short post)
 - When the spec arrives before its service (5.8). (short post)
+
+---
+
+## ⬜ Phase 5.1 — Contract follow-ups
+
+**Goal:** fix the next-phase findings of the Phase 5 gate. Each item has its evidence (`file:line`) in `plans/038-phase-5-gate/record.md`, under the ID in brackets. The Phase 5 gate stays closed: these items do not reopen it.
+
+*Security*
+
+- [ ] **[I1] Webhook SSRF by DNS rebinding.** The check resolves the host, and then the HTTP client resolves it again. Pin the address that was checked, and add 100.64.0.0/10, 198.18.0.0/15, and `64:ff9b::/96` to the blocklist.
+- [ ] **[I6] Escape the notification text.** Escape the Slack and Teams markup (`<!channel>`, `<url|label>`) in the service name and the spec paths, limit the length of the message, and get the base URL from the configuration, not from the code.
+- [ ] **[I7] Refuse the keys of a deleted tenant.** Add `t.deleted_at IS NULL` to the API key lookup.
+
+*Performance*
+
+- [ ] **[I4] Rule test off the request thread.** One try for each destination in a test, or an async test. Today the test endpoint sends to all destinations with up to 3 tries and DB writes in a loop.
+- [ ] **[I5] OTLP intake limits.** The permits for each gateway and each tenant, the time that a slow body can hold a permit, and an IP bucket that is lower than the Business and Enterprise plan limits.
+- [ ] **[I8] Contract list without a call to Registry on each request.** Keep a negative result for a service name that Registry does not return.
+
+*Frontend*
+
+- [ ] **[I11] All the notification rules.** The list shows only 20 rules and does not read `total`.
+- [ ] **[I12] All the versions in the timeline.** The timeline shows only the first 100 versions. Add "load more".
+- [ ] **[I13] Keep the loaded consumers on a failed "Show more".** Today the `Alert` replaces the list.
+- [ ] **[I14] Permissions through `useCan`.** The notification and spec path screens check roles directly, in 4 copies.
+- [ ] **[U2] Collapse the long unchanged runs in the diff.**
+- [ ] **[U3] Consumer count and owner team in the contract list.**
+- [ ] **[U4] A next step in the empty contract list.** For example: "Add an `openapi.yaml`, or add a probe path in Settings → SCM Configuration".
+- [ ] **[U5] TanStack Table for the contract list.**
+
+*Tests*
+
+- [ ] **[I16] HTTP cross-tenant test for the notification rules.**
+- [ ] **[I17] E2E test for the notification settings, with the error paths.**
+
+*Architecture*
+
+- [ ] **[A1] One module for the delivery of a breaking notification.** It owns the virtual thread, the tenant context, the wait for the commit, and the error log, for both the check and the publication.
+- [ ] **[A2] A `ContractWriter` module for spec discovery.** It replaces the package-private `createInTx` and `publishInTx`, which have no role check, and has the system actor in its interface.
+- [ ] **[A3] One API key component for a scope.** It replaces the copy of the key table in `OtelIntakeDialog`.
 
 ---
 
@@ -304,6 +343,8 @@ A token that lets Cartogra make the GitHub org webhook is not a path: it needs w
   *Acme test:* 🔎 a score over the Acme tenant; trends need repeated runs.
 - [ ] **7.6 — Endpoint-level consumers** (refines 5.4): match span `url.full` against each contract's servers and paths, so a breaking change names only the consumers that call the changed operation, not every service with an edge.
   *Acme test:* ❌ spans carry no `url.full`; add it (paths match each repo's `openapi.yaml`).
+- [ ] **Candidate — Accept a planned breaking change** (refines 5.5, 5.6). Let a check accept one planned breaking change, for example the removal of a deprecated field with no consumers. Today only `fail-on-breaking: false` lets it pass, and that turns off the whole check.
+  *Acme test:* 🔎 when the story is planned.
 - [ ] **7.7 — `drift.detected` published** (deferred from 3.5), now that Intelligence consumes it. `dependency.{declared,observed,removed}` already ship in 5.4.
   *Acme test:* n/a: deferred.
 

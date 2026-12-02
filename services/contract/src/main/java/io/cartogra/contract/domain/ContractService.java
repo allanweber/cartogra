@@ -172,8 +172,8 @@ public class ContractService {
             try {
                 TenantContext.runAs(tenantId, () -> deliver(tenantId, serviceId, contractId, baselineVersion,
                         compatibility));
-            } catch (Exception _) {
-                log.warn("Notification delivery failed for published version of contract {}", contractId);
+            } catch (Exception e) {
+                log.warn("Notification delivery failed for published version of contract {}", contractId, e);
             }
         });
     }

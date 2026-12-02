@@ -8,6 +8,7 @@ import { ConfirmDialog } from '#/components/ConfirmDialog'
 import { OtelIntakeSnippet } from '#/components/OtelIntakeSnippet'
 import { OtelIntakeStatus } from '#/components/OtelIntakeStatus'
 import { Alert, AlertDescription } from '#/components/ui/alert'
+import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { Skeleton } from '#/components/ui/skeleton'
@@ -15,10 +16,21 @@ import { useApiKeys, useRevokeApiKey } from '#/hooks/useApiKeys'
 import { ApiError } from '#/lib/api'
 import { relativeTime } from '#/lib/audit-format'
 import { useCan } from '#/lib/permissions'
-import type { ApiKey, CreatedApiKey } from '#/lib/registry-types'
+import type { ApiKey, ApiKeyStatus, CreatedApiKey } from '#/lib/registry-types'
 
 const SPANS_WRITE = 'spans:write'
 const NO_KEYS: ApiKey[] = []
+
+const STATUS_VARIANT: Record<ApiKeyStatus, 'default' | 'secondary' | 'destructive'> = {
+  active: 'default',
+  expired: 'secondary',
+  revoked: 'destructive',
+}
+const STATUS_LABEL: Record<ApiKeyStatus, string> = {
+  active: 'Active',
+  expired: 'Expired',
+  revoked: 'Revoked',
+}
 
 const features = tableFeatures({})
 const helper = createColumnHelper<typeof features, ApiKey>()
@@ -47,6 +59,10 @@ export function OtelIntakeDialog({ open, onOpenChange }: OtelIntakeDialogProps) 
       helper.accessor('prefix', {
         header: 'Key',
         cell: (ctx) => <span className="font-mono text-xs">{ctx.getValue()}…</span>,
+      }),
+      helper.accessor('status', {
+        header: 'Status',
+        cell: (ctx) => <Badge variant={STATUS_VARIANT[ctx.getValue()]}>{STATUS_LABEL[ctx.getValue()]}</Badge>,
       }),
       helper.accessor((key) => new Date(key.createdAt).toLocaleDateString(), { id: 'createdAt', header: 'Created' }),
       helper.accessor((key) => (key.lastUsedAt ? relativeTime(key.lastUsedAt) : 'never'), {

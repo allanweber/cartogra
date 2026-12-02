@@ -105,6 +105,7 @@ test('an admin creates an OTLP key, sends a span, sees the intake status, and re
     await page.getByRole('dialog', { name: 'Revoke API key' }).getByRole('button', { name: 'Revoke' }).click()
     // The dialog keeps a revoked key in the list, without the Revoke control.
     await expect(row.getByRole('button', { name: 'Revoke' })).toHaveCount(0)
+    await expect(row.getByText('Revoked')).toBeVisible()
 
     // A revoked key gets 401 on the next post.
     await expect(async () => {

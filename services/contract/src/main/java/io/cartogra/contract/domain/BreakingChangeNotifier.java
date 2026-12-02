@@ -5,6 +5,8 @@ import io.cartogra.contract.infrastructure.slack.WebhookSender;
 import io.cartogra.contract.repository.NotificationRuleRepository;
 import io.cartogra.contract.repository.ServiceProjectionRepository;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -14,6 +16,8 @@ import java.util.UUID;
 /** Sends a breaking check to every enabled matching Notification Rule, in the fixed destination order. */
 @Service
 public class BreakingChangeNotifier {
+
+    private static final Logger log = LoggerFactory.getLogger(BreakingChangeNotifier.class);
 
     private final NotificationRuleRepository ruleRepository;
     private final WebhookSender webhookSender;
@@ -34,7 +38,11 @@ public class BreakingChangeNotifier {
                                UUID checkId, CheckResult result) {
         String text = BreakingChangeMessage.render(serviceName, contractId, result).text();
         for (NotificationRule rule : ruleRepository.findMatching(tenantId, serviceId)) {
-            sendToRule(tenantId, rule, checkId, text);
+            try {
+                sendToRule(tenantId, rule, checkId, text);
+            } catch (RuntimeException e) {
+                log.error("Notification delivery failed for rule {} of check {}", rule.id(), checkId, e);
+            }
         }
     }
 

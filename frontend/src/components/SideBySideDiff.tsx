@@ -49,6 +49,7 @@ export function SideBySideDiff({ lines, fromLabel, toLabel }: { lines: DiffLine[
                 {line.left !== null && (
                   <>
                     <span aria-hidden className="select-none text-muted-foreground">{MARKER[line.kind][0]} </span>
+                    {MARKER[line.kind][0].trim() !== '' && <span className="sr-only">removed </span>}
                     {line.left}
                   </>
                 )}
@@ -60,6 +61,7 @@ export function SideBySideDiff({ lines, fromLabel, toLabel }: { lines: DiffLine[
                 {line.right !== null && (
                   <>
                     <span aria-hidden className="select-none text-muted-foreground">{MARKER[line.kind][1]} </span>
+                    {MARKER[line.kind][1].trim() !== '' && <span className="sr-only">added </span>}
                     {line.right}
                   </>
                 )}

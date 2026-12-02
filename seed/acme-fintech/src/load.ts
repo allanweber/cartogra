@@ -1,5 +1,5 @@
 import { ApiError, type CartograApi, type CatalogService } from './api.ts'
-import { breakingLabel, breakingVersion, openapiSpec } from './repos.ts'
+import { breakingVersion, contractState, openapiSpec } from './repos.ts'
 import { callProtocol, declaredCalls, edgeKey, type Protocol, type SeedData } from './schema.ts'
 
 export interface LoadOptions {
@@ -102,8 +102,9 @@ export async function loadSeed(api: CartograApi, seed: SeedData, options: LoadOp
 
 /**
  * Creates each contract with version 1 and publishes 2..n; a re-run gets 409 then 200s and stores nothing. With
- * `breaking`, it then publishes the breaking version. A contract already at the breaking label is left as it is, also
- * by a plain load: the seeded spec would otherwise come back as a new version.
+ * `breaking`, it then publishes the breaking version. A contract already at the breaking version is left as it is, also
+ * by a plain load: the seeded spec would otherwise come back as a new version. A plain load also keeps a version that
+ * spec discovery stored after the seeded ones; with `breaking`, only the breaking version is published over it.
  */
 async function loadContracts(
   api: CartograApi,
@@ -129,13 +130,18 @@ async function loadContracts(
     summary.contracts[seeded.name] = contractId
     const breakingAt = breakingVersion(seeded)
     const latest = (await api.getContract(contractId)).latestVersion
-    if (latest.label === breakingLabel(seeded)) {
+    const state = contractState(seeded, latest)
+    if (state === 'breaking') {
       if (!breaking) {
         log(`contract kept: ${seeded.name} is at the breaking version v${latest.versionNumber} (${latest.label}); a plain load does not publish over it`)
       }
       continue
     }
-    const specs = Array.from({ length: versions - 1 }, (_, i) => openapiSpec(seeded, i + 2))
+    if (state === 'foreign' && !breaking) {
+      log(`contract kept: ${seeded.name} is at the discovered version v${latest.versionNumber} (${latest.label}); a plain load does not publish over it`)
+      continue
+    }
+    const specs = state === 'foreign' ? [] : Array.from({ length: versions - 1 }, (_, i) => openapiSpec(seeded, i + 2))
     if (breaking) specs.push(openapiSpec(seeded, breakingAt, { breaking: true }))
     for (const spec of specs) {
       const published = await api.publishContractVersion(contractId, spec)
