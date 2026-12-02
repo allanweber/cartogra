@@ -89,6 +89,14 @@ public class ResendEmailSender implements EmailSender {
                         finishedAt);
                 rows.add(pending.markFinished(null, "NETWORK_ERROR", DeliveryAttempt.FAILED, finishedAt));
                 log.warn("Email delivery attempt {} failed with a network error for rule {}", attempt, ruleId);
+            } catch (RuntimeException e) {
+                Instant finishedAt = Instant.now();
+                logRepository.finish(tenantId, pending.id(), null, "INTERNAL_ERROR", DeliveryAttempt.FAILED,
+                        finishedAt);
+                rows.add(pending.markFinished(null, "INTERNAL_ERROR", DeliveryAttempt.FAILED, finishedAt));
+                log.error("Email delivery attempt {} failed with an internal error for rule {}", attempt, ruleId,
+                        e);
+                return rows;
             }
         }
         return rows;

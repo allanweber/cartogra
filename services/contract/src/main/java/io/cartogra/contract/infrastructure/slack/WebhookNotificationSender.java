@@ -83,16 +83,28 @@ public class WebhookNotificationSender implements WebhookSender {
                 } else {
                     return rows;
                 }
+            } catch (BlockedDestinationException e) {
+                rows.add(finishFailed(tenantId, pending, "BLOCKED_DESTINATION"));
+                log.warn("Webhook destination blocked for rule {} on {}: {}", ruleId, channel, e.getMessage());
+                return rows;
             } catch (RestClientException _) {
-                Instant finishedAt = Instant.now();
-                logRepository.finish(tenantId, pending.id(), null, "NETWORK_ERROR", DeliveryAttempt.FAILED,
-                        finishedAt);
-                rows.add(pending.markFinished(null, "NETWORK_ERROR", DeliveryAttempt.FAILED, finishedAt));
+                rows.add(finishFailed(tenantId, pending, "NETWORK_ERROR"));
                 log.warn("Webhook delivery attempt {} failed with a network error for rule {} on {}",
                         attempt, ruleId, channel);
+            } catch (RuntimeException e) {
+                rows.add(finishFailed(tenantId, pending, "INTERNAL_ERROR"));
+                log.error("Webhook delivery attempt {} failed with an internal error for rule {} on {}",
+                        attempt, ruleId, channel, e);
+                return rows;
             }
         }
         return rows;
+    }
+
+    private DeliveryAttempt finishFailed(UUID tenantId, DeliveryAttempt pending, String errorCode) {
+        Instant finishedAt = Instant.now();
+        logRepository.finish(tenantId, pending.id(), null, errorCode, DeliveryAttempt.FAILED, finishedAt);
+        return pending.markFinished(null, errorCode, DeliveryAttempt.FAILED, finishedAt);
     }
 
     private void ensurePublicDestination(String webhookUrl) {
@@ -100,15 +112,15 @@ public class WebhookNotificationSender implements WebhookSender {
         try {
             uri = new URI(webhookUrl);
         } catch (URISyntaxException _) {
-            throw new RestClientException("Webhook URL is not valid");
+            throw new BlockedDestinationException("Webhook URL is not valid");
         }
         String host = uri.getHost();
         if (host == null) {
-            throw new RestClientException("Webhook URL has no host");
+            throw new BlockedDestinationException("Webhook URL has no host");
         }
         if (host.equalsIgnoreCase("localhost") || host.equalsIgnoreCase("127.0.0.1")) {
             if (!webhookProperties.allowLocalWebhooks()) {
-                throw new RestClientException("Local webhook destinations are disabled");
+                throw new BlockedDestinationException("Local webhook destinations are disabled");
             }
             return;
         }
@@ -116,12 +128,12 @@ public class WebhookNotificationSender implements WebhookSender {
         try {
             addresses = InetAddress.getAllByName(host);
         } catch (UnknownHostException _) {
-            throw new RestClientException("Webhook host cannot be resolved");
+            throw new BlockedDestinationException("Webhook host cannot be resolved");
         }
         for (InetAddress address : addresses) {
             if (address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isSiteLocalAddress()
                     || address.isAnyLocalAddress() || address.isMulticastAddress() || isUniqueLocal(address)) {
-                throw new RestClientException("Webhook host resolves to a blocked address");
+                throw new BlockedDestinationException("Webhook host resolves to a blocked address");
             }
         }
     }
@@ -146,6 +158,13 @@ public class WebhookNotificationSender implements WebhookSender {
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             return false;
+        }
+    }
+
+    private static final class BlockedDestinationException extends RuntimeException {
+
+        BlockedDestinationException(String message) {
+            super(message);
         }
     }
 }

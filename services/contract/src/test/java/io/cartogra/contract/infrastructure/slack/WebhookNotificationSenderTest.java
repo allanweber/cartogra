@@ -10,6 +10,9 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpRequest;
+import org.springframework.http.client.ClientHttpRequestExecution;
+import org.springframework.http.client.ClientHttpResponse;
 
 import java.time.Instant;
 import java.util.List;
@@ -24,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 class WebhookNotificationSenderTest {
@@ -65,13 +69,58 @@ class WebhookNotificationSenderTest {
 
         assertThat(rows).hasSize(1);
         DeliveryAttempt row = rows.get(0);
-        assertThat(row.errorCode()).isEqualTo("NETWORK_ERROR");
+        assertThat(row.errorCode()).isEqualTo("BLOCKED_DESTINATION");
         assertThat(row.outcome()).isEqualTo(DeliveryAttempt.FAILED);
         assertThat(row.statusCode()).isNull();
         verify(repository).insertPending(any(DeliveryAttempt.class));
-        verify(repository).finish(eq(tenant), eq(row.id()), isNull(), eq("NETWORK_ERROR"),
+        verify(repository).finish(eq(tenant), eq(row.id()), isNull(), eq("BLOCKED_DESTINATION"),
                 eq(DeliveryAttempt.FAILED), any(Instant.class));
         assertThat(WIRE_MOCK.findAll(postRequestedFor(urlPathEqualTo("/hook")))).isEmpty();
+    }
+
+    @Test
+    void privateAddressWritesOneBlockedRowWithNoWait() {
+        UUID tenant = UUID.randomUUID();
+        DeliveryAttemptRepository repository = mock(DeliveryAttemptRepository.class);
+        WebhookNotificationSender sender = new WebhookNotificationSender(repository,
+                new TraceparentRequestInterceptor(), new NotificationWebhookProperties(false));
+
+        List<DeliveryAttempt> rows = sender.send(tenant, UUID.randomUUID(), null, DeliveryAttempt.SLACK,
+                "http://10.0.0.1/hook", "test text");
+
+        assertThat(rows).hasSize(1);
+        DeliveryAttempt row = rows.get(0);
+        assertThat(row.outcome()).isEqualTo(DeliveryAttempt.FAILED);
+        assertThat(row.errorCode()).isEqualTo("BLOCKED_DESTINATION");
+        assertThat(row.waitMs()).isZero();
+        verify(repository, times(1)).insertPending(any(DeliveryAttempt.class));
+    }
+
+    @Test
+    void unexpectedRuntimeErrorWritesOneInternalErrorRowAndStops() {
+        UUID tenant = UUID.randomUUID();
+        DeliveryAttemptRepository repository = mock(DeliveryAttemptRepository.class);
+        TraceparentRequestInterceptor failing = new TraceparentRequestInterceptor() {
+            @Override
+            public ClientHttpResponse intercept(HttpRequest request, byte[] body,
+                                                ClientHttpRequestExecution execution) {
+                throw new IllegalStateException("boom");
+            }
+        };
+        WebhookNotificationSender sender = new WebhookNotificationSender(repository, failing,
+                new NotificationWebhookProperties(true));
+        String url = "http://localhost:" + WIRE_MOCK.port() + "/hook";
+
+        List<DeliveryAttempt> rows = sender.send(tenant, UUID.randomUUID(), null, DeliveryAttempt.SLACK, url,
+                "test text");
+
+        assertThat(rows).hasSize(1);
+        DeliveryAttempt row = rows.get(0);
+        assertThat(row.outcome()).isEqualTo(DeliveryAttempt.FAILED);
+        assertThat(row.errorCode()).isEqualTo("INTERNAL_ERROR");
+        verify(repository, times(1)).insertPending(any(DeliveryAttempt.class));
+        verify(repository).finish(eq(tenant), eq(row.id()), isNull(), eq("INTERNAL_ERROR"),
+                eq(DeliveryAttempt.FAILED), any(Instant.class));
     }
 
     @Test

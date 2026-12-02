@@ -64,6 +64,22 @@ class BreakingChangeNotifierTest {
     }
 
     @Test
+    void failingRuleDoesNotStopTheNextRule() {
+        NotificationRule first = rule(null, true, "https://hooks.slack.com/services/T/1", null, "a@example.com");
+        NotificationRule second = rule(SERVICE, true, "https://hooks.slack.com/services/T/2", null, "b@example.com");
+        when(ruleRepository.findMatching(TENANT, SERVICE)).thenReturn(List.of(first, second));
+        when(webhookSender.send(eq(TENANT), eq(first.id()), eq(CHECK), eq(DeliveryAttempt.SLACK),
+                eq(first.slackWebhookUrl()), anyString())).thenThrow(new IllegalStateException("boom"));
+
+        notifier().notifyBreaking(TENANT, SERVICE, CONTRACT, "ledger-service", CHECK,
+                new CheckResult(true, 4, List.of(), List.of()));
+
+        verify(webhookSender).send(eq(TENANT), eq(second.id()), eq(CHECK), eq(DeliveryAttempt.SLACK),
+                eq(second.slackWebhookUrl()), anyString());
+        verify(emailSender).send(eq(TENANT), eq(second.id()), eq(CHECK), eq("b@example.com"), anyString());
+    }
+
+    @Test
     void testRuleReturnsRowsInFixedOrder() {
         String slack = "https://hooks.slack.com/services/T/1";
         String teams = "https://outlook.office.com/webhook/1";
