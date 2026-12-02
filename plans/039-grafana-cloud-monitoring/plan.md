@@ -64,8 +64,8 @@ The Java services do not change. They already send traces, metrics, and logs ove
   - **Platform**: request rate, error rate, and p99 latency for each service, from the `http.server.requests` metrics of the services
   - **Cluster**: node and container CPU, memory, restarts, and OOM kills
   - **Datastores**: Kafka consumer lag, Postgres connections and database size, and Valkey memory
-- **BR-15**: Each dashboard and each rule has a fixed `uid`. `infra/grafana-cloud/apply.sh` creates or replaces each object by its `uid`. A second run makes no change.
-- **BR-16**: The workflow `grafana-cloud.yml` runs `apply.sh` on a push to `main` that changes `infra/grafana-cloud/**`, and on `workflow_dispatch`. It uses the GitHub environment `production`, the secret `GRAFANA_CLOUD_API_TOKEN`, and the variables `GRAFANA_CLOUD_URL` and `ALERT_EMAIL`.
+- **BR-15**: Each dashboard and each rule has a fixed `uid`. The commands of the section "Grafana Cloud" in `docs/runbooks/deployment.md` create or replace each object by its `uid` with `curl`. A second run makes no change.
+- **BR-16**: No CI job and no script applies the files. After a change to `infra/grafana-cloud/**` is merged, the user runs the numbered `curl` commands of the runbook. The commands read `GRAFANA_CLOUD_URL`, `GRAFANA_CLOUD_API_TOKEN`, and `ALERT_EMAIL` from the shell of the user.
 - **BR-17**: The `alerting` chart is removed only after check AC-5 passes on production. The removal includes the umbrella entry, the values, the ClusterRoleBinding for the ServiceAccount `alerting`, and the deploy settings for SMTP that only the chart uses.
 - **BR-18**: The backup heartbeats on healthchecks.io (ADR-0032) do not change.
 
@@ -109,19 +109,19 @@ The Java services do not change. They already send traces, metrics, and logs ove
 
 ### S-8: The apply script is idempotent (BR-15, BR-16)
 - Given the files in `infra/grafana-cloud/`
-- When `apply.sh` runs two times
+- When the user runs the apply commands two times
 - Then the second run reports no change
 
 ## Decisions
 - **Second config file, not a template.** The collector merges more than one `--config`. Compose keeps the shared base file, and the chart adds the Grafana Cloud file. Note: the merge replaces lists, so the Grafana Cloud file restates each complete `service.pipelines` entry that it changes.
 - **cAdvisor scrape, not `kubeletstats`.** The cAdvisor metric names are the names that the 8 rules use now. The rules move with no change to their expressions.
 - **Service RED metrics from `http.server.requests`, not a `spanmetrics` connector.** The services already export these metrics. A connector adds memory and series.
-- **The provisioning HTTP API with `curl`, not Terraform.** No state file and no new tool in CI.
+- **The provisioning HTTP API with `curl`, not Terraform.** No state file and no new tool. The user runs the commands by hand; no CI job and no script.
 - **One sealed Secret `collector` for all collector secrets.** One wizard step seals it.
 
 ## Test seams
-- `infra/grafana-cloud/apply.sh --dry-run` validates each file (JSON with `jq`, YAML with `yq`) and prints the requests. It sends nothing.
-- `infra/grafana-cloud/test-redaction.sh` sends one OTLP log to the dev collector at `localhost:4318` and queries the local Loki. It needs the dev compose stack. Containers need the user's approval before each run.
+- `jq empty` validates each dashboard and each alert file. I run it locally. It sends nothing.
+- The redaction check of S-1 is a list of numbered commands in `docs/runbooks/deployment.md`. The user runs them against the dev compose stack. No script file.
 - `otelcol-contrib validate --config=...` checks each collector config. Run it in the collector image. This also needs approval, because it starts a container.
 
 ## E2E coverage
@@ -131,11 +131,11 @@ Plan A has no UI change, so it has no Playwright e2e. The production checks AC-1
 ### T1: Add the shared redaction fragment
 - Implements: BR-4, BR-5, S-1
 - Module: `infra/helm`, `infra/docker-compose`
-- Files: `infra/helm/cartogra/charts/collector/files/redaction.yml`, `infra/docker-compose/otel-collector.yml`, `infra/docker-compose/docker-compose.dev.yml`, `infra/grafana-cloud/test-redaction.sh`
+- Files: `infra/helm/cartogra/charts/collector/files/redaction.yml`, `infra/docker-compose/otel-collector.yml`, `infra/docker-compose/docker-compose.dev.yml`, `docs/runbooks/deployment.md`
 - Depends on: none
-- Change: Write `transform/redact` with the OTTL statements of BR-4 for logs and traces. Mount the file in the dev collector and add a second `--config`. Add `transform/redact` to the dev logs and traces pipelines. Write `test-redaction.sh` for S-1.
-- Test: With approval, start the dev stack and run `infra/grafana-cloud/test-redaction.sh`.
-- Done when: The script prints `PASS` for the email and the user ID.
+- Change: Write `transform/redact` with the OTTL statements of BR-4 for logs and traces. Mount the file in the dev collector and add a second `--config`. Add `transform/redact` to the dev logs and traces pipelines. Write the S-1 check as numbered commands in `deployment.md`.
+- Test: The user starts the dev stack and runs the S-1 commands.
+- Done when: The Loki line shows `[email]` and `[user-id]`, and no raw email or UUID.
 
 ### T2: Add the Grafana Cloud config to the collector chart
 - Implements: BR-2, BR-3, BR-12, S-2, S-3
@@ -176,38 +176,32 @@ Plan A has no UI change, so it has no Playwright e2e. The production checks AC-1
 ### T6: Write the dashboards and the alert rules
 - Implements: BR-13, BR-14, BR-15, S-8
 - Module: `infra/grafana-cloud`
-- Files: `infra/grafana-cloud/dashboards/{platform,cluster,datastores}.json`, `infra/grafana-cloud/alerts/rules.yaml`, `infra/grafana-cloud/alerts/contact-point.yaml`, `infra/grafana-cloud/alerts/policy.yaml`, `infra/grafana-cloud/apply.sh`, `infra/grafana-cloud/README.md`
+- Files: `infra/grafana-cloud/dashboards/{platform,cluster,datastores}.json`, `infra/grafana-cloud/alerts/rules.json`, `infra/grafana-cloud/alerts/contact-point.json`, `infra/grafana-cloud/alerts/policy.json`, `infra/grafana-cloud/README.md`, `docs/runbooks/deployment.md`
 - Depends on: T3, T4
-- Change: Write the three dashboards and the 10 rules with fixed `uid` values. Write `apply.sh`: it reads `GRAFANA_CLOUD_URL`, `GRAFANA_CLOUD_API_TOKEN`, and `ALERT_EMAIL`, puts each object by its `uid`, and has `--dry-run`.
-- Test: `infra/grafana-cloud/apply.sh --dry-run`, and a check that the 8 expressions match `charts/alerting/files/rules.yml`.
-- Done when: The dry run passes and the 8 expressions match.
+- Change: Write the three dashboards and the 10 rules with fixed `uid` values. Write the alert files as JSON, so that `curl` sends them with no conversion. Write the numbered `curl` commands that put each object by its `uid` in the runbook.
+- Test: `jq empty` on each file, and a check that the 8 expressions match `charts/alerting/files/rules.yml`.
+- Done when: The files are valid JSON and the 8 expressions match.
 
-### T7: Apply the files from CI
-- Implements: BR-16
-- Module: `.github`
-- Files: `.github/workflows/grafana-cloud.yml`
-- Depends on: T6
-- Change: Write the workflow of BR-16. Pin each action by its SHA, as the other workflows do.
-- Test: `actionlint .github/workflows/grafana-cloud.yml`.
-- Done when: `actionlint` passes.
+### T7: (removed)
+No CI job. See T6 and the change of 2026-12-02.
 
-### T8: Write the wizard for the manual steps
+### T8: Write the manual steps as commands
 - Implements: BR-3, BR-8, BR-16
 - Module: `infra/k8s`
-- Files: `infra/k8s/grafana-cloud-wizard.sh`, `docs/runbooks/deployment.md`
-- Depends on: T2, T4, T7
-- Change: Use the `wizard` skill. The steps are:
+- Files: `docs/runbooks/deployment.md`
+- Depends on: T2, T4, T6
+- Change: Write a section in `deployment.md` with numbered, whole commands. No script file. The user runs each step. The steps are:
   1. Create the Grafana Cloud stack in the EU region.
   2. Create an access policy token with write access for metrics, logs, and traces.
   3. Seal the Secret `collector` with the four keys of BR-3.
   4. Run `bootstrap-roles.sql` with `monitor_password` on production.
-  5. Create a service account token for the provisioning API, and store it as `GRAFANA_CLOUD_API_TOKEN` in the GitHub environment `production`.
-  6. Set `GRAFANA_CLOUD_URL` in that environment.
+  5. Create a service account token for the provisioning API. Keep it in the password manager of the user, not in GitHub.
+  6. Run the apply commands of T6.
   7. Apply `cluster-setup.yaml` and install `infra/helm/log-agent` with the admin kubeconfig.
   
-  The wizard never prints a token. Add a section to `deployment.md`.
-- Test: `bash -n infra/k8s/grafana-cloud-wizard.sh` and `shellcheck`.
-- Done when: Both pass.
+  No command prints a token.
+- Test: The user reads the section.
+- Done when: The user approves the section.
 
 ### T9: Deploy and check on production
 - Implements: S-4, S-5, S-6, S-7
@@ -263,3 +257,5 @@ Plan A has no UI change, so it has no Playwright e2e. The production checks AC-1
 - The memory figures come from `kubectl describe node` and `kubectl top node` on 2026-12-02.
 
 ## Changes during execution
+- 2026-12-02: T1 and T8 have no `.sh` files. The S-1 check and the manual production steps are numbered commands in `docs/runbooks/deployment.md`. Reason: the user does not want script files for production work. The user runs each command.
+- 2026-12-02: T7 is removed, and T6 has no `apply.sh`. The user applies the dashboards and alerts with the `curl` commands of the runbook. Reason: the user does not want a script or a CI job that writes to production. BR-15 and BR-16 changed to match.

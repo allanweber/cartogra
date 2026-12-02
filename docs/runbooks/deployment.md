@@ -26,9 +26,8 @@ Let's Encrypt, GHCR, `deploy.yml`, the S3 backup and alert email delivery. On a 
 restore (section 10), restoring the Sealed Secrets key, and the CI identity's denials. **Never run on the host:**
 rollback (section 9), restore (section 10) and rebuild (section 11).
 
-**Wizard.** `bash infra/k8s/production-host-wizard.sh` walks sections 1–8 interactively: it opens each console page, saves
-values to `~/.config/cartogra-production/production.env` (outside the repo), and skips finished stages on a re-run. It retries
-CAX21 creation across fsn1, nbg1 and hel1 every 5 minutes while the type is out of stock.
+**No wizard.** Do sections 1–8 by hand, in order. The script `infra/k8s/production-host-wizard.sh` was removed on
+2026-12-02. Its last version is in commit `315881d`.
 
 ## 1. Before you start
 
@@ -499,7 +498,8 @@ Lifecycle rules keep daily files 30 days and monthly files 365 days, in both buc
 ### Set up the secrets (one time, or after a rebuild)
 
 ```bash
-infra/k8s/backup-secrets-wizard.sh   # healthchecks.io checks, R2 bucket + lock + lifecycle + token; seals and applies
+# infra/k8s/backup-secrets-wizard.sh was removed on 2026-12-02. Its last version (commit 315881d) has the steps:
+# healthchecks.io checks, R2 bucket + lock + lifecycle + token, then seal and apply the two secrets.
 git add infra/k8s/sealed/backup-heartbeat.yaml infra/k8s/sealed/backup-offsite-secrets.yaml
 ```
 
