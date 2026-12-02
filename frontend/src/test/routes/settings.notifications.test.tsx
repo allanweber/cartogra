@@ -204,4 +204,16 @@ describe('Notifications settings page', () => {
 
     expect(await screen.findByText(/Boom/)).toHaveTextContent('(trace: trace-123)')
   })
+
+  it('shows the error and the trace id when Pause fails', async () => {
+    const { ApiError } = await import('#/lib/api')
+    mockRules([RULE])
+    vi.mocked(apiMutate).mockRejectedValue(new ApiError('INTERNAL_ERROR', 'Pause failed', 'trace-456'))
+    renderPage()
+    expect(await screen.findByText('Tenant-wide rule')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+
+    expect(await screen.findByText(/Pause failed/)).toHaveTextContent('(trace: trace-456)')
+  })
 })
