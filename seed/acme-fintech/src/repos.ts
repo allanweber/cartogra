@@ -123,6 +123,25 @@ export function breakingLabel(s: SeedService): string {
   return `1.${breakingVersion(s) - 1}.0`
 }
 
+/** The latest version of a seeded contract, as far as `contractState` reads it. */
+export interface LatestVersion {
+  versionNumber: number
+  label: string | null
+  breaking: boolean | null
+  source?: 'manual' | 'discovery'
+}
+
+/**
+ * State of a seeded contract from its latest version. `foreign`: spec discovery stored a version after the seeded
+ * ones, so a change in the repo (for example a merged PR on the mirror) is the baseline. `breaking`: `load --breaking`
+ * stored the breaking version. The label alone does not tell it: a repo change can have the same label.
+ */
+export function contractState(s: SeedService, latest: LatestVersion): 'seeded' | 'breaking' | 'foreign' {
+  if (latest.source === 'discovery' && latest.versionNumber > (s.contractVersions ?? 1)) return 'foreign'
+  if (latest.label === breakingLabel(s) && latest.breaking === true) return 'breaking'
+  return 'seeded'
+}
+
 /** v1 path the breaking version removes (engine rule `path-removed`). */
 export function breakingRemovedPath(s: SeedService): string {
   return routesFor(s)[2].path

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { callProtocol, declaredCalls, loadSeedFile } from '../src/schema.ts'
 import { loadSeed } from '../src/load.ts'
 import { godService, verify } from '../src/verify.ts'
-import { FakeApi } from './fakeApi.ts'
+import { FakeApi, mirrorSpec } from './fakeApi.ts'
 
 const seed = loadSeedFile(resolve(import.meta.dirname, '../seed-data.json'))
 
@@ -40,6 +40,19 @@ describe('verify contracts', () => {
     const checks = await verify(api, seed, opts)
     expect(checks.filter((c) => !c.ok)).toEqual([])
     expect((await api.getContract(loaded.contracts['ledger-service'])).latestVersion.versionNumber).toBe(3)
+  })
+
+  it('passes after a merged mirror PR with the breaking label, and stores no new version', async () => {
+    const api = new FakeApi(seed)
+    const loaded = await loadSeed(api, seed, opts)
+    api.discoverRepoChange('ledger-service', mirrorSpec(seed))
+    const checks = await verify(api, seed, opts)
+    expect(checks.filter((c) => !c.ok)).toEqual([])
+    expect(checks.map((c) => c.name)).toContain('ledger-service contract after v2 from spec discovery')
+    expect(checks.map((c) => c.name))
+      .toContain('ledger-service re-publishing latest spec SKIP (the latest version came from spec discovery)')
+    expect((await api.getContract(loaded.contracts['ledger-service'])).latestVersion)
+      .toMatchObject({ versionNumber: 3, source: 'discovery' })
   })
 
   it('passes when v2 is unchecked (stored before 5.3) and its live diff is compatible', async () => {

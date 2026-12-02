@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { loadSeed, MissingServicesError } from '../src/load.ts'
 import { declaredCalls, loadSeedFile } from '../src/schema.ts'
-import { FakeApi } from './fakeApi.ts'
+import { FakeApi, mirrorSpec } from './fakeApi.ts'
 
 const seed = loadSeedFile(resolve(import.meta.dirname, '../seed-data.json'))
 const fast = { sleep: async () => {}, pollMs: 0, discoveryTimeoutMs: 50, syncTimeoutMs: 50 }
@@ -84,6 +84,20 @@ describe('loadSeed', () => {
     expect((await api.getContract(first.contracts['ledger-service'])).latestVersion).toMatchObject({ versionNumber: 3, label: '1.2.0' })
     expect(lines.filter((l) => /breaking version/.test(l))).toEqual([
       'contract kept: ledger-service is at the breaking version v3 (1.2.0); a plain load does not publish over it',
+    ])
+  })
+
+  it('keeps a discovered version with the breaking label on a plain load, and says so', async () => {
+    const api = new FakeApi(seed)
+    const first = await loadSeed(api, seed, fast)
+    api.discoverRepoChange('ledger-service', mirrorSpec(seed))
+    const lines: string[] = []
+    const plain = await loadSeed(api, seed, { ...fast, log: (m) => lines.push(m) })
+    expect(plain).toMatchObject({ contractsCreated: 0, contractVersionsPublished: 0 })
+    expect((await api.getContract(first.contracts['ledger-service'])).latestVersion)
+      .toMatchObject({ versionNumber: 3, label: '1.2.0', breaking: false, source: 'discovery' })
+    expect(lines.filter((l) => /contract kept/.test(l))).toEqual([
+      'contract kept: ledger-service is at the discovered version v3 (1.2.0); a plain load does not publish over it',
     ])
   })
 

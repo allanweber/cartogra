@@ -1,6 +1,6 @@
 import type { CartograApi } from './api.ts'
 import { loadSeed, type LoadOptions, type LoadSummary } from './load.ts'
-import { breakingLabel, breakingParameterPath, breakingRemovedPath, breakingVersion, historyPath, openapiSpec } from './repos.ts'
+import { breakingParameterPath, breakingRemovedPath, breakingVersion, contractState, historyPath, openapiSpec } from './repos.ts'
 import {
   allCycles, callKey, callKind, callProtocol, declaredCalls, declaredCycles, dormantCalls, edgeKey, externalCalls, silentDeclaredCalls,
   unownedServices, type SeedData,
@@ -143,11 +143,18 @@ async function verifyContracts(
       continue
     }
     const latest = (await api.getContract(id)).latestVersion
-    const atBreaking = breaking || latest.label === breakingLabel(s)
+    const state = contractState(s, latest)
+    const atBreaking = breaking || state === 'breaking'
+    const foreign = !atBreaking && state === 'foreign'
     const expectedVersion = atBreaking ? breakingVersion(s) : versions
     add(`${s.name} contract exists`, true)
-    add(`${s.name} contract at v${expectedVersion}`, latest.versionNumber >= expectedVersion && latest.label === `1.${expectedVersion - 1}.0`,
-      `v${latest.versionNumber} label ${latest.label}`)
+    if (foreign) {
+      add(`${s.name} contract after v${versions} from spec discovery`, latest.versionNumber > versions,
+        `v${latest.versionNumber} label ${latest.label}`)
+    } else {
+      add(`${s.name} contract at v${expectedVersion}`, latest.versionNumber >= expectedVersion && latest.label === `1.${expectedVersion - 1}.0`,
+        `v${latest.versionNumber} label ${latest.label}`)
+    }
     const row = listed.get(id)
     add(`${s.name} contract listed with its service name`, row?.serviceName === s.name && row.latestVersion.versionNumber === latest.versionNumber,
       row ? `name ${row.serviceName}, v${row.latestVersion.versionNumber}` : 'not in the list')
@@ -176,7 +183,9 @@ async function verifyContracts(
         `breaking ${latest.breaking}, rules: ${hits.map((c) => `${c.rule} ${c.method ?? ''} ${c.path} ${c.location ?? ''}`).join(', ')}`)
       add(`${s.name} listed with ?status=breaking`, listedBreaking.has(id))
     }
-    if (versions > 1) {
+    if (versions > 1 && foreign) {
+      add(`${s.name} re-publishing latest spec SKIP (the latest version came from spec discovery)`, true, 'SKIP')
+    } else if (versions > 1) {
       const republished = await api.publishContractVersion(id,
         atBreaking ? openapiSpec(s, breakingVersion(s), { breaking: true }) : openapiSpec(s, versions))
       add(`${s.name} re-publishing latest spec stores nothing`,
