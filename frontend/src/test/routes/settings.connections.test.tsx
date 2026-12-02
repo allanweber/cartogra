@@ -36,6 +36,10 @@ vi.mock('#/components/ScmConnectionDialog', async () => {
   }
 })
 
+vi.mock('#/components/OtelIntakeDialog', () => ({
+  OtelIntakeDialog: ({ open }: { open: boolean }) => (open ? <div data-testid="otel-dialog" /> : null),
+}))
+
 vi.mock('@tanstack/react-router', async () => ({
   ...await vi.importActual('@tanstack/react-router'),
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -75,6 +79,8 @@ const MOCK_TENANT: TenantInfo = {
     ssoEnabled: false,
     rateLimitReplenish: 100,
     rateLimitBurst: 200,
+    otlpRequestsPerDay: 100,
+    otlpBurst: 10,
   },
   usersUsed: 1,
   createdAt: '2024-01-01T00:00:00Z',
@@ -282,5 +288,14 @@ describe('ConnectionsPage', () => {
     })
     renderPage()
     expect(await screen.findByLabelText(/tenant unavailable.*trace-tenant-1/i)).toBeInTheDocument()
+  })
+
+  it('opens the OpenTelemetry dialog', async () => {
+    mockApiFetch(EMPTY_CONNECTIONS)
+    renderPage()
+    await screen.findByText('OpenTelemetry')
+    expect(screen.queryByTestId('otel-dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set up' }))
+    expect(await screen.findByTestId('otel-dialog')).toBeInTheDocument()
   })
 })

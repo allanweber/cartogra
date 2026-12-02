@@ -32,6 +32,9 @@ dependencies {
     // Rate limiting (blocking Redis)
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
 
+    implementation("com.google.protobuf:protobuf-java:4.36.2")
+    implementation("org.springframework.boot:spring-boot-starter-kafka")
+
     // Circuit breakers on proxied routes
     implementation("org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j")
 
@@ -42,6 +45,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("com.redis:testcontainers-redis:2.2.2")
+    testImplementation("io.opentelemetry.proto:opentelemetry-proto:1.11.1-alpha")
     testImplementation("org.wiremock:wiremock-standalone:3.9.1")
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")

@@ -14,6 +14,7 @@ import io.cartogra.topology.repository.MessagingEndpoint;
 import io.cartogra.topology.repository.ObservedUpsert;
 import io.cartogra.topology.repository.PendingSpanLink;
 import io.cartogra.topology.repository.PendingSpanLinkRepository;
+import io.cartogra.topology.repository.SpanIntakeStatsRepository;
 import io.cartogra.topology.repository.SpanRef;
 import io.cartogra.topology.repository.UpsertOutcome;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -55,6 +56,7 @@ public class ObservedDependencyService {
     private final MeterRegistry meterRegistry;
     private final EdgeAuditRecorder auditRecorder;
     private final DependencyEventPublisher eventPublisher;
+    private final SpanIntakeStatsRepository intakeStatsRepository;
 
     public ObservedDependencyService(GraphNodeRepository graphNodeRepository,
                                      DependencyRepository dependencyRepository,
@@ -64,7 +66,8 @@ public class ObservedDependencyService {
                                      SpanLinkProperties spanLinkProperties,
                                      MeterRegistry meterRegistry,
                                      EdgeAuditRecorder auditRecorder,
-                                     DependencyEventPublisher eventPublisher) {
+                                     DependencyEventPublisher eventPublisher,
+                                     SpanIntakeStatsRepository intakeStatsRepository) {
         this.graphNodeRepository = graphNodeRepository;
         this.dependencyRepository = dependencyRepository;
         this.pendingSpanLinkRepository = pendingSpanLinkRepository;
@@ -74,11 +77,13 @@ public class ObservedDependencyService {
         this.meterRegistry = meterRegistry;
         this.auditRecorder = auditRecorder;
         this.eventPublisher = eventPublisher;
+        this.intakeStatsRepository = intakeStatsRepository;
     }
 
     /**
      * Validates the unauthenticated {@code cartogra.tenant.id} span attribute. Every failure bumps
-     * the quarantine counter and throws, which the Kafka error handler routes to the DLQ.
+     * the quarantine counter and throws, which the Kafka error handler routes to the DLQ. A valid tenant
+     * with no graph node still records its last span before the quarantine, so the card can show a hint.
      */
     public UUID requireAttributedTenant(@Nullable String raw) {
         if (raw == null || raw.isBlank()) {
@@ -91,6 +96,7 @@ public class ObservedDependencyService {
             throw quarantine(QuarantineReason.TENANT_MALFORMED);
         }
         if (!graphNodeRepository.existsLiveForTenant(tenantId)) {
+            intakeStatsRepository.touch(tenantId, Instant.now());
             throw quarantine(QuarantineReason.TENANT_UNKNOWN);
         }
         return tenantId;
@@ -99,6 +105,7 @@ public class ObservedDependencyService {
     @Transactional
     public void ingest(UUID tenantId, List<SpanObservation> observations) {
         Instant now = Instant.now();
+        intakeStatsRepository.touch(tenantId, now);
         NameResolver names = new NameResolver(tenantId, observations);
         Set<EdgeKey> edges = new LinkedHashSet<>();
         List<String> unknownNames = new ArrayList<>();

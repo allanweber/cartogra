@@ -25,6 +25,10 @@ tags:
     description: OAuth 2.0 flows — Google and GitHub
   - name: oidc-admin
     description: Tenant OIDC configuration management (ADMIN role required)
+  - name: tenant
+    description: The tenant of the signed-in user, with its plan
+  - name: otlp
+    description: OTLP Intake of customer spans (5.9, ADR-0035)
   - name: health
     description: Liveness and readiness probes
 
@@ -394,6 +398,166 @@ paths:
 
   # ── Health ─────────────────────────────────────────────────────────────────
 
+  /api/auth/tenant:
+    get:
+      summary: The tenant of the signed-in user
+      description: |
+        Returns the tenant and its plan. `plan.otlpRequestsPerDay` and `plan.otlpBurst` are the effective
+        Intake Limit of the tenant: the tenant override when it is set, else the plan value.
+      operationId: getTenant
+      tags: [tenant]
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The tenant
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, traceId]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/TenantResponse"
+                  traceId:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/otlp/v1/traces:
+    post:
+      summary: Send OTLP/HTTP trace spans (spans:write key)
+      description: |
+        The OTLP Intake. Set `OTEL_EXPORTER_OTLP_ENDPOINT=<origin>/api/otlp` and
+        `OTEL_EXPORTER_OTLP_HEADERS=X-Cartogra-Api-Key=<key>`. One trailing slash is ignored. OTLP/HTTP only, no gRPC.
+
+        - `Content-Type`: `application/x-protobuf` or `application/json`. `Content-Encoding`: `gzip` or none.
+        - Limits: body 4 MiB, 8 MiB after decompression, 5000 spans. A `Content-Length` above the limit gives 413
+          before the read.
+        - The tenant of each span is the tenant of the key. Each `cartogra.tenant.id` in the body is removed.
+        - The gateway keeps only `service.name` on the resource and the span attributes `peer.service`,
+          `server.address`, `db.system`, `db.namespace`, `db.name`, `rpc.system`, `http.request.method`,
+          `http.method`, `messaging.system`, `messaging.destination.name`, and `messaging.destination.temporary`.
+          It drops each other attribute, the span name, the times, the status, the events, the links, and the
+          scope data. A dropped attribute is not a fault.
+        - 200 comes only after Kafka acknowledged each record. A request with no spans gives 200 and writes nothing.
+        - The success body is an empty `ExportTraceServiceResponse`, not the envelope: an empty protobuf body, or
+          `{}` for JSON. Errors use the envelope.
+        - 429 and 503 have `Retry-After`; the OTel SDK sends the request again. 400, 413, and 415 are final.
+      operationId: exportTraces
+      tags: [otlp]
+      security:
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/x-protobuf:
+            schema:
+              type: string
+              format: binary
+              description: "`opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest`"
+          application/json:
+            schema:
+              type: object
+              description: OTLP/JSON `ExportTraceServiceRequest` (hex trace and span IDs; `kind` as a number or the enum name)
+              properties:
+                resourceSpans:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        "200":
+          description: All records were written. Empty protobuf body, or `{}` for JSON.
+          content:
+            application/x-protobuf:
+              schema:
+                type: string
+                format: binary
+                maxLength: 0
+            application/json:
+              schema:
+                type: object
+                maxProperties: 0
+        "400":
+          description: |
+            `OTLP_MALFORMED`. The message names the first fault: a body that is not a valid
+            `ExportTraceServiceRequest`, a `traceId` that is not 16 bytes or is all zero, a `spanId` that is not 8 bytes
+            or is all zero, a `parentSpanId` that is not empty and not 8 bytes, a `kind` that is not 0 to 5, a resource
+            with spans and no or a blank `service.name`, an allowlisted attribute of the wrong type, or an allowlisted
+            string longer than 256 characters or with a control character.
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "408":
+          description: "`OTLP_TIMEOUT`: the body did not arrive in `gateway.otlp.read-timeout` (default 10 s)"
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "`OTLP_TOO_LARGE`: the body, the decompressed body, the span count, or the attribute count is above its limit"
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: "`OTLP_UNSUPPORTED_MEDIA_TYPE`: a `Content-Type` or `Content-Encoding` that is not supported"
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: |
+            `RATE_LIMITED`: the Intake Limit of the tenant is empty. All keys of the tenant share one bucket
+            (`rate_limit:tenant:<id>:otlp`), from the plan (Free 100/day burst 10, Business 50/s burst 100,
+            Enterprise 100/s burst 200) or the tenant override. The gateway does not read the body.
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+            Retry-After:
+              description: Seconds until one token is available
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: |
+            `SERVICE_UNAVAILABLE`: more than `gateway.otlp.max-concurrent` (default 4) requests are decoded at the same
+            time (`Retry-After: 1`, the body is not read), or Kafka did not acknowledge in the send timeout (default 10 s).
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /actuator/health/live:
     get:
       summary: Liveness probe
@@ -431,13 +595,15 @@ components:
       in: header
       name: X-Cartogra-Api-Key
       description: |
-        Tenant API key for CI. The gateway reads it only on the API Key Allowlist: today
-        `POST /api/v1/contracts/check` needs the scope `ci:check`. On every other path the header is ignored.
+        Tenant API key for CI and span intake. The gateway reads it only on the API Key Allowlist:
+        `POST /api/v1/contracts/check` needs the scope `ci:check`, and `POST /api/otlp/v1/traces` needs the scope
+        `spans:write`. On every other path the header is ignored.
         On an allowlisted endpoint only a key authenticates: no key gives 401, a JWT only gives 403, an unknown,
         revoked or expired key gives 401, and a key without the scope gives 403. The key is looked up by its
         SHA-256 hash on each request (no cache), so a revoke works at once. The downstream internal token has the
         subject `apikey:<id>`, the tenant of the key and one role for each scope (`ci:check` → `CI_CHECK`). The
-        key header is not forwarded. Each key has its own rate-limit bucket `apikey:<id>`.
+        key header is not forwarded. Each key has its own rate-limit bucket `apikey:<id>`, except on the OTLP Intake,
+        where the Intake Limit of the tenant applies.
 
   headers:
     XTraceId:
@@ -448,6 +614,45 @@ components:
         example: "a3f1c8d2e4b5f6a7b8c9d0e1f2a3b4c5"
 
   schemas:
+    # ── Tenant ────────────────────────────────────────────────────────────────
+
+    TenantResponse:
+      type: object
+      required: [id, name, slug, plan, usersUsed, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        plan: { $ref: "#/components/schemas/PlanResponse" }
+        usersUsed: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+
+    PlanResponse:
+      type: object
+      description: Plan limits. `-1` means no limit for the `max*` fields.
+      required: [name, slug, maxServices, maxUsers, maxApiKeys, maxScmConnections, maxK8sClusters, ssoEnabled,
+                 rateLimitReplenish, rateLimitBurst, otlpRequestsPerDay, otlpBurst]
+      properties:
+        name: { type: string }
+        slug: { type: string, enum: [free, business, enterprise] }
+        maxServices: { type: integer }
+        maxUsers: { type: integer }
+        maxApiKeys: { type: integer }
+        maxScmConnections: { type: integer }
+        maxK8sClusters: { type: integer }
+        ssoEnabled: { type: boolean }
+        rateLimitReplenish: { type: integer }
+        rateLimitBurst: { type: integer }
+        otlpRequestsPerDay:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Effective Intake Limit refill per day (the tenant override, else the plan). 4320000 = 50/s.
+        otlpBurst:
+          type: integer
+          minimum: 1
+          description: Effective Intake Limit burst (the tenant override, else the plan)
+
     # ── Envelope ──────────────────────────────────────────────────────────────
 
     ApiError:

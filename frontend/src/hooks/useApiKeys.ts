@@ -5,10 +5,13 @@ import type { ApiKey, CreatedApiKey, PageResult } from '#/lib/registry-types'
 
 const API_KEYS_KEY = ['api-keys'] as const
 
-export function useApiKeys() {
+export function useApiKeys(scope?: string) {
   return useQuery({
-    queryKey: API_KEYS_KEY,
-    queryFn: () => apiFetch<PageResult<ApiKey>>('/v1/registry/api-keys?limit=200'),
+    queryKey: scope ? [...API_KEYS_KEY, scope] : API_KEYS_KEY,
+    queryFn: () =>
+      apiFetch<PageResult<ApiKey>>(
+        `/v1/registry/api-keys?limit=200${scope ? `&scope=${encodeURIComponent(scope)}` : ''}`,
+      ),
   })
 }
 

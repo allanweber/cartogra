@@ -11,8 +11,12 @@ public final class ApiKeyAllowlist {
 
     public static final String HEADER = "X-Cartogra-Api-Key";
 
+    /** The path of the OTLP/HTTP trace intake (Intake Limit, {@code OtlpIntakeFilter}, and the controller). */
+    public static final String OTLP_TRACES_PATH = "/api/otlp/v1/traces";
+
     private static final Map<String, String> SCOPE_BY_ENDPOINT = Map.of(
-            "POST /api/v1/contracts/check", "ci:check");
+            "POST /api/v1/contracts/check", "ci:check",
+            "POST " + OTLP_TRACES_PATH, "spans:write");
 
     private ApiKeyAllowlist() {
     }

@@ -102,18 +102,13 @@ services:
           memory: 256M
           cpus: "0.5"
     command: ["--config=/etc/otel-collector.yml"]
-    environment:
-      CARTOGRA_TENANT_ID: ${CARTOGRA_TENANT_ID:-unset}
-      KAFKA_BROKERS: kafka:29092
     volumes:
       - ../helm/cartogra/charts/collector/files/otel-collector.yml:/etc/otel-collector.yml:ro
     # No healthcheck: the image has no shell or wget; dependents wait on service_started.
-    # Loopback only: lets host tools (e2e, curl) post spans; never published beyond the host.
+    # Loopback only: lets host tools post Cartogra telemetry; never published beyond the host.
+    # Customer spans go to the gateway at /api/otlp (ADR-0035).
     ports:
       - "127.0.0.1:4318:4318"
-    depends_on:
-      kafka:
-        condition: service_healthy
     networks:
       - cartogra-net
 

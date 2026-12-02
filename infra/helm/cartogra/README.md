@@ -44,9 +44,9 @@ Known gap: RLS does not apply to the materialized view `topology.dependency_grap
 
 ## Exposure
 
-The ingress routes `/api` to the gateway and everything else to the frontend. The collector's OTLP ports stay ClusterIP-only: `cartogra.tenant.id` is unauthenticated until roadmap 5.9. Its metrics port (8889) is ClusterIP-only too.
+The ingress routes `/api` to the gateway and everything else to the frontend. Customer spans enter only through the gateway at `/api/otlp/v1/traces` with a `spans:write` API key; the gateway is the only writer of the spans topic (ADR-0035). The collector receives only Cartogra's own telemetry, has no Kafka exporter, and its OTLP and metrics (8889) ports stay ClusterIP-only.
 
-`registry`, `topology`, `contract` and `ingestion` trust only a signed `X-Internal-Token` (from the gateway, or a `SERVICE` token from another service). As a second layer, each gets a `NetworkPolicy` (`networkPolicy.allowFrom` in its values) that admits only the listed `app` labels on its app port: `registry` ← gateway, ingestion, topology; `topology`, `contract` and `ingestion` ← gateway. The gateway and frontend stay open for the ingress controller. A CNI that does not enforce NetworkPolicy ignores these silently; k3s enforces them.
+`registry`, `topology`, `contract` and `ingestion` trust only a signed `X-Internal-Token` (from the gateway, or a `SERVICE` token from another service). As a second layer, each gets a `NetworkPolicy` (`networkPolicy.allowFrom` in its values) that admits only the listed `app` labels on its app port: `registry` ← gateway, ingestion, topology; `topology`, `contract` and `ingestion` ← gateway. `kafka` has no authentication on its listener, so its `NetworkPolicy` admits only gateway, registry, topology, contract, ingestion, and the broker itself on port 9092. The gateway and frontend stay open for the ingress controller. A CNI that does not enforce NetworkPolicy ignores these silently; k3s enforces them.
 
 ## Alerting
 

@@ -12,6 +12,7 @@ import io.cartogra.topology.repository.GraphNodeRepository;
 import io.cartogra.topology.repository.MessagingEndpoint;
 import io.cartogra.topology.repository.PendingSpanLink;
 import io.cartogra.topology.repository.PendingSpanLinkRepository;
+import io.cartogra.topology.repository.SpanIntakeStatsRepository;
 import io.cartogra.topology.repository.SpanRef;
 import io.cartogra.topology.repository.UpsertOutcome;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -57,6 +58,7 @@ class ObservedDependencyServiceTest {
     @Mock UnresolvedSpanServiceService unresolvedSpanServiceService;
     @Mock DependencyGraphViewRefreshScheduler refreshScheduler;
     @Mock DependencyEventPublisher eventPublisher;
+    @Mock SpanIntakeStatsRepository intakeStatsRepository;
 
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private ObservedDependencyService service;
@@ -65,8 +67,9 @@ class ObservedDependencyServiceTest {
     void setUp() {
         service = new ObservedDependencyService(graphNodeRepository, dependencyRepository,
                 pendingSpanLinkRepository, unresolvedSpanServiceService, refreshScheduler,
-                new SpanLinkProperties(Duration.ofMinutes(5), Duration.ofMinutes(1), 1000, Duration.ofHours(24)), meters,
-                new EdgeAuditRecorder(_ -> { }, graphNodeRepository), eventPublisher);
+                new SpanLinkProperties(Duration.ofHours(24), Duration.ofMinutes(1), 1000, Duration.ofHours(24)), meters,
+                new EdgeAuditRecorder(_ -> { }, graphNodeRepository), eventPublisher,
+                intakeStatsRepository);
     }
 
     @SuppressWarnings("unchecked")
@@ -190,6 +193,16 @@ class ObservedDependencyServiceTest {
     }
 
     @Test
+    void ingestTouchesIntakeStatsOncePerBatch() {
+        knownNodes();
+
+        service.ingest(TENANT, List.of(client("stranger", "c1", "payments", null),
+                client("checkout", "c2", "checkout", null)));
+
+        verify(intakeStatsRepository, times(1)).touch(eq(TENANT), any());
+    }
+
+    @Test
     void selfCallCreatesNoEdge() {
         knownNodes();
 
@@ -293,6 +306,42 @@ class ObservedDependencyServiceTest {
                 .isInstanceOfSatisfying(UnattributedSpanBatchException.class,
                         e -> assertThat(e.reason()).isEqualTo(QuarantineReason.TENANT_UNKNOWN));
         assertThat(counter("cartogra.spans.quarantined", "reason", "tenant_missing")).isEqualTo(2);
+    }
+
+    @Test
+    void unknownTenantTouchesLastSpanThenQuarantines() {
+        when(graphNodeRepository.existsLiveForTenant(TENANT)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.requireAttributedTenant(TENANT.toString()))
+                .isInstanceOfSatisfying(UnattributedSpanBatchException.class,
+                        e -> assertThat(e.reason()).isEqualTo(QuarantineReason.TENANT_UNKNOWN));
+
+        verify(intakeStatsRepository).touch(eq(TENANT), any(Instant.class));
+        assertThat(counter("cartogra.spans.quarantined", "reason", "tenant_unknown")).isEqualTo(1);
+    }
+
+    @Test
+    void missingOrMalformedTenantDoesNotTouchLastSpan() {
+        assertThatThrownBy(() -> service.requireAttributedTenant(null))
+                .isInstanceOf(UnattributedSpanBatchException.class);
+        assertThatThrownBy(() -> service.requireAttributedTenant("nope"))
+                .isInstanceOf(UnattributedSpanBatchException.class);
+
+        verifyNoInteractions(intakeStatsRepository);
+    }
+
+    @Test
+    void parkedHalfExpiresAfterTwentyFourHours() {
+        knownNodes();
+        when(pendingSpanLinkRepository.takeServerPartner(any(), any(), any())).thenReturn(Optional.empty());
+        Instant before = Instant.now();
+
+        service.ingest(TENANT, List.of(client("checkout", "c1", "unknown-peer", null)));
+
+        Instant after = Instant.now();
+        PendingSpanLink link = parked().getFirst();
+        assertThat(link.kind()).isEqualTo(SpanKind.CLIENT);
+        assertThat(link.expiresAt()).isBetween(before.plus(Duration.ofHours(24)), after.plus(Duration.ofHours(24)));
     }
 
     @Test

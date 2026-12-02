@@ -37,6 +37,7 @@ This directory captures significant architectural decisions made during the deve
 | [0032](0032-production-on-single-node-k3s.md) | Production on single-node k3s (supersedes 0030); backups: CNPG PITR, logical dump, R2 copy, object lock | Accepted | 2026-11-18 |
 | [0033](0033-github-action-source-and-marketplace-copy.md) | GitHub Action source in `ci-extensions/github-action/`; Marketplace copy `cartogra-contract-check` synced by the tag `action-vX.Y.Z` | Accepted | 2026-11-25 |
 | [0034](0034-scm-webhook-setup-paths.md) | SCM webhook setup paths: GitHub manual or App (no token that makes webhooks); Azure DevOps manual or opt-in automatic hooks | Accepted | 2026-11-27 |
+| [0035](0035-trusted-otlp-intake.md) | Trusted OTLP intake in the gateway: `spans:write` key, tenant from the key, the gateway is the only writer of the spans topic (ADR-0035 amends ADR-0029) | Accepted | 2026-11-30 |
 
 ## Process
 

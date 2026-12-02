@@ -15,7 +15,7 @@ public class JdbcBillingPlanRepository implements BillingPlanRepository {
 
     private static final String SELECT_COLUMNS = """
         id, name, slug, max_services, max_users, max_api_keys, max_scm_connections,
-        max_k8s_clusters, sso_enabled, rate_limit_replenish, rate_limit_burst, created_at, updated_at
+        max_k8s_clusters, sso_enabled, rate_limit_replenish, rate_limit_burst, otlp_requests_per_day, otlp_burst, created_at, updated_at
         """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -52,7 +52,9 @@ public class JdbcBillingPlanRepository implements BillingPlanRepository {
             rs.getInt("rate_limit_burst"),
             rs.getTimestamp("created_at").toInstant(),
             rs.getTimestamp("updated_at").toInstant(),
-            null
+            null,
+            rs.getLong("otlp_requests_per_day"),
+            rs.getInt("otlp_burst")
         );
     }
 }

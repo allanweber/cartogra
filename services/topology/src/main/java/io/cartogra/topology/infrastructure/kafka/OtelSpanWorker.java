@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Turns collector-exported OTLP/JSON span batches into {@code observed} dependency edges.
+ * Turns gateway-written OTLP/JSON span batches into {@code observed} dependency edges.
  * The topic carries raw OTLP, not an {@code EventEnvelope} (ADR-0029). Tenant attribution
  * is validated per resource: attributable resources are ingested, and if any resource was not
  * the record then ends on {@code <topic>.dlq} via a non-retryable exception, so quarantined

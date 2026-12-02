@@ -12,22 +12,27 @@ import { endOfLocalDayIso, toLocalDateString } from '#/lib/local-date'
 import type { CreatedApiKey } from '#/lib/registry-types'
 
 const SCOPE_CI_CHECK = 'ci:check'
+const SCOPE_SPANS_WRITE = 'spans:write'
 
 interface ApiKeyCreateDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (key: CreatedApiKey) => void
+  /** When set, the dialog hides the scope choice and sends only this scope. */
+  fixedScope?: string
 }
 
-export function ApiKeyCreateDialog({ open, onOpenChange, onCreated }: ApiKeyCreateDialogProps) {
+export function ApiKeyCreateDialog({ open, onOpenChange, onCreated, fixedScope }: ApiKeyCreateDialogProps) {
   const [name, setName] = useState('')
   const [ciCheck, setCiCheck] = useState(true)
+  const [spansWrite, setSpansWrite] = useState(false)
   const [expiry, setExpiry] = useState('')
   const create = useCreateApiKey()
 
   function reset() {
     setName('')
     setCiCheck(true)
+    setSpansWrite(false)
     setExpiry('')
     create.reset()
   }
@@ -38,12 +43,16 @@ export function ApiKeyCreateDialog({ open, onOpenChange, onCreated }: ApiKeyCrea
     onOpenChange(next)
   }
 
+  const scopes = fixedScope
+    ? [fixedScope]
+    : [...(ciCheck ? [SCOPE_CI_CHECK] : []), ...(spansWrite ? [SCOPE_SPANS_WRITE] : [])]
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     create.mutate(
       {
         name: name.trim(),
-        scopes: ciCheck ? [SCOPE_CI_CHECK] : [],
+        scopes: scopes,
         expiresAt: expiry ? endOfLocalDayIso(expiry) : null,
       },
       {
@@ -56,7 +65,7 @@ export function ApiKeyCreateDialog({ open, onOpenChange, onCreated }: ApiKeyCrea
     )
   }
 
-  const canSubmit = name.trim().length > 0 && ciCheck && !create.isPending
+  const canSubmit = name.trim().length > 0 && scopes.length > 0 && !create.isPending
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -91,14 +100,26 @@ export function ApiKeyCreateDialog({ open, onOpenChange, onCreated }: ApiKeyCrea
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="api-key-scope-ci-check"
-              checked={ciCheck}
-              onCheckedChange={(checked) => setCiCheck(checked === true)}
-            />
-            <Label htmlFor="api-key-scope-ci-check">ci:check</Label>
-          </div>
+          {!fixedScope && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="api-key-scope-ci-check"
+                  checked={ciCheck}
+                  onCheckedChange={(checked) => setCiCheck(checked === true)}
+                />
+                <Label htmlFor="api-key-scope-ci-check">ci:check</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="api-key-scope-spans-write"
+                  checked={spansWrite}
+                  onCheckedChange={(checked) => setSpansWrite(checked === true)}
+                />
+                <Label htmlFor="api-key-scope-spans-write">spans:write</Label>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="api-key-expiry">Expires (optional)</Label>

@@ -87,6 +87,7 @@ abstract class AbstractApiKeyIT extends AbstractGatewayIT {
     /** Inserts a key as the superuser. Returns its id. A null expiry means no expiry. */
     protected UUID seedKey(String rawKey, UUID tenantId, String[] scopes, Instant expiresAt, Instant revokedAt) {
         UUID id = UUID.randomUUID();
+        seedTenant(tenantId, "free", null, null);
         superuserJdbc().update("""
             INSERT INTO api_keys (id, tenant_id, name, key_hash, key_prefix, scopes, expires_at, revoked_at, created_by)
             VALUES (:id, :tenantId, 'ci', :hash, 'ctg_test', CAST(:scopes AS text[]), :expiresAt, :revokedAt, :createdBy)

@@ -526,6 +526,13 @@ paths:
       parameters:
         - $ref: "#/components/parameters/LimitParam"
         - $ref: "#/components/parameters/OffsetParam"
+        - name: scope
+          in: query
+          required: false
+          description: Only the keys that have this scope. `total` counts the filtered keys. An unknown scope gives 400.
+          schema:
+            type: string
+            enum: ["ci:check", "spans:write"]
       responses:
         "200":
           description: Paginated list of API keys
@@ -536,6 +543,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiKeyPageResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -661,7 +670,7 @@ components:
       type: apiKey
       in: header
       name: X-Cartogra-Api-Key
-      description: Tenant API key for CI. The gateway accepts it only on the API Key Allowlist (today `POST /api/v1/contracts/check`, scope `ci:check`); registry endpoints do not take it.
+      description: Tenant API key for CI or span intake. The gateway accepts it only on the API Key Allowlist (`POST /api/v1/contracts/check` with scope `ci:check`, and `POST /api/otlp/v1/traces` with scope `spans:write`); registry endpoints do not take it.
 
   headers:
     XTraceId:
@@ -1172,7 +1181,7 @@ components:
           type: array
           items:
             type: string
-            enum: ["ci:check"]
+            enum: ["ci:check", "spans:write"]
         status:
           type: string
           enum: [active, expired, revoked]
@@ -1199,7 +1208,7 @@ components:
           minItems: 1
           items:
             type: string
-            enum: ["ci:check"]
+            enum: ["ci:check", "spans:write"]
         expiresAt:
           type: [string, "null"]
           format: date-time

@@ -1,0 +1,38 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {"key": "service.name", "value": {"stringValue": "ledger"}},
+          {"key": "cartogra.tenant.id", "value": {"stringValue": "11111111-1111-1111-1111-111111111111"}}
+        ]
+      },
+      "scopeSpans": [
+        {
+          "spans": [
+            {
+              "traceId": "5b8efff798038103d269b633813fc60c",
+              "spanId": "eee19b7ec3c1b174",
+              "parentSpanId": "eee19b7ec3c1b173",
+              "kind": 3,
+              "attributes": [
+                {"key": "peer.service", "value": {"stringValue": "payments"}},
+                {"key": "http.request.method", "value": {"stringValue": "GET"}}
+              ]
+            },
+            {
+              "traceId": "5b8efff798038103d269b633813fc60d",
+              "spanId": "eee19b7ec3c1b175",
+              "kind": 4,
+              "attributes": [
+                {"key": "messaging.system", "value": {"stringValue": "kafka"}},
+                {"key": "messaging.destination.name", "value": {"stringValue": "payments.events"}},
+                {"key": "messaging.destination.temporary", "value": {"boolValue": false}}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

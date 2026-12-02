@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { InlineQueryError } from '#/components/InlineQueryError'
 import type { KubernetesCluster } from '#/components/KubernetesClusterDialog'
+import { OtelIntakeDialog } from '#/components/OtelIntakeDialog'
 import { KubernetesClusterDialog } from '#/components/KubernetesClusterDialog'
 import type { ScmConnection } from '#/components/ScmConnectionDialog'
 import { ScmConnectionDialog } from '#/components/ScmConnectionDialog'
@@ -63,7 +64,7 @@ const PROVIDERS: ProviderItem[] = [
     label: 'OpenTelemetry',
     description: 'Ingest traces from your services',
     icon: <Activity className="size-5" />,
-    active: false,
+    active: true,
   },
   {
     key: 'gitlab',
@@ -88,6 +89,7 @@ function ConnectionsPage() {
   const [editConnection, setEditConnection] = useState<ScmConnection | undefined>(undefined)
   const [k8sDialogOpen, setK8sDialogOpen] = useState(false)
   const [editCluster, setEditCluster] = useState<KubernetesCluster | undefined>(undefined)
+  const [otelOpen, setOtelOpen] = useState(false)
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['scm-connections'],
@@ -134,6 +136,10 @@ function ConnectionsPage() {
     maxK8sClusters !== undefined && maxK8sClusters !== -1 && clusters.length >= maxK8sClusters
 
   function openCreate(key: string) {
+    if (key === 'opentelemetry') {
+      setOtelOpen(true)
+      return
+    }
     if (key === 'kubernetes') {
       setEditCluster(undefined)
       setK8sDialogOpen(true)
@@ -338,6 +344,10 @@ function ConnectionsPage() {
                         Manage
                       </Button>
                     </div>
+                  ) : p.key === 'opentelemetry' ? (
+                    <Button size="sm" variant="outline" onClick={() => openCreate(p.key)}>
+                      Set up
+                    </Button>
                   ) : scmLimitReached ? (
                     <DisabledConnectButton
                       reason={maxScmConnections === 0
@@ -373,6 +383,7 @@ function ConnectionsPage() {
         onOpenChange={(open) => { if (!open) { setK8sDialogOpen(false); setEditCluster(undefined) } }}
         cluster={editCluster}
       />
+      <OtelIntakeDialog open={otelOpen} onOpenChange={setOtelOpen} />
     </SettingsTabsLayout>
   )
 }

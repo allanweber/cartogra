@@ -17,6 +17,9 @@ public interface DependencyRepository {
 
     long count(UUID tenantId, DependencyFilter filter);
 
+    /** Live observed edges of the tenant, in one query. */
+    long countObserved(UUID tenantId);
+
     /** Every non-deleted edge touching a service, either as source or target. */
     List<Dependency> findByService(UUID tenantId, UUID serviceId);
 

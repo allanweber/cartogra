@@ -8,6 +8,7 @@ import io.cartogra.gateway.domain.exception.ConflictException;
 import io.cartogra.gateway.domain.exception.InvalidOAuthStateException;
 import io.cartogra.gateway.domain.exception.InvalidOtpException;
 import io.cartogra.gateway.domain.exception.NotFoundException;
+import io.cartogra.gateway.domain.exception.OtlpIntakeException;
 import io.cartogra.gateway.domain.exception.PlanLimitExceededException;
 import io.cartogra.gateway.domain.exception.ServiceUnavailableException;
 import io.cartogra.gateway.domain.exception.UnauthorizedException;
@@ -92,6 +93,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleServiceUnavailable(ServiceUnavailableException ex) {
         log.warn("Service unavailable: {}", ex.getMessage());
         return error(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
+    @ExceptionHandler(OtlpIntakeException.class)
+    public ResponseEntity<ApiErrorResponse> handleOtlpIntake(OtlpIntakeException ex) {
+        log.warn("OTLP intake refused: status={} code={} message={}", ex.status(), ex.errorCode(), ex.getMessage());
+        String traceId = traceContext.currentTraceId();
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.status()).header("X-Trace-Id", traceId);
+        if (ex.retryAfterSeconds() != null) {
+            response.header("Retry-After", String.valueOf(ex.retryAfterSeconds()));
+        }
+        return response.body(new ApiErrorResponse(ApiError.of(ex.errorCode(), ex.getMessage()), traceId));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

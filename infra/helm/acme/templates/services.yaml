@@ -54,6 +54,8 @@ spec:
               value: {{ $tenant | quote }}
             - name: ACME_OTLP_ENDPOINT
               value: {{ $.Values.otlpEndpoint | quote }}
+            - name: ACME_OTLP_API_KEY_FILE
+              value: /var/run/acme-otlp/ACME_OTLP_API_KEY
             - name: ACME_CALLS
               value: {{ toJson .calls | quote }}
             - name: ACME_PRODUCES
@@ -79,9 +81,16 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: otlp-key
+              mountPath: /var/run/acme-otlp
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: otlp-key
+          secret:
+            secretName: {{ $.Values.otlpKeySecretName }}
+            optional: true
 ---
 apiVersion: v1
 kind: Service

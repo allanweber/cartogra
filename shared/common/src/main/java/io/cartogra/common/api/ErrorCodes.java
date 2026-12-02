@@ -30,4 +30,8 @@ public final class ErrorCodes {
     public static final String SERVICE_NOT_FOUND              = "SERVICE_NOT_FOUND";
     public static final String SERVICE_AMBIGUOUS              = "SERVICE_AMBIGUOUS";
     public static final String BASELINE_NOT_FOUND             = "BASELINE_NOT_FOUND";
+    public static final String OTLP_MALFORMED                 = "OTLP_MALFORMED";
+    public static final String OTLP_TOO_LARGE                 = "OTLP_TOO_LARGE";
+    public static final String OTLP_UNSUPPORTED_MEDIA_TYPE    = "OTLP_UNSUPPORTED_MEDIA_TYPE";
+    public static final String OTLP_TIMEOUT                   = "OTLP_TIMEOUT";
 }

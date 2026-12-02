@@ -11,6 +11,8 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     type: io.cartogra.web.tenant.TenantAwareDataSource
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -66,6 +68,9 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  tomcat:
+    connection-timeout: ${GATEWAY_SOCKET_READ_TIMEOUT:10s}
+    keep-alive-timeout: ${GATEWAY_KEEP_ALIVE_TIMEOUT:120s}
 
 management:
   endpoints:
@@ -186,3 +191,15 @@ app:
     auth-replenish-rate: ${RATE_LIMIT_AUTH_REPLENISH:5}
     auth-burst-capacity: ${RATE_LIMIT_AUTH_BURST:10}
     fail-closed-on-auth-routes: ${RATE_LIMIT_FAIL_CLOSED_ON_AUTH_ROUTES:true}
+
+gateway:
+  otlp:
+    max-body-bytes: ${GATEWAY_OTLP_MAX_BODY_BYTES:4194304}
+    max-decoded-bytes: ${GATEWAY_OTLP_MAX_DECODED_BYTES:8388608}
+    max-spans: ${GATEWAY_OTLP_MAX_SPANS:5000}
+    max-concurrent: ${GATEWAY_OTLP_MAX_CONCURRENT:4}
+    max-concurrent-per-tenant: ${GATEWAY_OTLP_MAX_CONCURRENT_PER_TENANT:2}
+    max-attributes: ${GATEWAY_OTLP_MAX_ATTRIBUTES:250000}
+    read-timeout: ${GATEWAY_OTLP_READ_TIMEOUT:10s}
+    send-timeout: ${GATEWAY_OTLP_SEND_TIMEOUT:10s}
+    record-max-bytes: ${GATEWAY_OTLP_RECORD_MAX_BYTES:524288}

@@ -42,7 +42,7 @@ class UnresolvedSpanServiceServiceTest {
     @BeforeEach
     void setUp() {
         service = new UnresolvedSpanServiceService(repository,
-                new SpanLinkProperties(Duration.ofMinutes(5), Duration.ofMinutes(1), 50, Duration.ofHours(24)));
+                new SpanLinkProperties(Duration.ofHours(24), Duration.ofMinutes(1), 50, Duration.ofHours(24)));
     }
 
     @Test

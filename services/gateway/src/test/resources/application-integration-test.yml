@@ -43,3 +43,8 @@ app:
     default-burst-capacity: 5000
     auth-replenish-rate: 1
     auth-burst-capacity: 5
+
+server:
+  tomcat:
+    connection-timeout: ${GATEWAY_SOCKET_READ_TIMEOUT:10s}
+    keep-alive-timeout: ${GATEWAY_KEEP_ALIVE_TIMEOUT:120s}

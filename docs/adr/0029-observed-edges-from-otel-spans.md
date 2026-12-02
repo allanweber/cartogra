@@ -1,7 +1,7 @@
 # ADR-0029 — Observed edges from OTel spans
 
 **Date:** 2026-10-07
-**Status:** Accepted (supersedes [ADR-0016](0016-otel-span-worker-ingestion.md)); amended 2026-10-26 for messaging and DB edges (roadmap 3.7)
+**Status:** Accepted (supersedes [ADR-0016](0016-otel-span-worker-ingestion.md)); amended 2026-10-26 for messaging and DB edges (roadmap 3.7); point 2 amended 2026-11-30 by [ADR-0035](0035-trusted-otlp-intake.md)
 **Deciders:** Allan Weber
 
 ---
@@ -17,10 +17,10 @@ ADR-0016 proposed an OTel Collector `kafka` exporter feeding `cartogra.observabi
 ## Decision
 
 1. **Raw OTLP/JSON topic.** The collector exports with `encoding: otlp_json`; the topic `cartogra.observability.spans` is a documented exception to the Kafka envelope rule. `OtelSpanWorker` (Topology) parses it with Jackson 3 into minimal records, ignoring unknown fields. No new dependency.
-2. **Tenant on the resource.** Spans carry the resource attribute `cartogra.tenant.id`. The dev collector `insert`s it from `CARTOGRA_TENANT_ID` only when absent. Until API keys exist (roadmap 5.5, trusted intake 5.9) this attribute is **unauthenticated** — anyone who can reach the collector can attribute spans to any tenant UUID that has live nodes. Acceptable for the dev stack only.
+2. **Tenant on the resource.** Spans carry the resource attribute `cartogra.tenant.id`. The dev collector `insert`s it from `CARTOGRA_TENANT_ID` only when absent. Until API keys exist (roadmap 5.5, trusted intake 5.9) this attribute is **unauthenticated** — anyone who can reach the collector can attribute spans to any tenant UUID that has live nodes. Acceptable for the dev stack only. **Amended by ADR-0035:** the gateway is the only writer of the topic. It sets `cartogra.tenant.id` from the `spans:write` API key of the request and removes each value in the body. No collector stamps a tenant.
 3. **Bad tenant goes to the DLQ.** Missing, non-UUID, or a tenant with no live `graph_nodes` throws the non-retryable `UnattributedSpanBatchException(reason)`. The existing `DefaultErrorHandler` publishes the record to `cartogra.observability.spans.dlq`; counter `cartogra.spans.quarantined{reason}`. Validation is per OTLP resource: attributable resources in the same record are still ingested, and the record then goes to the DLQ if any resource was quarantined.
 4. **Target resolution.** For a CLIENT span the target is `peer.service`, else the host of `server.address` (port stripped), matched to `graph_nodes` by `lower(name)`.
-5. **Span-id join fallback.** A CLIENT span whose target does not resolve waits in `pending_span_links` for the SERVER span whose `parent_span_id` equals its `span_id`; a SERVER span with an unseen parent waits for its CLIENT. On match the edge is upserted and both halves are hard-deleted. A reaper removes rows past `expires_at` (TTL 5 min, `topology.span-links.ttl`). Persisting the buffer survives restarts and multiple instances, and works in any arrival order. The partner lookup and pending insert run under a per-tenant `pg_advisory_xact_lock`, so two instances handling the halves of one call cannot both miss each other. A SERVER span whose CLIENT resolved directly in the same batch is not parked.
+5. **Span-id join fallback.** A CLIENT span whose target does not resolve waits in `pending_span_links` for the SERVER span whose `parent_span_id` equals its `span_id`; a SERVER span with an unseen parent waits for its CLIENT. On match the edge is upserted and both halves are hard-deleted. A reaper removes rows past `expires_at` (TTL 24 h, `topology.span-links.ttl`; ADR-0035 changed it from 5 min). Persisting the buffer survives restarts and multiple instances, and works in any arrival order. The partner lookup and pending insert run under a per-tenant `pg_advisory_xact_lock`, so two instances handling the halves of one call cannot both miss each other. A SERVER span whose CLIENT resolved directly in the same batch is not parked.
 6. **Protocol.** `rpc.system=grpc` → `grpc`; `http.request.method` / `http.method` → `http`; anything else is skipped. Two more kinds were added by roadmap 3.7:
    - **Kafka.** PRODUCER/CONSUMER spans with `messaging.system=kafka` and a `messaging.destination.name` (not `messaging.destination.temporary`) are joined on the destination name, not the span id: every producer of a topic gets a `kafka` edge to every consumer of it. Each side lives in `pending_span_links` as one row per (tenant, destination, kind, `lower(service_name)`), upserted and **never deleted on match**; `expires_at` is pushed forward (only when more than a minute stale) by each span and the reaper removes rows idle for `topology.span-links.messaging-ttl` (default 24 h). The join takes no advisory lock: two instances racing on opposite sides can miss each other once, and the next span on either side makes the edge. Topic names match exactly (Kafka is case-sensitive). Other messaging systems are skipped.
    - **DB.** A CLIENT span with `db.system` → `db`. The target is the first of `peer.service`, `db.namespace` (legacy `db.name`) and the `server.address` host that matches a catalog service. An unmatched DB is dropped (`cartogra.spans.skipped{reason=unresolved_db}`): it is never parked, since a DB emits no SERVER span, and never recorded as unresolved, since generic DB names would flood that list.
@@ -38,14 +38,14 @@ ADR-0016 proposed an OTel Collector `kafka` exporter feeding `cartogra.observabi
 
 ### Negative / Trade-offs
 
-- Tenant attribution is spoofable until 5.9; the public environment must not expose the collector until then.
+- ~~Tenant attribution is spoofable until 5.9; the public environment must not expose the collector until then.~~ Amended by ADR-0035: the tenant comes from the API key in the gateway.
 - The topic breaks the envelope rule, so no `event_id`-based dedupe: idempotency comes from the edge upsert instead.
 - Cartogra's own services do not emit CLIENT spans yet (roadmap 8.9); only instrumented customer services produce edges.
 
 ### Neutral
 
 - All of a tenant's resources in one Kafka record are ingested as one batch, so both halves of a call in the same record join in memory in either order. A parked SERVER span is deleted as soon as its CLIENT resolves directly (`peer.service` / `server.address`) in a later record. Only a SERVER span arriving in a record *after* its directly-resolved CLIENT's record (or racing it on another instance) still sits in `pending_span_links` until TTL.
-- The collector's Kafka pipeline drops spans from the `topology` service (`filter/no-self`) so the worker's own consumer/JDBC/DLQ spans cannot feed it; revisit with 7.9.
+- ~~The collector's Kafka pipeline drops spans from the `topology` service (`filter/no-self`) so the worker's own consumer/JDBC/DLQ spans cannot feed it; revisit with 7.9.~~ Amended by ADR-0035: the collector has no Kafka pipeline, so Cartogra's own spans cannot reach the topic.
 
 ## Alternatives Considered
 

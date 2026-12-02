@@ -26,7 +26,7 @@ class ApiKeyAuthenticatorTest {
 
     @Test
     void activeKeyIsFoundByHashAndTouched() {
-        var key = new ApiKey(UUID.randomUUID(), UUID.randomUUID(), Set.of("ci:check"));
+        var key = new ApiKey(UUID.randomUUID(), UUID.randomUUID(), Set.of("ci:check"), new IntakeLimit(100, 10));
         when(repository.findActiveByHash(ApiKeyAuthenticator.hash("cgk_k"))).thenReturn(Optional.of(key));
 
         assertThat(authenticator.authenticate("cgk_k")).contains(key);

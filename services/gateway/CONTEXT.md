@@ -19,11 +19,13 @@ The Gateway is Cartogra's single entry point and the sole issuer of identity tok
 | **JWT** | Short-lived (15 min) signed token the Gateway issues; carries `sub`, `tid`, `email`, `roles[]` |
 | **Refresh Token** | Long-lived (30 day) opaque token stored httpOnly; exchanged for a new JWT |
 | **X-Tenant-Id** | HTTP header the Gateway injects from the validated JWT before proxying; clients never supply it |
-| **Rate limit** | Redis token-bucket, scoped per API Key on an allowlisted endpoint (5.5), else per Tenant when a request carries a valid JWT, else per IP; auth routes: 5 req/s burst 10; default: 20 req/s burst 40 (same numeric limits for both scopes — no per-tenant override yet) |
+| **Rate limit** | Redis token-bucket, scoped per API Key on an allowlisted endpoint (5.5), else per Tenant when a request carries a valid JWT, else per IP; auth routes: 5 req/s burst 10; default: 20 req/s burst 40 (same numeric limits for both scopes — no per-tenant override yet). The OTLP Intake uses the **Intake Limit** of the Tenant in place of the per-key bucket |
 | **OTP** | One-time 6-digit email code used to verify a new account (sent via Resend) |
 | **OIDC** | Per-tenant SSO config (discovery URI + client credentials) |
 | **API Key** | Tenant-scoped secret sent as `X-Cartogra-Api-Key` by CI or automation; never HMAC. Stored by Registry. The gateway reads it only on the endpoints of the **API Key Allowlist**, and ignores it on every other path |
-| **API Key Allowlist** | The fixed map of endpoint to required **Key Scope** on which the gateway accepts an API Key; there, a JWT alone gets 403. Today: `POST /api/v1/contracts/check` → `ci:check` |
+| **API Key Allowlist** | The fixed map of endpoint to required **Key Scope** on which the gateway accepts an API Key; there, a JWT alone gets 403. Today: `POST /api/v1/contracts/check` → `ci:check`, and `POST /api/otlp/v1/traces` → `spans:write` |
+| **OTLP Intake** | The only path for customer spans into Cartogra: `POST /api/otlp/v1/traces` with an API Key of scope `spans:write`. The gateway decodes the body, rejects a broken request, keeps only the allowlisted attributes, sets the tenant from the key, and produces the spans to Kafka. The gateway is the only writer of the spans topic (ADR-0035) |
+| **Intake Limit** | The token bucket of one Tenant on the OTLP Intake, shared by all its keys. The BillingPlan gives the refill per day and the burst; an operator can override both for one Tenant. Over the limit the gateway returns 429 |
 | **Circuit Breaker** | Resilience4j gate on a proxied route; after repeated failures (5xx or exception/timeout) it opens and short-circuits to a fallback instead of calling the downstream. One breaker instance per downstream, named identically to its Spring Cloud Gateway route id (`registry`, `ingestion`) |
 | **Downstream Service Name** | The single identifier shared across a route id, its circuit breaker instance name, its fallback path segment, and the value carried on `ServiceUnavailableException` — never diverges per use site |
 | **ServiceUnavailableException** | Domain exception thrown by the fallback handler when a breaker is open; carries the Downstream Service Name; mapped by `GlobalExceptionHandler` to HTTP 503 + `ErrorCodes.SERVICE_UNAVAILABLE` |
@@ -90,6 +92,8 @@ All responses use the standard `ApiResponse<T>` / `ApiErrorResponse` envelope ex
 | POST | `/api/auth/admin/oidc` | Configure per-tenant OIDC (ADMIN role) |
 | `/**` | `/api/v1/**` → Registry | Reverse-proxy all domain API traffic |
 
+**Principal of a machine endpoint.** A user endpoint takes `@AuthenticationPrincipal Actor`. The OTLP Intake is a machine endpoint: its controller and service take the `ApiKey` principal, not `Actor`. The intake needs the tenant and the Intake Limit of the key, and `Actor` does not carry them. This is an accepted exception to the Actor rule of `AGENTS.md` (plan 037).
+
 ---
 
 ## Outbound Ports (Dependencies)
@@ -97,7 +101,7 @@ All responses use the standard `ApiResponse<T>` / `ApiErrorResponse` envelope ex
 | Dependency | Type | Purpose |
 |---|---|---|
 | PostgreSQL (registry DB) | Spring Data JDBC | Read users, tenants, refresh_tokens, tenant_oidc_configs |
-| Redis (Valkey) | Lua script via `RedisTemplate` | Rate-limit token buckets; keyed `rate_limit:apikey:{keyId}:default` (API key, 5.5), `rate_limit:tenant:{tenantId}:{auth\|default}` (JWT present) or `rate_limit:ip:{ip}:{auth\|default}` (no JWT) |
+| Redis (Valkey) | Lua script via `RedisTemplate` | Rate-limit token buckets; keyed `rate_limit:apikey:{keyId}:default` (API key, 5.5), `rate_limit:tenant:{tenantId}:otlp` (Intake Limit, 5.9), `rate_limit:tenant:{tenantId}:{auth\|default}` (JWT present) or `rate_limit:ip:{ip}:{auth\|default}` (no JWT) |
 | Resend API | REST (HTTP) | Send OTP and password-reset emails |
 | Google / GitHub OAuth | REST (HTTP) | OAuth2 authorization code exchange |
 | Registry service | Spring Cloud Gateway proxy | Forward `/api/v1/**` |
@@ -108,16 +112,23 @@ All responses use the standard `ApiResponse<T>` / `ApiErrorResponse` envelope ex
 
 1. `JwtAuthenticationFilter` — validates JWT; populates `SecurityContext`
 2. `ApiKeyAuthenticationFilter` (5.5) — on the API Key Allowlist only: replaces the authentication with the key (looked up by SHA-256 in `api_keys`, no cache), or gives 401/403; elsewhere does nothing
-3. `RateLimitFilter` — Redis token-bucket; short-circuits 429 on exhaustion
-4. `GuestWriteDenyFilter` — refuses guest writes
-5. `TenantInjectionFilter` — strips/injects `X-Tenant-Id` and `X-User-Id`; for a key, signs the internal token with subject `apikey:<id>` and the key's scope roles, and strips `X-Cartogra-Api-Key`
-6. `ProxyRequestLoggingFilter` — structured log per proxied request
+3. `OtlpIntakeFilter` (5.9) — on `POST /api/otlp/v1/traces` only: consumes the Intake Limit of the tenant of the key (429), then takes one of `gateway.otlp.max-concurrent-per-tenant` permits of the tenant and one of `gateway.otlp.max-concurrent` permits of the gateway (503 with `Retry-After: 1`), before the body is read
+4. `RateLimitFilter` — Redis token-bucket; short-circuits 429 on exhaustion; skips the per-key bucket on the OTLP path
+5. `GuestWriteDenyFilter` — refuses guest writes
+6. `TenantInjectionFilter` — strips/injects `X-Tenant-Id` and `X-User-Id`; for a key, signs the internal token with subject `apikey:<id>` and the key's scope roles, and strips `X-Cartogra-Api-Key`
+7. `ProxyRequestLoggingFilter` — structured log per proxied request
+
+**Socket read timeout.** `server.tomcat.connection-timeout` is 10 s (`GATEWAY_SOCKET_READ_TIMEOUT`) for all paths, because Tomcat cannot set it for one path. A request body that stops for 10 s fails, and the OTLP Intake then gives 408 `OTLP_TIMEOUT`. The ERROR dispatch to `/error` is permitted, and the gateway `ErrorController` writes the standard error envelope (ADR-0035). `server.tomcat.keep-alive-timeout` is 120 s (`GATEWAY_KEEP_ALIVE_TIMEOUT`). Without it, Tomcat uses the read timeout as the keep-alive time and closes idle connections after 10 s. Traefik keeps idle upstream connections for 90 s, so the keep-alive time must be longer, or a POST can get a 502.
 
 ---
 
 ## Kafka
 
-None. The Gateway neither produces nor consumes Kafka events — it is a synchronous boundary.
+| Topic | Direction | Purpose |
+|---|---|---|
+| `cartogra.observability.spans` | Produces | OTLP Intake (5.9, ADR-0035): minimised OTLP/JSON, record key = tenant ID, `acks=all`. The gateway is the only writer. 200 only after the ack of each record; a send error or timeout gives 503 with `Retry-After` |
+
+The Gateway consumes no Kafka topic.
 
 ---
 

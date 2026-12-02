@@ -37,9 +37,10 @@ public class ApiKeyController {
     @GetMapping
     public ResponseEntity<ApiResponse<PageResult<ApiKeyResponse>>> list(
             @RequestHeader("X-Tenant-Id") UUID tenantId,
+            @RequestParam(required = false) String scope,
             @RequestParam(defaultValue = "20") int limit,
             @RequestParam(defaultValue = "0") int offset) {
-        return TracedResponse.ok(service.list(tenantId, limit, offset).map(ApiKeyResponse::from));
+        return TracedResponse.ok(service.list(tenantId, scope, limit, offset).map(ApiKeyResponse::from));
     }
 
     @DeleteMapping("/{id}")

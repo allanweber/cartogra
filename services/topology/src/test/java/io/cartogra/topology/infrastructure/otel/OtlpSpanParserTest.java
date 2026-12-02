@@ -183,4 +183,22 @@ class OtlpSpanParserTest {
                 {"key":"cartogra.tenant.id","value":{"stringValue":"t-1"}}""");
         assertThat(noService.getFirst().observations()).isEmpty();
     }
+
+    @Test
+    void readsGatewayRecord() throws Exception {
+        try (var in = getClass().getResourceAsStream("/otlp/gateway-span-record.json")) {
+            assertThat(in).as("gateway golden file on the classpath").isNotNull();
+            var groups = mapper.map(json.readValue(in, OtlpTraceRequest.class));
+
+            assertThat(groups).hasSize(1);
+            assertThat(groups.getFirst().tenantRaw()).isEqualTo("11111111-1111-1111-1111-111111111111");
+            assertThat(groups.getFirst().observations()).containsExactly(
+                    new SpanObservation("ledger", SpanKind.CLIENT, "5b8efff798038103d269b633813fc60c",
+                            "eee19b7ec3c1b174", "eee19b7ec3c1b173", "payments", null,
+                            DependencyProtocol.HTTP, null, null),
+                    new SpanObservation("ledger", SpanKind.PRODUCER, "5b8efff798038103d269b633813fc60d",
+                            "eee19b7ec3c1b175", null, null, null,
+                            DependencyProtocol.KAFKA, null, "payments.events"));
+        }
+    }
 }
