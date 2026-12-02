@@ -99,7 +99,7 @@ export function OtelIntakeDialog({ open, onOpenChange }: OtelIntakeDialogProps) 
           </DialogHeader>
 
           {created ? (
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <p className="text-sm text-muted-foreground">
                 This is the only time the full key is shown. Store it in a safe place now.
               </p>

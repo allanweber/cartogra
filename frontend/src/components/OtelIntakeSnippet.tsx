@@ -28,7 +28,7 @@ export function OtelIntakeSnippet({ apiKey }: { apiKey: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">Environment variables</p>
         <Button type="button" variant="outline" size="sm" onClick={copy} className="gap-1.5">
@@ -38,7 +38,7 @@ export function OtelIntakeSnippet({ apiKey }: { apiKey: string }) {
       </div>
       <pre
         data-testid="otel-snippet"
-        className="max-h-64 overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs"
+        className="max-h-64 overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap"
       >
         <code>{snippet}</code>
       </pre>
