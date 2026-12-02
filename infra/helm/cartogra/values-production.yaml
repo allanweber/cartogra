@@ -59,8 +59,9 @@ frontend:
   pdb: { enabled: false }
   autoscaling: { enabled: false }
   resources:
-    requests: { cpu: 50m, memory: 192Mi }
-    limits: { cpu: 100m, memory: 192Mi }
+    # A 100m limit made the probes time out during the acme rollouts (2026-12-02).
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { cpu: 200m, memory: 192Mi }
 
 collector:
   replicaCount: 1

@@ -16,10 +16,12 @@ port: 3000
 
 probes:
   basePath: ""
-  livePath: /
-  readyPath: /
-  startupPath: /
+  livePath: /healthz
+  readyPath: /healthz
+  startupPath: /healthz
   startupFailureThreshold: 36
+  # /healthz does no SSR. 3s covers short CPU throttling.
+  timeoutSeconds: 3
 
 replicaCount: 3
 
