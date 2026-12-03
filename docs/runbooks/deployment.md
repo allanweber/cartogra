@@ -2,12 +2,13 @@
 
 The only running environment is **production** (cartogra.dev): one Hetzner ARM VM with single-node k3s
 ([ADR-0032](../adr/0032-production-on-single-node-k3s.md)). This runbook builds it from nothing and doubles as the
-rebuild procedure (section 11). Charts: `infra/helm/cartogra` (the product) and `infra/helm/acme` (Acme Fintech,
-the simulated customer that production shows to guests).
+rebuild procedure (section 11). Chart: `infra/helm/cartogra` (the product). The guest demo ("Acme Fintech") is static
+data that `infra/k8s/guest-demo.sql` writes (section 15). Cartogra also catalogs itself in a tenant of cartogra.dev
+(section 16).
 
 ```
 push to main ─▶ images.yml: ghcr.io/<owner>/cartogra-<image>:<sha> (amd64 + arm64)
-images done  ─▶ deploy.yml: helm upgrade cartogra + acme at <sha> ─▶ acme bootstrap Job
+images done  ─▶ deploy.yml: helm upgrade cartogra at <sha>
                (automatic for main, waits for the `production` reviewer; manual dispatch with a sha for rollbacks)
 ```
 
@@ -16,7 +17,7 @@ images done  ─▶ deploy.yml: helm upgrade cartogra + acme at <sha> ─▶ acm
 | VM | Hetzner CAX21 (4 vCPU ARM, 8GB), Ubuntu 24.04. Resize to CAX31 only on measured memory pressure. |
 | Ingress / TLS | Traefik (bundled with k3s) + cert-manager Let's Encrypt, host `cartogra.dev` |
 | Secrets | Sealed Secrets; encrypted `SealedSecret`s committed under `infra/k8s/sealed/` |
-| Namespaces | `cartogra` (product), `acme-system` (Acme release: reader ServiceAccount, bootstrap Job), `acme-fintech` (21 fake services, tenant-labelled), `ci-deploy` (CI identity) |
+| Namespaces | `cartogra` (product, with the label `cartogra.io/tenant-id` of the Cartogra tenant), `ci-deploy` (CI identity) |
 | CI access | `deployer` ServiceAccount (`infra/k8s/cluster-setup.yaml`), admin of the three app namespaces only |
 | Alerts | Grafana Cloud (ADR-0036), email to `ALERT_EMAIL`: guest abuse, node/container capacity, no data from the cluster, trace quota. See section 14 |
 | Backups | `postgres-backup` CronJob, nightly `pg_dump -Fc` to Hetzner Object Storage |
@@ -88,26 +89,9 @@ ID to restore the file.
 the domain's DNS zone (Cloudflare for `cartogra.dev`), wait for **Verified**. Then API Keys → create one with **Sending access**, limited to that domain. This is
 `RESEND_API_KEY`. The gateway sends its email from `noreply@cartogra.dev`.
 
-**GitHub mirror.** Production scans a public GitHub copy of Acme's 21 repos (the seed keeps Azure DevOps for local
-runs).
-
-1. Create a public organization at [github.com/organizations/new](https://github.com/organizations/new).
-2. Push the repos:
-
-   ```bash
-   gh auth login && gh auth setup-git
-   cd seed/acme-fintech && pnpm install
-   ACME_GITHUB_ORG=<org> pnpm acme repos --provider github
-   cd ../..
-   ```
-
-3. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new): resource owner = that
-   org, repository access **Public repositories (read-only)**, no other permissions. This is `ACME_GITHUB_TOKEN`.
-   Never reuse a personal token here: the guest tenant is publicly readable.
-
-The Acme tenant holds only fabricated data (ADR-0019 §9): the bootstrap admin is `admin@acme-fintech.invalid`
-(reserved TLD, no mail delivered; recover a lost password by re-sealing `BOOTSTRAP_ADMIN_PASSWORD` and resetting the
-hash in the database), and nobody is invited into the tenant.
+**Guest demo.** The guest tenant "Acme Fintech" holds only fabricated data (ADR-0019 §9). It has no user, and
+nobody signs in to it. `infra/k8s/guest-demo.sql` writes it, and the workflow `guest-demo.yml` runs that file each day
+(section 15).
 
 ## 2. VM and k3s
 
@@ -243,8 +227,6 @@ only the encrypted files are committed.
 | `cartogra` | `ingestion-secrets` | `DB_USERNAME` `DB_PASSWORD` `FLYWAY_USERNAME` `FLYWAY_PASSWORD` `INTERNAL_TOKEN_KEY` `CLUSTER_CREDENTIALS_KEY` |
 | `cartogra` | `postgres-secrets` | `DB_USERNAME` `DB_PASSWORD` (superuser) `CARTOGRA_OWNER_PASSWORD` `CARTOGRA_APP_PASSWORD` |
 | `cartogra` | `backup-secrets` | `S3_ACCESS_KEY` `S3_SECRET_KEY` |
-| `acme-system` | `acme-bootstrap` | `ACME_PASSWORD` (= `BOOTSTRAP_ADMIN_PASSWORD`), `ACME_GITHUB_TOKEN` |
-| `acme-fintech` | `acme-otlp` (optional, after the first deploy, see section 13) | `ACME_OTLP_API_KEY` (a `spans:write` key of the Acme tenant) |
 
 Generate the values. Save all of them in your password manager; only the ciphertext is recoverable from git.
 `CLUSTER_CREDENTIALS_KEY` must stay the same for as long as the database lives, because it decrypts stored credentials.
@@ -260,7 +242,6 @@ INTERNAL_TOKEN_KEY=$(openssl rand -base64 48)
 ADMIN_PASSWORD=$(openssl rand -hex 16)
 CLUSTER_CREDENTIALS_KEY=$(openssl rand -base64 32)
 read -rsp 'RESEND_API_KEY: ' RESEND_API_KEY; echo
-read -rsp 'ACME_GITHUB_TOKEN: ' ACME_GITHUB_TOKEN; echo
 read -rsp 'S3_ACCESS_KEY: ' S3_ACCESS_KEY; echo
 read -rsp 'S3_SECRET_KEY: ' S3_SECRET_KEY; echo
 ```
@@ -290,11 +271,9 @@ seal cartogra postgres-secrets --from-literal=DB_USERNAME=cartogra --from-litera
   --from-literal=CARTOGRA_OWNER_PASSWORD="$OWNER_DB_PASSWORD" --from-literal=CARTOGRA_APP_PASSWORD="$APP_DB_PASSWORD"
 seal cartogra ingestion-secrets "${DB[@]}" "${ITK[@]}" --from-literal=CLUSTER_CREDENTIALS_KEY="$CLUSTER_CREDENTIALS_KEY"
 seal cartogra backup-secrets --from-literal=S3_ACCESS_KEY="$S3_ACCESS_KEY" --from-literal=S3_SECRET_KEY="$S3_SECRET_KEY"
-seal acme-system acme-bootstrap --from-literal=ACME_PASSWORD="$ADMIN_PASSWORD" --from-literal=ACME_GITHUB_TOKEN="$ACME_GITHUB_TOKEN"
 
 kubectl apply -f infra/k8s/sealed/
 kubectl -n cartogra get secrets      # 7 secrets, created by the controller
-kubectl -n acme-system get secrets   # acme-bootstrap
 ```
 
 Commit the encrypted files. On an open phase branch (the first build), commit them there. Otherwise `main` is
@@ -343,8 +322,8 @@ SHA=$(gh run list --repo allanweber/cartogra --workflow images.yml --branch main
 ```
 
 k3s pulls without credentials, so the packages must be public. Packages only appear after the first push, and
-visibility can only be changed in the UI: for each of `gateway`, `registry`, `topology`, `ingestion`, `frontend` and
-`acme`, open `https://github.com/users/allanweber/packages/container/cartogra-<image>/settings` → **Change
+visibility can only be changed in the UI: for each of `gateway`, `registry`, `topology`, `contract`, `ingestion`, and
+`frontend`, open `https://github.com/users/allanweber/packages/container/cartogra-<image>/settings` → **Change
 visibility** → Public. Check without credentials:
 
 ```bash
@@ -375,7 +354,6 @@ gh api -X PUT repos/allanweber/cartogra/environments/production --input - <<JSON
 JSON
 gh api -X POST repos/allanweber/cartogra/environments/production/deployment-branch-policies -f name=main -f type=branch
 gh secret set KUBECONFIG --repo allanweber/cartogra --env production < "$CI"
-gh variable set ACME_GITHUB_ORG --repo allanweber/cartogra --env production --body <org>
 gh variable set ALERT_EMAIL --repo allanweber/cartogra --env production --body <who receives alerts>
 rm -f "$CI" /tmp/production-ca.crt
 ```
@@ -399,27 +377,17 @@ By hand, the same commands:
 helm upgrade --install cartogra infra/helm/cartogra -n cartogra \
   -f infra/helm/cartogra/values-production.yaml --set global.imageTag=$SHA \
   --set gateway.env.ALERT_EMAIL=<alert email> --wait --timeout 15m
-helm upgrade --install acme infra/helm/acme -n acme-system \
-  --set image.tag=$SHA --set bootstrap.githubOrg=<org> --wait --timeout 20m
 ```
 
 What happens on a fresh install:
 
-1. Registry runs Flyway; the gateway's tenant bootstrap (`BOOTSTRAP_*` in `values-production.yaml`) creates the Acme
-   tenant (fixed UUID, business plan) and its verified admin once the tables exist (`tenant_bootstrap.created`
-   in the gateway log). Registry, topology and ingestion may restart once while Postgres comes up.
-2. The `acme` release adopts the `acme-fintech` namespace and creates the 21 fake services and the read-only
-   `cartogra-reader` ServiceAccount with its token.
-3. The `acme-bootstrap` hook Job logs in, registers this cluster (`https://kubernetes.default.svc` + reader
-   token), connects the GitHub mirror and triggers a sync, then runs `acme load` (teams, owners, tiers, declared
-   edges) once discovery has produced all 21 services. It re-runs idempotently on every upgrade.
+1. Registry runs Flyway. Registry, topology, and ingestion can restart one time while Postgres starts.
+2. On a new database, run `guest-demo.sql` (section 15). Then do section 16 for the Cartogra tenant.
 
 ## 8. Verify
 
 ```bash
 kubectl -n cartogra get pods                         # all Ready
-kubectl -n acme-fintech get pods --no-headers | grep -c Running   # 21
-kubectl -n acme-system get jobs                      # empty: the bootstrap Job is deleted on success
 kubectl -n cartogra get certificate cartogra-tls     # READY True, within a few minutes
 curl -s https://cartogra.dev/api/auth/features | jq .data   # signupEnabled false, guestEnabled true
 ```
@@ -432,8 +400,8 @@ kubectl -n cartogra run np-check --rm -i --restart=Never --image=curlimages/curl
          curl -sm3 -o /dev/null -w "ingestion %{http_code}\n" http://ingestion:8085/ || echo "ingestion blocked"'
 ```
 
-In a browser, `https://cartogra.dev/demo` lands on the dashboard, the graph shows Acme with observed edges
-within about a minute, and write buttons are disabled.
+In a browser, `https://cartogra.dev/demo` lands on the dashboard, the graph shows the 21 Acme services with their
+edges, and the write buttons are disabled.
 
 Alert email (once per host): in Grafana Cloud, open Alerting → Contact points → `cg-email`, and click Test.
 The email arrives within a minute.
@@ -455,9 +423,7 @@ helm -n cartogra history cartogra
 helm -n cartogra rollback cartogra <revision> --wait
 ```
 
-Prefer re-running **Deploy** with the older SHA: it moves `cartogra` and `acme` together. A `helm rollback`
-of `cartogra` alone leaves `acme` on the newer SHA; roll back `acme` (`-n acme-system`) too, and note its
-bootstrap Job is a `post-upgrade` hook that runs again (it is idempotent). Flyway migrations are forward-only and
+Prefer re-running **Deploy** with the older SHA. Flyway migrations are forward-only and
 additive, so older pods run against a newer schema; never roll the schema back by hand.
 
 **Stuck release.** A cancelled or timed-out deploy can leave a release in `pending-upgrade`, and every later
@@ -469,7 +435,7 @@ helm -n cartogra history cartogra                   # last `deployed` revision
 helm -n cartogra rollback cartogra <that revision> --wait
 ```
 
-Same for `acme` in `acme-system`. Then re-run **Deploy**.
+Then re-run **Deploy**.
 
 ## 10. Backups and restore
 
@@ -527,7 +493,7 @@ kubectl -n cartogra scale deploy --all --replicas=1
 
 After a restore, do this checklist:
 
-1. The services start, and Acme `verify` passes.
+1. The services start. Run the workflow `guest-demo.yml` one time (section 15), and make sure that it is green.
 2. The `CLUSTER_CREDENTIALS_KEY` in the password manager is the key that the restored data was written with. An SCM sync with a stored credential succeeds.
 3. On a new host: the Sealed Secrets key in the password manager is restored before you apply `infra/k8s/sealed/`.
 4. Kafka starts empty. Events that were not consumed before the loss are lost; the services must start without them.
@@ -542,7 +508,8 @@ You need `sealed-secrets-key.yaml` from your password manager. The accounts in s
 4. Section 6: the cluster and its token are new, so the `KUBECONFIG` GitHub secret must be replaced. The variables are
    unchanged.
 5. Section 7, then section 8.
-6. Restore data (section 10) only if the database must survive; otherwise the bootstrap recreates Acme.
+6. Restore data (section 10) only if the database must survive. Otherwise, run `guest-demo.sql` (section 15) and do
+   section 16 again.
 
 If the key is lost: run section 4 again with new values (restore then needs the old `CLUSTER_CREDENTIALS_KEY`, so
 keep that one).
@@ -564,22 +531,6 @@ the tenant from the key and is the only writer of `cartogra.observability.spans`
 The collector (`infra/helm/cartogra/charts/collector/files/otel-collector.yml`, also mounted by the deployable compose)
 receives only Cartogra's own telemetry. It has no Kafka exporter and stamps no tenant. Keep ports 4317/4318 and the
 Kafka ports off the ingress.
-
-**Acme key (manual, one time after the deploy).** The Acme pods send to the gateway with `ACME_OTLP_API_KEY` from the
-optional Secret `acme-otlp` in `acme-fintech`. Without the Secret, the pods start, send no spans, and log one warning.
-
-1. Sign in as the Acme admin, open Settings → Connections → OpenTelemetry, and create a key named `acme-samples`.
-2. Seal the key, with the `seal` function of section 4 (`KUBECONFIG=~/.kube/cartogra-production`):
-   ```bash
-   read -rsp 'ACME_OTLP_API_KEY: ' ACME_OTLP_API_KEY; echo
-   seal acme-fintech acme-otlp --from-literal=ACME_OTLP_API_KEY="$ACME_OTLP_API_KEY"
-   kubectl apply -f infra/k8s/sealed/
-   ```
-3. Restart the Acme pods, so that they read the new file:
-   ```bash
-   kubectl -n acme-fintech rollout restart deployment
-   ```
-4. After about one minute, the OpenTelemetry card shows a last span.
 
 **Intake Limit override.** The plan gives the Intake Limit of a tenant. To give one tenant more, run SQL on the
 registry database. Set both columns to `null` to use the plan again. The change applies on the next request.
@@ -729,3 +680,214 @@ replaces the same objects and makes no new ones.
    ```bash
    rm -f "$H" "$H.cp"
    ```
+
+## 15. Guest demo
+
+The guest demo is the tenant "Acme Fintech" (id `a0000000-0000-4000-8000-00000000ac3e`, the `GUEST_TENANT_ID` of the
+gateway). It has static data and no user. `infra/k8s/guest-demo.sql` writes it into the schemas `registry`,
+`topology`, and `contract`. The file is idempotent. Each run sets the "last seen" time of the observed edges to now,
+so that the drift sweep (missing-after 7 days) shows only the planned "missing" edge `loyalty-service → fx-service`.
+
+The workflow `guest-demo.yml` runs the file each day at 04:17 UTC. A failed run sends the GitHub email. GitHub turns
+off a scheduled workflow after 60 days with no commit to the repository. If that occurs, turn it on again in the
+Actions tab.
+
+Run the workflow now, for example after a restore or a change to the file:
+
+```bash
+gh workflow run guest-demo.yml --repo allanweber/cartogra --ref main
+gh run watch --repo allanweber/cartogra "$(gh run list --repo allanweber/cartogra --workflow guest-demo.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+Run the file by hand, from the repository:
+
+```bash
+export KUBECONFIG=~/.kube/cartogra-production && cd ~/developer/cartogra && kubectl -n cartogra exec -i postgres-0 -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$(cat /etc/cartogra/secrets/DB_USERNAME)" -d "$POSTGRES_DB" -f -' < infra/k8s/guest-demo.sql
+```
+
+The last output line gives the counts: 21 services, 5 teams, 43 declared edges, 42 observed edges, and 2 contract
+versions. If the file stops with "the guest tenant has other services", the tenant has rows that the file did not
+write. Do not delete them by hand. Ask for the purge SQL of that tenant first.
+
+## 16. The Cartogra tenant (Cartogra catalogs itself)
+
+Cartogra catalogs its own services in a normal tenant of cartogra.dev. Configure it only through the screens, like a
+customer. The only exception is the plan change: no screen does it, so you run SQL that you get in the chat.
+
+- The k8s watch discovers the Services of the namespace `cartogra`.
+- The SCM connection reads `allanweber/cartogra`. The spec paths with a service give the contracts of the five
+  services.
+- The collector copies each span of Cartogra to the OTLP intake of the gateway, with a `spans:write` key of the
+  tenant. It drops the spans of `/api/otlp` on that copy, so the copy does not feed itself.
+- The workflow `contract-check.yml` checks each changed spec in `docs/api/` with a `ci:check` key of the tenant.
+
+Do these steps one time, in order, or after a rebuild. Signup stays off in production. You turn it on only for the
+sign-up.
+
+**Sign-up and plan**
+
+1. Set the production kubeconfig, and go to the repository:
+   ```bash
+   export KUBECONFIG=~/.kube/cartogra-production && cd ~/developer/cartogra
+   ```
+2. Turn signup on. The next deploy sets it to off again:
+   ```bash
+   kubectl -n cartogra patch configmap gateway-config --type merge -p '{"data":{"SIGNUP_ENABLED":"true"}}' && kubectl -n cartogra rollout restart deploy/gateway && kubectl -n cartogra rollout status deploy/gateway
+   ```
+3. Open `https://cartogra.dev/register`, and sign up the organization "Cartogra" with your email. Verify the email.
+4. Turn signup off:
+   ```bash
+   kubectl -n cartogra patch configmap gateway-config --type merge -p '{"data":{"SIGNUP_ENABLED":"false"}}' && kubectl -n cartogra rollout restart deploy/gateway && kubectl -n cartogra rollout status deploy/gateway
+   ```
+5. Make sure that signup is off. The command must print `false`:
+   ```bash
+   curl -s https://cartogra.dev/api/auth/features | jq .data.signupEnabled
+   ```
+6. Move the tenant to the Enterprise plan with the SQL that you get in the chat. Then reload Settings → Tenant, and
+   make sure that it shows Enterprise. The free plan allows no cluster and only 10 services.
+
+**Team and cluster**
+
+7. Open Teams, and create the teams `Platform` and `Frontend`. Their slugs (`platform` and `frontend`) match the
+   handles `@cartogra/platform` and `@cartogra/frontend` of `.github/CODEOWNERS`, so the sync sets the owners.
+8. Apply the cluster setup. It creates the ServiceAccount `cartogra-reader` and its token:
+   ```bash
+   kubectl apply -f infra/k8s/cluster-setup.yaml
+   ```
+9. Open Settings → Connections → Kubernetes → Add cluster. The dialog shows the tenant id. Write it down.
+10. Label the namespace with that id:
+    ```bash
+    read -rp 'Tenant id: ' TENANT_ID && kubectl label namespace cartogra cartogra.io/tenant-id="$TENANT_ID" --overwrite
+    ```
+11. Copy the token of `cartogra-reader` to the clipboard. The command does not print it:
+    ```bash
+    kubectl -n cartogra get secret cartogra-reader-token -o jsonpath='{.data.token}' | base64 -d | wl-copy
+    ```
+12. In the dialog of step 9, add the cluster with the API server `https://kubernetes.default.svc` and the token from
+    the clipboard. In 1 to 2 minutes, the catalog shows `gateway`, `registry`, `topology`, `contract`, `ingestion`,
+    `frontend`, `postgres`, `kafka`, `valkey`, and `collector`.
+
+**Repository and contracts**
+
+13. Open Settings → SCM, card Monorepo services. For each row of this table, click Add row and fill in the row.
+    Then click Save. Do this before the first sync, so that the first sync makes one service for each folder:
+
+    | Repository | Folder | Service | Spec file |
+    |---|---|---|---|
+    | `allanweber/cartogra` | `services/gateway` | `gateway` | `docs/api/gateway.openapi.yaml` |
+    | `allanweber/cartogra` | `services/registry` | `registry` | `docs/api/registry.openapi.yaml` |
+    | `allanweber/cartogra` | `services/topology` | `topology` | `docs/api/topology.openapi.yaml` |
+    | `allanweber/cartogra` | `services/contract` | `contract` | `docs/api/contract.openapi.yaml` |
+    | `allanweber/cartogra` | `services/ingestion` | `ingestion` | `docs/api/ingestion.openapi.yaml` |
+    | `allanweber/cartogra` | `frontend` | `frontend` | (empty) |
+
+14. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new): repository access **Only
+    select repositories** → `allanweber/cartogra`, permissions **Contents: Read** and **Metadata: Read**, nothing else.
+15. Open Settings → Connections → GitHub, connect with that token, and start a sync. After the sync:
+    - The six services of step 13 are one row each in the catalog, merged with the k8s services of the same name.
+      No service `cartogra` exists.
+    - `frontend` has the owner `Frontend`, and the five backend services have the owner `Platform`, from CODEOWNERS.
+    - Contracts shows one contract for each of the five backend services, with the source "discovery".
+
+**Owners and declared dependencies**
+
+16. The services `postgres`, `kafka`, `valkey`, and `collector` come only from the cluster, so CODEOWNERS does not
+    give them an owner. Open each one, click Edit, set Owner team to `Platform`, and save.
+17. For each row of this table, open the source service, and click Add dependency. Select the target and the
+    protocol, and save. The last column tells the call in the code:
+
+    | Source | Target | Protocol | Call |
+    |---|---|---|---|
+    | `gateway` | `registry` | HTTP | route `/api/v1/registry` |
+    | `gateway` | `topology` | HTTP | route `/api/v1/topology` |
+    | `gateway` | `contract` | HTTP | route `/api/v1/contracts` |
+    | `gateway` | `ingestion` | HTTP | route `/api/v1/ingestion` |
+    | `topology` | `registry` | HTTP | `RegistryMembershipClient` |
+    | `contract` | `registry` | HTTP | `RegistryNameClient` |
+    | `ingestion` | `registry` | HTTP | `RegistryPlanLimitClient` |
+    | `gateway` | `topology` | Kafka | `cartogra.observability.spans` |
+    | `registry` | `topology` | Kafka | `cartogra.registry.service.changed` |
+    | `registry` | `contract` | Kafka | `cartogra.registry.service.changed` |
+    | `ingestion` | `registry` | Kafka | `cartogra.ingestion.service.changed`, `cartogra.ingestion.ownership.resolved` |
+    | `ingestion` | `contract` | Kafka | `cartogra.ingestion.spec.discovered` |
+    | `topology` | `contract` | Kafka | `cartogra.topology.dependency.changed` (outbox) |
+    | `topology` | `registry` | Kafka | `cartogra.platform.audit.recorded` |
+    | `contract` | `registry` | Kafka | `cartogra.platform.audit.recorded` |
+    | `gateway` | `postgres` | DB | schema `gateway` |
+    | `registry` | `postgres` | DB | schema `registry` |
+    | `topology` | `postgres` | DB | schema `topology` |
+    | `contract` | `postgres` | DB | schema `contract` |
+    | `ingestion` | `postgres` | DB | schema `ingestion` |
+    | `gateway` | `valkey` | DB | rate limits and sessions |
+
+    If the code adds or removes a call, change this table and the declared dependency in the same change.
+
+**Spans and CI**
+
+18. Open Settings → API keys, and create a key with the scope `spans:write`. Name it `cartogra-collector`.
+19. Add the key to the Secret `collector`. The command keeps the keys that exist:
+    ```bash
+    read -rsp 'spans:write key: ' SPANS_KEY; echo; kubectl -n cartogra create secret generic collector --dry-run=client -o yaml --from-literal=cartogra-spans-key="$SPANS_KEY" | kubeseal --format yaml --merge-into infra/k8s/sealed/collector.yaml; unset SPANS_KEY
+    ```
+20. Apply the Secret, and restart the collector:
+    ```bash
+    kubectl apply -f infra/k8s/sealed/collector.yaml && kubectl -n cartogra rollout restart deploy/collector && kubectl -n cartogra rollout status deploy/collector
+    ```
+21. Commit `infra/k8s/sealed/collector.yaml`.
+22. Open Settings → API keys, and create a key with the scope `ci:check`. Name it `cartogra-ci`.
+23. Store it as the GitHub secret `CARTOGRA_CI_KEY`. The command reads the key from the prompt:
+    ```bash
+    gh secret set CARTOGRA_CI_KEY --repo allanweber/cartogra
+    ```
+
+**Check**
+
+24. Open Settings → Connections → OpenTelemetry. In about one minute, the card shows a last span.
+25. Open the graph. In some minutes, it shows observed edges between Cartogra's services. A declared edge with no
+    observed edge after 7 days shows as "missing" drift. That is a real difference between the table and the code.
+
+## 17. Remove Acme (one time, plan 040)
+
+Do these steps one time, in this order. After that, delete this section.
+
+Do not purge the Acme tenant before the deploy of plan 040. The old gateway has the `BOOTSTRAP_*` variables, and each
+restart of it creates the Acme tenant and its admin again.
+
+Before the merge:
+
+1. Set the production kubeconfig, and go to the repository:
+   ```bash
+   export KUBECONFIG=~/.kube/cartogra-production && cd ~/developer/cartogra
+   ```
+2. Do section 16, steps 2 to 6: sign up the Cartogra tenant, and move it to the Enterprise plan.
+3. Do section 16, steps 18 to 21: put the `spans:write` key in the Secret `collector`. The collector of plan 040 does
+   not start without the key `cartogra-spans-key`.
+
+The merge and the deploy:
+
+4. Merge plan 040, and approve the deploy (section 7). The new gateway has no `BOOTSTRAP_*` variable.
+
+After the deploy:
+
+5. Remove the Acme release and its namespaces:
+   ```bash
+   helm -n acme-system uninstall acme; kubectl delete namespace acme-fintech acme-system --ignore-not-found
+   ```
+6. Remove the old CI role. `cluster-setup.yaml` does not have it now, so `kubectl apply` does not remove it:
+   ```bash
+   kubectl delete clusterrolebinding ci-deployer --ignore-not-found && kubectl delete clusterrole ci-deployer --ignore-not-found
+   ```
+7. Purge the old Acme tenant (`a0000000-0000-4000-8000-00000000ac3e`) with the SQL that you get in the chat. This
+   runbook keeps no purge SQL.
+8. Delete the Valkey keys of that tenant:
+   ```bash
+   kubectl -n cartogra exec valkey-0 -- sh -c 'valkey-cli --scan --pattern "tenant:a0000000-0000-4000-8000-00000000ac3e:*" | xargs -r valkey-cli del'
+   ```
+9. Run `guest-demo.yml` one time (section 15). Make sure that it is green.
+10. Do section 16, steps 7 to 17 (teams, cluster, repository, contracts, owners, and dependencies) and steps 22 to
+    25 (the CI key and the check). The monorepo services need the code of plan 040.
+11. Delete the 21 Azure DevOps repos of the old Acme seed by hand: `api-gateway`, `auth-service`,
+    `billing-service`, `card-service`, `fraud-service`, `fx-service`, `kyc-service`, `ledger-db`, `ledger-service`,
+    `legacy-batch`, `limits-service`, `loyalty-service`, `notification-service`, `onboarding-service`,
+    `payments-service`, `reporting-service`, `rewards-calculator`, `statements-service`, `transfer-service`,
+    `user-service`, and `webhook-relay`.

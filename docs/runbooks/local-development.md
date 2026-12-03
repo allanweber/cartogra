@@ -106,8 +106,13 @@ The TanStack Start dev server proxies `/api/*` to `http://localhost:8080`.
 
 ## 7. Seed data
 
-The only seed is Acme Fintech (20 fake services, teams, owners, contracts):
-[`seed/acme-fintech/README.md`](../../seed/acme-fintech/README.md). After setup: `cd seed/acme-fintech && pnpm acme load`.
+The only seed is the guest demo "Acme Fintech" (21 services, 5 teams, owners, edges, and contracts), one SQL file
+(plan 040). It writes the fixed guest tenant `a0000000-0000-4000-8000-00000000ac3e`. Set `GUEST_TENANT_ID` to that id
+to browse it as a guest. Run it against the dev Postgres:
+
+```bash
+cd ~/developer/cartogra && docker exec -i cartogra-postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' < infra/k8s/guest-demo.sql
+```
 
 ---
 
@@ -377,7 +382,7 @@ docker compose -f infra/docker-compose/docker-compose.dev.yml up -d postgres
 Two separate paths:
 
 - **Test discovery** (ingestion `KubernetesWorker`, SCM sync, drift): a kind cluster per
-  [`seed/install-kind-kubectl.md`](../../seed/install-kind-kubectl.md), then
-  [`seed/acme-fintech/README.md`](../../seed/acme-fintech/README.md). Register the cluster per
+  [`seed/install-kind-kubectl.md`](../../seed/install-kind-kubectl.md). Label a namespace with
+  `cartogra.io/tenant-id=<tenant id>`, and register the cluster per
   [`connections.md`](connections.md#local-kind).
 - **Run Cartogra itself on Kubernetes**: production only. See [`deployment.md`](deployment.md).

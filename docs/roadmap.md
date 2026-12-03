@@ -35,7 +35,7 @@ The old checklist broke each of these; that is why it stopped being usable.
 
 **Every story, before it merges:**
 
-- **Seed data.** A story that needs data to be demoable or testable extends the Acme Fintech seed (3.2) and says so in its roadmap item (`*Acme test:*` line: ✅ asserted by `pnpm acme verify`, 🔎 manual or asserted when the feature lands, ❌ seed work still needed, n/a not seed-testable).
+- **Seed data.** A story that needs data to be demoable extends `infra/k8s/guest-demo.sql` (3.2) and says so in its roadmap item. The old `*Acme test:*` lines are history: the Acme seed and `pnpm acme verify` were removed in plan 040.
 - `/code-review` on the story's diff — every correctness finding fixed, or answered in the PR with a reason.
 - `/security-review` on the same diff — anything above informational fixed before merge, or recorded as an accepted risk naming the compensating control.
 
@@ -125,14 +125,14 @@ No user-facing value. It exists because the next phases are unverifiable without
 **Goal:** remove manual upkeep — the reason internal service catalogs die.
 
 - [x] **3.1 — Observed edges from traces.**
-- [x] **3.2 — Acme Fintech seed.**
+- [x] **3.2 — Acme Fintech seed.** Changed by plan 040: the seed package, the 21 fake services, and the traffic generator are removed. The guest demo is now one SQL file, `infra/k8s/guest-demo.sql`, and a daily workflow runs it again.
 - [x] **3.3 — Drift detection.**
 - [x] **3.4 — CODEOWNERS team mapping (orphan risk from ownership events).**
 - [x] **3.5 — Topology events.** Deferred: `dependency.*` moved to 5.4, `drift.detected` to 6.7.
 - [x] **3.6 — Unresolved span services.**
 - [x] **3.7 — Messaging and DB edges.**
 
-**Demo:** load the Acme Fintech seed and run its traffic generator, watch an edge appear on the graph that nobody declared, resolve the drift.
+**Demo:** open the Cartogra tenant, watch an edge appear on the graph that nobody declared, resolve the drift.
 
 **Worth writing about**
 
@@ -150,7 +150,7 @@ No user-facing value. It exists because the next phases are unverifiable without
 
 - [x] **4.1 — Audit trail.**
 - [x] **4.2 — Dashboard on real data.**
-- [x] **4.3 — Guest read-only mode.**
+- [x] **4.3 — Guest read-only mode.** Changed by plan 040: guests browse the static data of `infra/k8s/guest-demo.sql`. No Acme workload runs in the cluster.
 - [x] **4.4 — Collector in the deployable compose.**
 - [x] **8.1 — Helm charts (pulled forward from Phase 8).**
 - [x] **4.5 — One public environment.**
@@ -396,7 +396,9 @@ Triggered by real users, not by a calendar. Before this, Phase 4's single-node k
 - [ ] **8.7** Playwright E2E (guest browse, graph exploration, contract check, one NL query) + k6 thresholds committed under `infra/perf/results/`.
 - [ ] **8.8** Docs site with the ADR index and runbooks.
 
-- [ ] **8.9** Cartogra emits its own CLIENT spans. Replace the static `RestClient.builder()` calls (topology `RegistryMembershipClient`, contract `RegistryNameClient`, ingestion `RegistryPlanLimitClient`, registry `HttpClientConfig`) with the injected, instrumented `RestClient.Builder`; drop the gateway `AppConfig` builder override; turn on Kafka template/listener observation. IT asserts a CLIENT span with `server.address`.
+- [x] **8.9** (done in plan 040) Cartogra emits its own CLIENT spans. Replace the static `RestClient.builder()` calls (topology `RegistryMembershipClient`, contract `RegistryNameClient`, ingestion `RegistryPlanLimitClient`, registry `HttpClientConfig`) with the injected, instrumented `RestClient.Builder`; drop the gateway `AppConfig` builder override; turn on Kafka template/listener observation. IT asserts a CLIENT span with `server.address`.
+
+**Decision (plan 040, 2026-12-03):** no Acme workload and no Acme code. The guest demo is static SQL. Cartogra catalogs itself in a tenant of cartogra.dev: the k8s watch discovers its services, the collector copies its own spans to the OTLP intake, and `seed/cartogra-self/cartogra-self.yaml` declares its dependencies.
 
 **Demo:** kill a pod mid-demo; readiness pulls it, Grafana shows it, nothing user-visible breaks.
 
