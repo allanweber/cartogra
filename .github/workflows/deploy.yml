@@ -2,7 +2,7 @@ name: Deploy
 
 # Installs one commit's images (built by images.yml) on the production k3s host, cartogra.dev (ADR-0030).
 # Automatic after images.yml succeeds for a push to main; manual dispatch with `sha` for rollbacks.
-# Needs the `production` environment: secret KUBECONFIG (the deployer ServiceAccount from infra/k8s/cluster-setup.yaml, which creates the namespaces), variables ACME_GITHUB_ORG and ALERT_EMAIL.
+# Needs the `production` environment: secret KUBECONFIG (the deployer ServiceAccount from infra/k8s/cluster-setup.yaml, which creates the namespaces), variable ALERT_EMAIL.
 
 on:
   workflow_run:
@@ -49,7 +49,7 @@ jobs:
 
       - name: Images exist for this commit
         run: |
-          for image in gateway registry topology contract ingestion frontend acme; do
+          for image in gateway registry topology contract ingestion frontend; do
             docker manifest inspect "ghcr.io/${{ github.repository_owner }}/cartogra-$image:$SHA" > /dev/null \
               || { echo "missing cartogra-$image:$SHA (did images.yml finish?)"; exit 1; }
           done
@@ -61,10 +61,3 @@ jobs:
             --set global.imageTag="$SHA" \
             --set gateway.env.ALERT_EMAIL="${{ vars.ALERT_EMAIL }}" \
             --wait --timeout 15m
-
-      - name: Acme (runs the bootstrap Job)
-        run: |
-          helm upgrade --install acme infra/helm/acme -n acme-system \
-            --set image.tag="$SHA" \
-            --set bootstrap.githubOrg="${{ vars.ACME_GITHUB_ORG }}" \
-            --wait --timeout 20m
