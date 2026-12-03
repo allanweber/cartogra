@@ -50,14 +50,21 @@ import {
 } from '#/components/ui/tooltip'
 import { CommandPalette } from '#/components/CommandPalette'
 import { NotificationBell } from '#/components/NotificationBell'
-import { UnderDevelopmentBanner, type UnderDevelopmentKind } from '#/components/UnderDevelopmentBanner'
+import {
+  UnderDevelopmentBanner,
+  type UnderDevelopmentKind,
+} from '#/components/UnderDevelopmentBanner'
 import { apiMutate } from '#/lib/api'
 import { READ_ONLY_MESSAGE, canUser, useIsReadOnly } from '#/lib/permissions'
 import { clearSessionCookie } from '#/lib/session'
 import { cn } from '#/lib/utils'
 import { useAuthStore } from '#/stores/useAuthStore'
 import { useThemeStore } from '#/stores/useThemeStore'
-import { TENANTS, useCurrentTenant, useTenantStore } from '#/stores/useTenantStore'
+import {
+  TENANTS,
+  useCurrentTenant,
+  useTenantStore,
+} from '#/stores/useTenantStore'
 
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
@@ -155,7 +162,7 @@ export function AppLayout({
 
       {/* Main content area */}
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-10 flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border bg-background/90 px-4 py-2 backdrop-blur sm:h-14 sm:flex-nowrap sm:px-6 sm:py-0">
           {/* Mobile nav trigger */}
           <div className="md:hidden">
             <NavigationSheet pathname={pathname} />
@@ -167,29 +174,38 @@ export function AppLayout({
                 {eyebrow}
               </p>
             )}
-            <h1 className="truncate text-xl font-semibold tracking-tight leading-none">{title}</h1>
+            <h1 className="truncate text-xl font-semibold tracking-tight leading-none">
+              {title}
+            </h1>
             {description && (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                {description}
+              </p>
             )}
           </div>
 
-          {/* Right side: actions + search + notifications */}
-          <div className="flex shrink-0 items-center gap-1.5">
-            {actions && (
-              <div className="mr-1 flex items-center gap-2">{actions}</div>
-            )}
+          {/* Page actions: a full-width row under the title on small screens */}
+          {actions && (
+            <div className="order-last flex w-full items-center gap-2 sm:order-none sm:mr-1 sm:w-auto sm:shrink-0">
+              {actions}
+            </div>
+          )}
 
+          {/* Right side: search + notifications */}
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Command search button */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   onClick={() => setCmdOpen(true)}
-                  className="h-9 w-48 justify-start gap-2 rounded-lg border border-border bg-muted/50 px-3 text-sm font-normal text-muted-foreground hover:bg-muted hover:text-foreground sm:w-64 md:w-80 lg:w-96"
+                  className="h-9 w-9 justify-center gap-2 rounded-lg border border-border bg-muted/50 px-0 text-sm sm:w-64 sm:justify-start sm:px-3 font-normal text-muted-foreground hover:bg-muted hover:text-foreground md:w-80 lg:w-96"
                   aria-label="Search"
                 >
                   <Search className="size-3.5 shrink-0" />
-                  <span className="hidden flex-1 text-left text-xs sm:block">Search…</span>
+                  <span className="hidden flex-1 text-left text-xs sm:block">
+                    Search…
+                  </span>
                   <kbd className="hidden shrink-0 rounded border border-border bg-background px-1 py-0.5 text-xs sm:block">
                     ⌘K
                   </kbd>
@@ -206,7 +222,10 @@ export function AppLayout({
         <ReadOnlyBanner />
         {underDevelopment && <UnderDevelopmentBanner kind={underDevelopment} />}
 
-        <main id="main-content" className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
+        <main
+          id="main-content"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6"
+        >
           {children}
         </main>
       </div>
@@ -227,8 +246,7 @@ function TenantSelect({ collapsed }: { collapsed: boolean }) {
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
-            size="icon"
-            className="rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="h-auto w-full justify-center rounded-lg px-0 py-2 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             aria-label="Switch tenant"
           >
             <Building2 className="size-4" />
@@ -251,7 +269,9 @@ function TenantSelect({ collapsed }: { collapsed: boolean }) {
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{currentTenant.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{currentTenant.plan}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {currentTenant.plan}
+            </p>
           </div>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </Button>
@@ -297,34 +317,66 @@ function SidebarContent({
 }: {
   pathname: string
   collapsed: boolean
-  onToggleCollapse: () => void
+  /** Not set in the mobile sheet: the sheet has its own close button. */
+  onToggleCollapse?: () => void
 }) {
   const { theme, toggleTheme } = useThemeStore()
-  const canViewSettings = useAuthStore((s) => canUser(s.user, 'settings.view') === 'allow')
-  const visibleItems = canViewSettings ? navigationItems : navigationItems.filter((item) => item.to !== '/settings')
+  const canViewSettings = useAuthStore(
+    (s) => canUser(s.user, 'settings.view') === 'allow',
+  )
+  const visibleItems = canViewSettings
+    ? navigationItems
+    : navigationItems.filter((item) => item.to !== '/settings')
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Logo row */}
-      <div className={cn('flex h-14 shrink-0 items-center border-b border-border', collapsed ? 'justify-center gap-1.5 px-2' : 'gap-2.5 px-4')}>
-        <Compass className="size-4 shrink-0 text-primary" aria-hidden="true" />
-        {!collapsed && (
-          <span className="flex-1 text-sm font-semibold tracking-tight">Cartogra</span>
-        )}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onToggleCollapse}
-          className="rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? (
-            <ChevronRight className="size-4" />
-          ) : (
-            <ChevronLeft className="size-4" />
+      {collapsed ? (
+        <div className="flex h-14 shrink-0 items-center justify-center border-b border-border">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                onClick={onToggleCollapse}
+                className="group rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                aria-label="Expand sidebar"
+              >
+                <Compass
+                  className="size-5 text-primary group-hover:hidden group-focus-visible:hidden"
+                  aria-hidden="true"
+                />
+                <ChevronRight
+                  className="hidden size-4 group-hover:block group-focus-visible:block"
+                  aria-hidden="true"
+                />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Expand sidebar</TooltipContent>
+          </Tooltip>
+        </div>
+      ) : (
+        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border px-4">
+          <Compass
+            className="size-5 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          <span className="flex-1 text-base font-semibold tracking-tight">
+            Cartogra
+          </span>
+          {onToggleCollapse && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onToggleCollapse}
+              className="rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              aria-label="Collapse sidebar"
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
           )}
-        </Button>
-      </div>
+        </div>
+      )}
 
       {/* Nav items */}
       <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-3">
@@ -368,7 +420,12 @@ function SidebarContent({
       </nav>
 
       {/* Bottom controls */}
-      <div className={cn('border-t border-border py-3', collapsed ? 'px-1.5 space-y-1' : 'px-3 space-y-1')}>
+      <div
+        className={cn(
+          'border-t border-border py-3',
+          collapsed ? 'px-1.5 space-y-1' : 'px-3 space-y-1',
+        )}
+      >
         {/* Tenant select */}
         <TenantSelect collapsed={collapsed} />
 
@@ -417,7 +474,10 @@ function ReadOnlyBanner() {
       className="flex shrink-0 items-center justify-center gap-2 border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-xs font-medium text-foreground"
     >
       <span>{READ_ONLY_MESSAGE}.</span>
-      <Link to="/login" className="font-semibold underline decoration-foreground/40 underline-offset-3 hover:decoration-foreground">
+      <Link
+        to="/login"
+        className="font-semibold underline decoration-foreground/40 underline-offset-3 hover:decoration-foreground"
+      >
         Sign in
       </Link>
     </div>
@@ -427,15 +487,16 @@ function ReadOnlyBanner() {
 function UserMenu({ collapsed }: { collapsed: boolean }) {
   const user = useAuthStore((s) => s.user)
   const isReadOnly = useIsReadOnly()
-  const canViewSettings = useAuthStore((s) => canUser(s.user, 'settings.view') === 'allow')
+  const canViewSettings = useAuthStore(
+    (s) => canUser(s.user, 'settings.view') === 'allow',
+  )
   const signOutLabel = isReadOnly ? 'Exit demo' : 'Sign out'
   const clearAuth = useAuthStore((s) => s.clearAuth)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const initials = user?.email
-    ? user.email.slice(0, 2).toUpperCase()
-    : '??'
+  const initialsSource = user?.name?.trim() || user?.email?.trim() || ''
+  const initials = initialsSource.slice(0, 2).toUpperCase()
 
   async function handleLogout() {
     try {
@@ -451,7 +512,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 
   const avatar = (
     <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-      {initials}
+      {initials || <UserRound className="size-4" aria-hidden="true" />}
     </div>
   )
 
@@ -468,12 +529,17 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="end" className="w-44">
-          <DropdownMenuLabel className="truncate text-xs text-muted-foreground">{user?.name ?? user?.email }</DropdownMenuLabel>
+          <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
+            {user?.name ?? user?.email}
+          </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {canViewSettings && (
             <>
               <DropdownMenuItem asChild>
-                <Link to="/settings/profile" className="flex cursor-pointer items-center gap-2">
+                <Link
+                  to="/settings/profile"
+                  className="flex cursor-pointer items-center gap-2"
+                >
                   <UserRound className="size-4" />
                   Profile
                 </Link>
@@ -481,7 +547,10 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuItem onClick={handleLogout} className="gap-2 text-destructive focus:text-destructive">
+          <DropdownMenuItem
+            onClick={handleLogout}
+            className="gap-2 text-destructive focus:text-destructive"
+          >
             <LogOut className="size-4" />
             {signOutLabel}
           </DropdownMenuItem>
@@ -499,19 +568,28 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         >
           {avatar}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{user?.name ?? user?.email ?? '—'}</p>
-            <p className="truncate text-xs text-muted-foreground capitalize">{user?.roles[0] ?? 'user'}</p>
+            <p className="truncate text-sm font-medium">
+              {user?.name ?? user?.email ?? '—'}
+            </p>
+            <p className="truncate text-xs text-muted-foreground capitalize">
+              {user?.roles[0] ?? 'user'}
+            </p>
           </div>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-52">
-        <DropdownMenuLabel className="truncate text-xs text-muted-foreground">{user?.name ?? user?.email}</DropdownMenuLabel>
+        <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
+          {user?.name ?? user?.email}
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {canViewSettings && (
           <>
             <DropdownMenuItem asChild>
-              <Link to="/settings/profile" className="flex cursor-pointer items-center gap-2">
+              <Link
+                to="/settings/profile"
+                className="flex cursor-pointer items-center gap-2"
+              >
                 <UserRound className="size-4" />
                 Profile
               </Link>
@@ -519,7 +597,10 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuItem onClick={handleLogout} className="gap-2 text-destructive focus:text-destructive">
+        <DropdownMenuItem
+          onClick={handleLogout}
+          className="gap-2 text-destructive focus:text-destructive"
+        >
           <LogOut className="size-4" />
           {signOutLabel}
         </DropdownMenuItem>
@@ -536,12 +617,15 @@ function NavigationSheet({ pathname }: { pathname: string }) {
           <Menu className="size-4" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-56 border-sidebar-border bg-sidebar p-0">
+      <SheetContent
+        side="left"
+        className="w-56 border-sidebar-border bg-sidebar p-0"
+      >
         <SheetHeader className="sr-only">
           <SheetTitle>Navigation</SheetTitle>
           <SheetDescription>Main application navigation</SheetDescription>
         </SheetHeader>
-        <SidebarContent pathname={pathname} collapsed={false} onToggleCollapse={() => {}} />
+        <SidebarContent pathname={pathname} collapsed={false} />
       </SheetContent>
     </Sheet>
   )

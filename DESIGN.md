@@ -138,10 +138,21 @@ The palette is a single cool blue-gray neutral ramp (hue ~220) carrying one sign
 
 ### Hierarchy
 
-- **Display** (500, 24px/1.375, normal tracking): card and section titles (`font-heading`, `text-base`/`text-2xl` range) — the largest text in the product; there is no marketing-scale hero type.
+- **Display** (500, 24px/1.375, normal tracking): card and section titles (`font-heading`, `text-base`/`text-2xl` range) — the largest text in the product UI. The public landing page is the only exception (see "Marketing surface" below).
 - **Body** (400, 14px/1.43): the default UI text size for labels, table cells, descriptions, form values.
 - **Label** (500, 12px/1): metadata, badge text, uppercase-discouraged secondary text — medium weight and default tracking carry the emphasis instead of letter-spacing tricks.
 - **Mono** (400, 12px/1.33): service IDs, hashes, ports, trace IDs, log lines, generated SQL — never Geist for these.
+
+### Marketing surface
+
+The public landing page at `/` is the only place with marketing-scale type. Use these sizes only on that page:
+
+- **Hero heading** (`h1`, 600, `text-4xl` on phones, `text-5xl` from `sm`): one per page.
+- **Section heading** (`h2`, 600, `text-3xl`).
+- **Feature heading** (`h3`, 600, `text-2xl`).
+- **Lead and body text** (400, `text-lg` for the hero lead, `text-base` for the other text).
+
+All other rules stay the same: one typeface, Signal Blue only for actions and links, flat surfaces with a hairline ring, and no shadow at rest. Show product screenshots in a `rounded-xl` frame with `ring-1 ring-foreground/10`.
 
 ### Named Rules: Typography
 
