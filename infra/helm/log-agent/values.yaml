@@ -1,0 +1,38 @@
+# log-agent: one pod on the node reads /var/log/pods and sends OTLP to the collector (ADR-0036, plan 039 BR-11).
+# Install and upgrade it only with the admin kubeconfig, in the namespace log-agent (infra/k8s/cluster-setup.yaml).
+# CI never deploys it, and the deployer ServiceAccount has no rights in that namespace.
+
+image:
+  registry: docker.io
+  repository: otel/opentelemetry-collector-contrib
+  tag: "0.151.0"
+
+environment: production
+team: platform
+
+collector:
+  endpoint: collector.cartogra.svc:4317
+
+# The Java services send their logs over OTLP already. Their files are skipped, so each line arrives one time.
+# The kubelet names the folders <namespace>_<pod>_<uid>; a pod name starts with the name of its Deployment.
+excludePods:
+  - namespace: cartogra
+    prefixes: [gateway-, registry-, ingestion-, topology-, contract-]
+  - namespace: log-agent
+    prefixes: [""]
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    cpu: 40m
+    memory: 64Mi
+
+# ADR-0036: the root user is necessary, because the pod log files belong to root (mode 0640) on the node.
+# This is the only exception to the "no root user" rule of .claude/rules/infra.md. The container has no capabilities,
+# no privilege escalation, a read-only root filesystem, and a read-only hostPath.
+podSecurityContext:
+  runAsUser: 0
+  runAsGroup: 0
+  runAsNonRoot: false

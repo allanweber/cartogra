@@ -176,6 +176,10 @@ app:
     mints-per-minute: ${GUEST_MINTS_PER_MINUTE:5}
   signup:
     enabled: ${SIGNUP_ENABLED:true}
+  waitlist:
+    notify-to: ${ALERT_EMAIL:}
+    joins-per-minute-per-ip: ${WAITLIST_JOINS_PER_MINUTE_PER_IP:3}
+    joins-per-minute-total: ${WAITLIST_JOINS_PER_MINUTE_TOTAL:60}
   bootstrap:
     tenant:
       tenant-id: ${BOOTSTRAP_TENANT_ID:}

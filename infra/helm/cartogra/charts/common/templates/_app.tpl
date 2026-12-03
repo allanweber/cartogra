@@ -53,7 +53,12 @@ spec:
         {{- tpl (toYaml .) $ | nindent 8 }}
         {{- end }}
     spec:
+      {{- with (.Values.serviceAccount | default dict).name }}
+      serviceAccountName: {{ . }}
+      automountServiceAccountToken: true
+      {{- else }}
       automountServiceAccountToken: false
+      {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds | default 45 }}
       securityContext:
         {{- include "common.podSecurityContext" . | nindent 8 }}

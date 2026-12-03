@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-agent
+  labels:
+    {{- include "log-agent.labels" . | nindent 4 }}
+data:
+  config.yml: |
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+    receivers:
+      filelog:
+        include: [/var/log/pods/*/*/*.log]
+        exclude:
+          {{- range .Values.excludePods }}
+          {{- $ns := .namespace }}
+          {{- range .prefixes }}
+          - /var/log/pods/{{ $ns }}_{{ . }}*/*/*.log
+          {{- end }}
+          {{- end }}
+        start_at: end
+        include_file_path: true
+        operators:
+          # Parses the CRI format and sets k8s.namespace.name, k8s.pod.name, and k8s.container.name.
+          - type: container
+            id: container-parser
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_mib: 48
+        spike_limit_mib: 12
+      batch:
+        timeout: 5s
+        send_batch_size: 512
+    exporters:
+      # The collector applies transform/redact before it exports (BR-4).
+      otlp:
+        endpoint: {{ .Values.collector.endpoint }}
+        tls:
+          insecure: true
+    service:
+      extensions: [health_check]
+      pipelines:
+        logs:
+          receivers: [filelog]
+          processors: [memory_limiter, batch]
+          exporters: [otlp]

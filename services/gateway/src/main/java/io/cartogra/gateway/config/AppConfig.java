@@ -23,7 +23,7 @@ import java.time.Clock;
 
 @Configuration
 @EnableScheduling
-@EnableConfigurationProperties({JwtConfig.class, ResendConfig.class, OAuthConfig.class, RateLimitProperties.class, CorsProperties.class, FrontendProperties.class, GuestProperties.class, SignupProperties.class, TenantBootstrapProperties.class, InternalTokenProperties.class, OtlpIntakeProperties.class})
+@EnableConfigurationProperties({JwtConfig.class, ResendConfig.class, OAuthConfig.class, RateLimitProperties.class, CorsProperties.class, FrontendProperties.class, GuestProperties.class, SignupProperties.class, TenantBootstrapProperties.class, InternalTokenProperties.class, OtlpIntakeProperties.class, WaitlistProperties.class})
 public class AppConfig {
 
     @Bean

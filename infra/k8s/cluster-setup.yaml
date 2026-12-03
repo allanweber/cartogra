@@ -28,6 +28,16 @@ metadata:
     meta.helm.sh/release-name: acme
     meta.helm.sh/release-namespace: acme-system
 ---
+# The log agent (infra/helm/log-agent, ADR-0036) mounts /var/log/pods with hostPath, which baseline blocks.
+# Only the admin installs it here. The deployer ServiceAccount gets no RoleBinding in this namespace, so a
+# stolen CI token cannot make a root pod.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: log-agent
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+---
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -105,8 +115,9 @@ roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ci-depl
 subjects:
   - { kind: ServiceAccount, name: deployer, namespace: ci-deploy }
 ---
-# The alerting pod's Prometheus reads container memory/CPU/OOM from the kubelet (/metrics/cadvisor) for the
-# capacity alerts. Granted here, by the admin, so CI never holds it. nodes/metrics only: nodes/proxy would allow exec.
+# The collector (Grafana Cloud, ADR-0036) and the alerting pod's Prometheus (until plan 039 T10 removes it) read
+# container memory/CPU from the kubelet (/metrics/cadvisor). Granted here, by the admin, so CI never holds it.
+# nodes/metrics only: nodes/proxy would allow exec.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -126,3 +137,32 @@ metadata:
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cartogra-node-metrics }
 subjects:
   - { kind: ServiceAccount, name: alerting, namespace: cartogra }
+  - { kind: ServiceAccount, name: collector, namespace: cartogra }
+---
+# The k8s_cluster receiver of the collector reads pod phases, restarts, and termination reasons (ADR-0036).
+# Read only, and no Secrets or ConfigMaps.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cartogra-cluster-read
+rules:
+  - apiGroups: [""]
+    resources: [pods, nodes, namespaces, replicationcontrollers, resourcequotas, services, events]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cartogra-cluster-read
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cartogra-cluster-read }
+subjects:
+  - { kind: ServiceAccount, name: collector, namespace: cartogra }

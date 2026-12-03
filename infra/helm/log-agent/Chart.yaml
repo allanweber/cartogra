@@ -1,0 +1,6 @@
+apiVersion: v2
+name: log-agent
+description: Reads the pod log files of the node and sends them to the Cartogra collector (ADR-0036).
+type: application
+version: 0.1.0
+appVersion: "0.151.0"

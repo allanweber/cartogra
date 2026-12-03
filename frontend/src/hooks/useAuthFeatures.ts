@@ -5,6 +5,7 @@ import { apiFetch } from '#/lib/api'
 export interface AuthFeatures {
   signupEnabled: boolean
   guestEnabled: boolean
+  waitlistEnabled: boolean
 }
 
 export function useAuthFeatures() {

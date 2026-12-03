@@ -38,6 +38,7 @@ This directory captures significant architectural decisions made during the deve
 | [0033](0033-github-action-source-and-marketplace-copy.md) | GitHub Action source in `ci-extensions/github-action/`; Marketplace copy `cartogra-contract-check` synced by the tag `action-vX.Y.Z` | Accepted | 2026-11-25 |
 | [0034](0034-scm-webhook-setup-paths.md) | SCM webhook setup paths: GitHub manual or App (no token that makes webhooks); Azure DevOps manual or opt-in automatic hooks | Accepted | 2026-11-27 |
 | [0035](0035-trusted-otlp-intake.md) | Trusted OTLP intake in the gateway: `spans:write` key, tenant from the key, the gateway is the only writer of the spans topic (ADR-0035 amends ADR-0029) | Accepted | 2026-11-30 |
+| [0036](0036-self-telemetry-to-grafana-cloud.md) | Self-telemetry goes to Grafana Cloud (Free, EU); the collector is the agent, one root log agent; in-cluster alerting removed (amends ADR-0008, ADR-0032) | Accepted | 2026-12-02 |
 
 ## Process
 

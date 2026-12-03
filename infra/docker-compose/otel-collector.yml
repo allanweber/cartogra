@@ -1,5 +1,6 @@
 # Dev collector: Cartogra's own telemetry to Tempo, Prometheus, and Loki only.
 # It is not on the span path. The gateway is the only writer of the spans topic (ADR-0035).
+# docker-compose.dev.yml also loads charts/collector/files/redaction.yml, which defines transform/redact.
 extensions:
   health_check: {}
 
@@ -38,7 +39,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, resource, batch]
+      processors: [memory_limiter, transform/redact, resource, batch]
       exporters: [otlp/tempo]
     metrics:
       receivers: [otlp]
@@ -46,5 +47,5 @@ service:
       exporters: [prometheus]
     logs:
       receivers: [otlp]
-      processors: [memory_limiter, resource, batch]
+      processors: [memory_limiter, transform/redact, resource, batch]
       exporters: [otlphttp/loki]
