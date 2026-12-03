@@ -495,7 +495,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const initialsSource = user?.name?.trim() || user?.email?.trim() || ''
+  const initialsSource = user?.name?.trim() || user?.email.trim() || ''
   const initials = initialsSource.slice(0, 2).toUpperCase()
 
   async function handleLogout() {
