@@ -51,6 +51,28 @@ class OutboxRelayTest {
     }
 
     @Test
+    void sendsUnderTheStoredTraceAsParent() {
+        when(lock.tryAcquireLock(anyLong())).thenReturn(true);
+        List<String> traceIds = new ArrayList<>();
+        when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any())).thenAnswer(inv -> {
+            traceIds.add(io.opentelemetry.api.trace.Span.current().getSpanContext().getTraceId());
+            sent.add(inv.getArgument(0));
+            return CompletableFuture.completedFuture(mock(SendResult.class));
+        });
+        String traceId = "0af7651916cd43dd8448eb211c80319c";
+        repository.add(message(1, "edge-a", Map.of("traceparent", "00-" + traceId + "-b7ad6b7169203331-01")));
+        repository.add(message(2, "edge-b", Map.of()));
+        repository.add(message(3, "edge-c", Map.of("traceparent", "garbage")));
+
+        int relayed = relay.relayBatch();
+
+        assertThat(relayed).isEqualTo(3);
+        assertThat(traceIds.getFirst()).isEqualTo(traceId);
+        assertThat(traceIds.get(1)).isEqualTo(io.opentelemetry.api.trace.SpanContext.getInvalid().getTraceId());
+        assertThat(traceIds.get(2)).isEqualTo(io.opentelemetry.api.trace.SpanContext.getInvalid().getTraceId());
+    }
+
+    @Test
     void stopsAtFirstFailureAndKeepsTheFailedRowAndTheRest() {
         when(lock.tryAcquireLock(anyLong())).thenReturn(true);
         when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any())).thenAnswer(inv -> {

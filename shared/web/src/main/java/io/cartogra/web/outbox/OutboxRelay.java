@@ -2,6 +2,12 @@ package io.cartogra.web.outbox;
 
 import io.cartogra.web.lock.AdvisoryLockRepository;
 import io.cartogra.web.tenant.TenantDb;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.context.propagation.TextMapGetter;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +15,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -21,6 +28,18 @@ import java.util.concurrent.TimeoutException;
 public class OutboxRelay {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
+    private static final String TRACEPARENT = "traceparent";
+    private static final TextMapGetter<Map<String, String>> HEADER_GETTER = new TextMapGetter<>() {
+        @Override
+        public Iterable<String> keys(Map<String, String> carrier) {
+            return carrier.keySet();
+        }
+
+        @Override
+        public String get(Map<String, String> carrier, String key) {
+            return carrier == null ? null : carrier.get(key);
+        }
+    };
     private static final long LOCK_KEY = AdvisoryLockRepository.lockKey("outbox", "relay");
 
     private final OutboxRepository repository;
@@ -68,7 +87,7 @@ public class OutboxRelay {
     private boolean send(OutboxMessage message) {
         var record = new ProducerRecord<>(message.topic(), message.key(), message.payload());
         message.headers().forEach((k, v) -> record.headers().add(k, v.getBytes(StandardCharsets.UTF_8)));
-        try {
+        try (Scope _ = storedTraceContext(message).makeCurrent()) {
             kafkaTemplate.send(record).get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
             return true;
         } catch (InterruptedException e) {
@@ -82,5 +101,19 @@ public class OutboxRelay {
             repository.recordFailure(message.id(), cause.toString());
             return false;
         }
+    }
+
+    /**
+     * The stored {@code traceparent} becomes the parent of the producer span, so the send joins the trace of the
+     * request that wrote the row. A missing or invalid header leaves the current context unchanged.
+     */
+    private static Context storedTraceContext(OutboxMessage message) {
+        if (!message.headers().containsKey(TRACEPARENT)) {
+            return Context.current();
+        }
+        Context extracted = W3CTraceContextPropagator.getInstance()
+                .extract(Context.root(), message.headers(), HEADER_GETTER);
+        SpanContext spanContext = Span.fromContext(extracted).getSpanContext();
+        return spanContext.isValid() ? extracted : Context.current();
     }
 }

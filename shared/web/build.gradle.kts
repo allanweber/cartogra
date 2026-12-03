@@ -14,6 +14,7 @@ dependencies {
     api("com.nimbusds:nimbus-jose-jwt:10.4") // same version as spring-security-oauth2-jose in the gateway
     compileOnly("org.springframework.boot:spring-boot")
     compileOnly("org.springframework:spring-context")
+    compileOnly("io.micrometer:micrometer-observation")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     // TenantAwareDataSource extends the Hikari pool; each service has Hikari through its JDBC starter.
     compileOnly("com.zaxxer:HikariCP")
@@ -24,6 +25,8 @@ dependencies {
     testFixturesApi("org.springframework:spring-test")
     testFixturesApi("org.springframework:spring-webmvc")
     testFixturesApi("org.springframework.security:spring-security-web")
+    testFixturesApi("io.micrometer:micrometer-tracing-bridge-otel")
+    testFixturesApi("io.opentelemetry:opentelemetry-sdk-trace")
     testFixturesCompileOnly("jakarta.servlet:jakarta.servlet-api")
     testFixturesCompileOnly("org.springframework.boot:spring-boot")
 

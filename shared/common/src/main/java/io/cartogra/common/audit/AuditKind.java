@@ -26,6 +26,7 @@ public enum AuditKind {
     CONTRACT("contract", Set.of("serviceId", "versionNumber", "label", "specHash")),
     CLUSTER("cluster", Set.of()),
     SPEC_PATHS("spec_paths", Set.of()),
+    MONOREPO_SERVICES("monorepo_services", Set.of()),
     USER("user", Set.of()),
     INVITATION("invitation", Set.of()),
     OIDC_CONFIG("oidc_config", Set.of()),
