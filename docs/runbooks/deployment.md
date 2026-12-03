@@ -18,7 +18,7 @@ images done  ─▶ deploy.yml: helm upgrade cartogra + acme at <sha> ─▶ acm
 | Secrets | Sealed Secrets; encrypted `SealedSecret`s committed under `infra/k8s/sealed/` |
 | Namespaces | `cartogra` (product), `acme-system` (Acme release: reader ServiceAccount, bootstrap Job), `acme-fintech` (21 fake services, tenant-labelled), `ci-deploy` (CI identity) |
 | CI access | `deployer` ServiceAccount (`infra/k8s/cluster-setup.yaml`), admin of the three app namespaces only |
-| Alerts | `alerting` pod (Prometheus + Alertmanager), email through Resend: guest abuse, plus node/container capacity from the kubelet |
+| Alerts | Grafana Cloud (ADR-0036), email to `ALERT_EMAIL`: guest abuse, node/container capacity, no data from the cluster, trace quota. See section 14 |
 | Backups | `postgres-backup` CronJob, nightly `pg_dump -Fc` to Hetzner Object Storage |
 
 **What has been run.** Sections 1–8 on the real host (first build 2026-11-10, through the wizard below), including
@@ -86,7 +86,7 @@ ID to restore the file.
 
 **Resend.** [resend.com/domains](https://resend.com/domains) → add `cartogra.dev`, create the DNS records it lists in
 the domain's DNS zone (Cloudflare for `cartogra.dev`), wait for **Verified**. Then API Keys → create one with **Sending access**, limited to that domain. This is
-`RESEND_API_KEY`; alerts come from `alerts@cartogra.dev`.
+`RESEND_API_KEY`. The gateway sends its email from `noreply@cartogra.dev`.
 
 **GitHub mirror.** Production scans a public GitHub copy of Acme's 21 repos (the seed keeps Azure DevOps for local
 runs).
@@ -330,7 +330,7 @@ done
 kubectl -n cartogra rollout restart deploy/gateway deploy/registry deploy/topology deploy/contract deploy/ingestion
 ```
 
-`RESEND_API_KEY` is also read by `deploy/alerting`. `BOOTSTRAP_ADMIN_PASSWORD` is only used when the admin is first
+`BOOTSTRAP_ADMIN_PASSWORD` is only used when the admin is first
 created; rotate it in the UI as well.
 
 ## 5. Images
@@ -398,7 +398,7 @@ By hand, the same commands:
 ```bash
 helm upgrade --install cartogra infra/helm/cartogra -n cartogra \
   -f infra/helm/cartogra/values-production.yaml --set global.imageTag=$SHA \
-  --set alerting.email.to=<alert email> --wait --timeout 15m
+  --set gateway.env.ALERT_EMAIL=<alert email> --wait --timeout 15m
 helm upgrade --install acme infra/helm/acme -n acme-system \
   --set image.tag=$SHA --set bootstrap.githubOrg=<org> --wait --timeout 20m
 ```
@@ -417,7 +417,7 @@ What happens on a fresh install:
 ## 8. Verify
 
 ```bash
-kubectl -n cartogra get pods                         # all Ready (alerting is 2/2)
+kubectl -n cartogra get pods                         # all Ready
 kubectl -n acme-fintech get pods --no-headers | grep -c Running   # 21
 kubectl -n acme-system get jobs                      # empty: the bootstrap Job is deleted on success
 kubectl -n cartogra get certificate cartogra-tls     # READY True, within a few minutes
@@ -435,23 +435,11 @@ kubectl -n cartogra run np-check --rm -i --restart=Never --image=curlimages/curl
 In a browser, `https://cartogra.dev/demo` lands on the dashboard, the graph shows Acme with observed edges
 within about a minute, and write buttons are disabled.
 
-Alert email (once per host; the only check that delivery through Resend works):
+Alert email (once per host): in Grafana Cloud, open Alerting → Contact points → `cg-email`, and click Test.
+The email arrives within a minute.
 
-```bash
-kubectl -n cartogra port-forward deploy/alerting 9093 &
-curl -s -XPOST localhost:9093/api/v2/alerts -H 'Content-Type: application/json' \
-  -d '[{"labels":{"alertname":"DeliveryTest"},"annotations":{"summary":"Alert email test"}}]'
-kill %1
-```
-
-The email arrives within a minute. If not: `kubectl -n cartogra logs deploy/alerting -c alertmanager`.
-
-Capacity metrics (the resize alerts need them; `NodeMetricsMissing` fires after 15 minutes without them):
-
-```bash
-kubectl -n cartogra exec deploy/alerting -c prometheus -- \
-  wget -qO- 'http://localhost:9090/api/v1/query?query=machine_memory_bytes' | grep -q '"value"' && echo kubelet ok
-```
+Capacity metrics (the resize alerts need them; `NodeMetricsMissing` fires after 15 minutes without them): in
+Explore, with the data source `grafanacloud-<stack>-prom`, the query `machine_memory_bytes` returns one series.
 
 Backup (once per host): run section 10's manual job and confirm the file with `aws s3 ls`.
 
@@ -523,7 +511,8 @@ kubectl -n cartogra delete job verify-manual
 
 Use the Hetzner copy (needs the `AWS_*` variables from section 1). If Hetzner is not available, use R2: set the R2 keys
 as `AWS_*` and use `--endpoint-url https://<account-id>.r2.cloudflarestorage.com --region auto`.
-Scaling down also stops the alerting pod until the last step:
+Scaling down also stops the collector until the last step. Expect the emails `ClusterDataMissing` and
+`NodeMetricsMissing` after approximately 12 minutes:
 
 ```bash
 kubectl -n cartogra scale deploy --all --replicas=0
@@ -679,9 +668,17 @@ cannot start without the Secret `collector`. No command prints a token. Save eac
    kubectl apply -f infra/k8s/sealed/collector.yaml && kubectl -n cartogra get secret collector
    ```
 8. Commit `infra/k8s/sealed/collector.yaml`. Then merge and deploy as usual (section 7).
-9. After the deploy, create the role `cartogra_monitor`. The command keeps the two passwords that exist:
+9. After the deploy, create the role `cartogra_monitor`. The command keeps the two passwords that exist. It reads
+   the monitor password from the Secret `collector`, so the role and the collector always have the same value.
+   It sends your local copy of the script through stdin. The pod mounts the script with `subPath`, so the file in
+   the pod changes only after a restart of the pod:
    ```bash
-   kubectl -n cartogra exec -i postgres-0 -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$(cat /etc/cartogra/secrets/DB_USERNAME)" -d "$POSTGRES_DB" -v owner_password="$(cat /etc/cartogra/secrets/CARTOGRA_OWNER_PASSWORD)" -v app_password="$(cat /etc/cartogra/secrets/CARTOGRA_APP_PASSWORD)" -v monitor_password="$1" -f /etc/cartogra/init/bootstrap-roles.sql' _ "$MONITOR_DB_PASSWORD"
+   cd ~/developer/cartogra && MONITOR_DB_PASSWORD=$(kubectl -n cartogra get secret collector -o jsonpath='{.data.postgres-monitor-password}' | base64 -d) && kubectl -n cartogra exec -i postgres-0 -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$(cat /etc/cartogra/secrets/DB_USERNAME)" -d "$POSTGRES_DB" -v owner_password="$(cat /etc/cartogra/secrets/CARTOGRA_OWNER_PASSWORD)" -v app_password="$(cat /etc/cartogra/secrets/CARTOGRA_APP_PASSWORD)" -v monitor_password="$1" -f -' _ "$MONITOR_DB_PASSWORD" < infra/helm/cartogra/charts/postgres/files/bootstrap-roles.sql; unset MONITOR_DB_PASSWORD
+   ```
+   Make sure that the output has `GRANT ROLE` after `DO`. Then wait 60 seconds. Make sure that the collector logs
+   show no error for the role. The command must print nothing:
+   ```bash
+   kubectl -n cartogra logs deploy/collector --since=2m | grep -i 'cartogra_monitor'
    ```
 10. Install the log agent. Only the admin kubeconfig can do this. CI never deploys it:
     ```bash

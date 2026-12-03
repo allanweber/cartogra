@@ -35,7 +35,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (group, topic) (kafka_consumer_group_lag_sum)",
+          "expr": "sum by (group, topic) (kafka_consumer_group_lag_sum_ratio)",
           "legendFormat": "{{group}} {{topic}}",
           "datasource": {
             "type": "prometheus",
