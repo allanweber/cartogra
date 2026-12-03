@@ -53,7 +53,7 @@ kubectl -n cartogra exec deploy/registry -- curl -sf localhost:8081/api/v1/regis
 | Acme services gone from the catalog | Reader token deleted/rotated or cluster disconnected | Settings → Connections → Kubernetes status; re-run **Deploy** |
 | Guests get 429 | Per-IP mint or per-guest API bucket exhausted | Expected under abuse; see section 4 if legitimate |
 | Email `GuestMintSpike` or `GuestMintsRateLimited` | Someone scripting guest mints, or a real traffic spike | Check gateway logs and `kubectl top pods`; if abuse, turn guest mode off (section 4) |
-| Email `GuestMintsMetricMissing` | Gateway, collector or scrape broken; the other guest alerts are blind | Check those pods, then `kubectl -n cartogra logs deploy/alerting -c prometheus` |
+| Email `GuestMintsMetricMissing` | Gateway, collector or scrape broken; the other guest alerts are blind | Check those pods, then search `cartogra_guest_mints_total` in Grafana Cloud Explore |
 
 ### Kafka consumer lag and DLQs
 

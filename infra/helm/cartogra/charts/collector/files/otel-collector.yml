@@ -1,7 +1,7 @@
 # Collector for the deployable stack (Helm collector chart; also mounted by docker-compose.yml).
 # It receives only Cartogra's own telemetry. It is not on the span path: the gateway is the only
-# writer of the spans topic (ADR-0035). Traces go to nop. Metrics are exposed on :8889 for the
-# optional alerting chart to scrape. Logs are discarded.
+# writer of the spans topic (ADR-0035). Without Grafana Cloud, the traces, metrics, and logs go to nop.
+# With collector.grafanaCloud.enabled, the chart also loads grafana-cloud.yml, which exports them (ADR-0036).
 # NEVER expose 4317/4318 publicly. The collector does no authentication.
 extensions:
   health_check:
@@ -20,8 +20,6 @@ processors:
     spike_limit_mib: 48
 
 exporters:
-  prometheus:
-    endpoint: 0.0.0.0:8889
   nop: {}
 
 service:
@@ -34,7 +32,7 @@ service:
     metrics:
       receivers: [otlp]
       processors: [memory_limiter]
-      exporters: [prometheus]
+      exporters: [nop]
     logs:
       receivers: [otlp]
       processors: [memory_limiter]

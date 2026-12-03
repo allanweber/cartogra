@@ -12,7 +12,7 @@ extensions:
       password: ${file:/etc/cartogra/secrets/grafana-cloud-token}
 
 receivers:
-  # BR-7: the same scrape and relabel rules as the alerting chart, so the names of the 8 rules do not change.
+  # BR-7: the same scrape and relabel rules as the removed alerting chart, so the names of the 8 rules did not change.
   prometheus/kubelet:
     config:
       scrape_configs:
@@ -108,11 +108,10 @@ service:
       receivers: [otlp]
       processors: [memory_limiter, transform/redact, batch]
       exporters: [otlphttp/grafana-cloud]
-    # The prometheus exporter stays for the alerting chart until plan 039 T10 removes it.
     metrics:
       receivers: [otlp]
       processors: [memory_limiter, filter/service-allowlist, transform/redact, batch]
-      exporters: [prometheus, otlphttp/grafana-cloud]
+      exporters: [otlphttp/grafana-cloud]
     metrics/infra:
       receivers: [prometheus/kubelet, k8s_cluster, postgresql, kafkametrics, redis]
       processors: [memory_limiter, filter/infra-allowlist, transform/k8s-labels, batch]
