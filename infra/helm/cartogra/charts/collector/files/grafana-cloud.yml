@@ -1,0 +1,123 @@
+# Grafana Cloud export (ADR-0036, plan 039). The chart loads this file only when grafanaCloud.enabled is true,
+# after otel-collector.yml and redaction.yml. The collector merges the files: maps merge, lists are replaced.
+# Thus each pipeline here is complete, and service.extensions repeats health_check.
+# Only Cartogra's own telemetry goes out (BR-1). No receiver reads the spans topic.
+# The secrets are files of the Secret collector (BR-3). No secret is an environment variable.
+# The log agent (infra/helm/log-agent) sends the logs of the pods that are not Java services to the otlp receiver.
+# A "$$" in a regex is one "$": the collector expands "$" in its config.
+extensions:
+  basicauth/grafana-cloud:
+    client_auth:
+      username: ${file:/etc/cartogra/secrets/grafana-cloud-instance-id}
+      password: ${file:/etc/cartogra/secrets/grafana-cloud-token}
+
+receivers:
+  # BR-7: the same scrape and relabel rules as the alerting chart, so the names of the 8 rules do not change.
+  prometheus/kubelet:
+    config:
+      scrape_configs:
+        - job_name: kubelet
+          scheme: https
+          metrics_path: /metrics/cadvisor
+          scrape_interval: 30s
+          kubernetes_sd_configs:
+            - role: node
+          authorization:
+            credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+          tls_config:
+            ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            insecure_skip_verify: false
+          metric_relabel_configs:
+            - source_labels: [__name__]
+              regex: container_memory_working_set_bytes|container_spec_memory_limit_bytes|container_cpu_usage_seconds_total|container_start_time_seconds|machine_memory_bytes|machine_cpu_cores
+              action: keep
+            # Per-container series plus the node root cgroup (id="/"); pod-level cgroups dropped.
+            - source_labels: [container, id]
+              regex: ;/.+
+              action: drop
+  # Pod phase, restarts, and the reason of the last termination (for example OOMKilled).
+  k8s_cluster:
+    auth_type: serviceAccount
+    collection_interval: 30s
+    node_conditions_to_report: [Ready, MemoryPressure]
+    # A resource attribute on the container metrics, for example on k8s.container.restarts.
+    resource_attributes:
+      k8s.container.status.last_terminated_reason:
+        enabled: true
+  # BR-8: role cartogra_monitor (LOGIN, pg_monitor only).
+  postgresql:
+    endpoint: postgres:5432
+    transport: tcp
+    username: cartogra_monitor
+    password: ${file:/etc/cartogra/secrets/postgres-monitor-password}
+    databases: [cartogra]
+    collection_interval: 60s
+    tls:
+      insecure: true
+  # BR-9: broker, topic, and consumer group metrics only. The Kafka NetworkPolicy allows app=collector.
+  kafkametrics:
+    brokers: [kafka:9092]
+    scrapers: [brokers, topics, consumers]
+    collection_interval: 60s
+  redis:
+    endpoint: valkey:6379
+    collection_interval: 60s
+
+processors:
+  # BR-12: the pod has 320Mi.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+  # BR-10: allowlists keep the active series below 8,000. A metric that is not in the list is dropped.
+  filter/service-allowlist:
+    error_mode: ignore
+    metrics:
+      metric:
+        - not IsMatch(name, "^(cartogra[.].*|http[.]server[.]requests.*|jvm[.]memory[.](used|max)|jvm[.]gc[.]pause|jvm[.]threads[.]live|process[.]cpu[.]usage|hikaricp[.]connections[.](active|pending|max))$$")
+  filter/infra-allowlist:
+    error_mode: ignore
+    metrics:
+      metric:
+        - not IsMatch(name, "^(container_.*|machine_.*|k8s[.]pod[.]phase|k8s[.]container[.]restarts|k8s[.]container[.]ready|k8s[.]node[.]condition_.*|postgresql[.](backends|connection[.]max|db_size|commits|rollbacks|deadlocks)|kafka[.](brokers|topic[.]partitions|consumer_group[.](lag_sum|members))|redis[.](memory[.](used|peak)|maxmemory|clients[.]connected|keys[.]evicted|uptime))$$")
+  # Grafana Cloud keeps most resource attributes in target_info only. Copy the names that the dashboards
+  # group by into the data points.
+  transform/k8s-labels:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(attributes["k8s.namespace.name"], resource.attributes["k8s.namespace.name"]) where resource.attributes["k8s.namespace.name"] != nil
+          - set(attributes["k8s.pod.name"], resource.attributes["k8s.pod.name"]) where resource.attributes["k8s.pod.name"] != nil
+          - set(attributes["k8s.container.name"], resource.attributes["k8s.container.name"]) where resource.attributes["k8s.container.name"] != nil
+          - set(attributes["k8s.container.status.last_terminated_reason"], resource.attributes["k8s.container.status.last_terminated_reason"]) where resource.attributes["k8s.container.status.last_terminated_reason"] != nil
+
+exporters:
+  otlphttp/grafana-cloud:
+    endpoint: ${file:/etc/cartogra/secrets/grafana-cloud-otlp-endpoint}
+    auth:
+      authenticator: basicauth/grafana-cloud
+
+service:
+  extensions: [health_check, basicauth/grafana-cloud]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/redact, batch]
+      exporters: [otlphttp/grafana-cloud]
+    # The prometheus exporter stays for the alerting chart until plan 039 T10 removes it.
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/service-allowlist, transform/redact, batch]
+      exporters: [prometheus, otlphttp/grafana-cloud]
+    metrics/infra:
+      receivers: [prometheus/kubelet, k8s_cluster, postgresql, kafkametrics, redis]
+      processors: [memory_limiter, filter/infra-allowlist, transform/k8s-labels, batch]
+      exporters: [otlphttp/grafana-cloud]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/redact, batch]
+      exporters: [otlphttp/grafana-cloud]

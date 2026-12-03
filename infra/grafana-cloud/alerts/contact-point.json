@@ -1,0 +1,9 @@
+{
+  "uid": "cg-email",
+  "name": "cartogra-email",
+  "type": "email",
+  "settings": {
+    "addresses": "${ALERT_EMAIL}"
+  },
+  "disableResolveMessage": false
+}

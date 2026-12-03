@@ -23,6 +23,8 @@ networkPolicy:
     - topology
     - contract
     - ingestion
+    # The kafkametrics receiver of the collector (ADR-0036, BR-9). It reads metadata and offsets only.
+    - collector
 
 persistence:
   size: 10Gi

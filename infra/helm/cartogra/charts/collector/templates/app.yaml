@@ -1,3 +1,22 @@
+{{- /* grafanaCloud.enabled adds the redaction and Grafana Cloud files and mounts the Secret collector (BR-2, BR-3). */ -}}
+{{- if .Values.grafanaCloud.enabled }}
+{{- $_ := set .Values "args" (concat .Values.args (list "--config=/etc/otelcol/redaction.yml" "--config=/etc/otelcol/grafana-cloud.yml")) }}
+{{- $_ := set .Values.secret "enabled" true }}
+{{- $_ := set .Values.secret "name" .Values.grafanaCloud.secretName }}
+{{- $_ := set .Values "serviceAccount" (dict "name" "collector") }}
+{{- end }}
+{{- if .Values.grafanaCloud.enabled }}
+# Reads the kubelet cAdvisor metrics and the cluster objects. The admin binds the ClusterRoles
+# cartogra-node-metrics and cartogra-cluster-read to it (infra/k8s/cluster-setup.yaml), so CI grants nothing.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: collector
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -7,5 +26,9 @@ metadata:
 data:
   otel-collector.yml: |
     {{- .Files.Get "files/otel-collector.yml" | nindent 4 }}
+  redaction.yml: |
+    {{- .Files.Get "files/redaction.yml" | nindent 4 }}
+  grafana-cloud.yml: |
+    {{- .Files.Get "files/grafana-cloud.yml" | nindent 4 }}
 ---
 {{ include "common.app" . }}

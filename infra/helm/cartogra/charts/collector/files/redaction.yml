@@ -1,7 +1,7 @@
 # Shared redaction fragment (BR-4, ADR-0036). Load it with a second --config next to a base config.
 # Each pipeline that exports outside the process boundary must list transform/redact.
-# It removes emails, user IDs, API keys, JWTs, and the values of auth headers. Service and repository
-# names stay. The regexes use [.] and no backslash, so the YAML and OTTL escape rules do not apply.
+# It removes emails, API keys, JWTs, and the values of auth headers. User IDs (random UUIDs), tenant IDs, and
+# service and repository names stay, so that a request can be traced to its user (plan 039, change of 2026-12-03). The regexes use [.] and no backslash, so the YAML and OTTL escape rules do not apply.
 processors:
   transform/redact:
     error_mode: ignore
@@ -14,10 +14,6 @@ processors:
           - replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}", "[email]")
           - replace_all_patterns(attributes, "value", "cgk_[A-Za-z0-9_-]{16,}", "[redacted]")
           - replace_all_patterns(attributes, "value", "eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+", "[redacted]")
-          - replace_pattern(attributes["user.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
-          - replace_pattern(attributes["user_id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
-          - replace_pattern(attributes["enduser.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
-          - replace_pattern(attributes["actor.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
           - set(attributes["X-Cartogra-Api-Key"], "[redacted]") where attributes["X-Cartogra-Api-Key"] != nil
           - set(attributes["Authorization"], "[redacted]") where attributes["Authorization"] != nil
           - set(attributes["Cookie"], "[redacted]") where attributes["Cookie"] != nil
@@ -30,10 +26,6 @@ processors:
           - replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}", "[email]")
           - replace_all_patterns(attributes, "value", "cgk_[A-Za-z0-9_-]{16,}", "[redacted]")
           - replace_all_patterns(attributes, "value", "eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+", "[redacted]")
-          - replace_pattern(attributes["user.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
-          - replace_pattern(attributes["user_id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
-          - replace_pattern(attributes["enduser.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
-          - replace_pattern(attributes["actor.id"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "[user-id]")
           - set(attributes["X-Cartogra-Api-Key"], "[redacted]") where attributes["X-Cartogra-Api-Key"] != nil
           - set(attributes["Authorization"], "[redacted]") where attributes["Authorization"] != nil
           - set(attributes["Cookie"], "[redacted]") where attributes["Cookie"] != nil

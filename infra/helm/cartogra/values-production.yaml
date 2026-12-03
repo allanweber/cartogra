@@ -66,10 +66,12 @@ frontend:
 collector:
   replicaCount: 1
   pdb: { enabled: false }
-  # Uses ~65Mi (2026-11-18).
+  # Self-telemetry to Grafana Cloud (ADR-0036). memory_limiter is 256/64 in files/grafana-cloud.yml (BR-12).
+  grafanaCloud:
+    enabled: true
   resources:
-    requests: { cpu: 50m, memory: 128Mi }
-    limits: { cpu: 100m, memory: 128Mi }
+    requests: { cpu: 50m, memory: 320Mi }
+    limits: { cpu: 100m, memory: 320Mi }
 
 postgres:
   config:

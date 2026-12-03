@@ -3,9 +3,14 @@
 --
 --   psql -v ON_ERROR_STOP=1 -v owner_password=... -v app_password=... -d cartogra -f bootstrap-roles.sql
 --
+-- Add -v monitor_password=... to also create cartogra_monitor (plan 039, BR-8). Without the variable, the script
+-- does not touch that role, so the init scripts of compose and of the chart need no change.
+--
 -- cartogra_owner: owns the schemas and tables. Flyway connects with it.
 -- cartogra_app:   the application connects with it. It is not the owner and has NOBYPASSRLS, so the
 --                 tenant_isolation policies always apply to it.
+-- cartogra_monitor: the collector reads the statistics with it. LOGIN and pg_monitor only; no access to the
+--                 tables of a service.
 
 \set ON_ERROR_STOP on
 
@@ -58,3 +63,10 @@ BEGIN
         END LOOP;
     END LOOP;
 END $$;
+
+\if :{?monitor_password}
+SELECT format('CREATE ROLE cartogra_monitor LOGIN PASSWORD %L', :'monitor_password')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cartogra_monitor') \gexec
+ALTER ROLE cartogra_monitor WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'monitor_password';
+GRANT pg_monitor TO cartogra_monitor;
+\endif
