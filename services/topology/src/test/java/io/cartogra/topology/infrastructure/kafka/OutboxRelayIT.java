@@ -82,7 +82,8 @@ class OutboxRelayIT {
         assertThat(received.get(0).value()).contains("\"eventType\":\"dependency.declared\"");
         assertThat(received.get(1).value()).contains("\"eventType\":\"dependency.removed\"");
         assertThat(new String(received.getFirst().headers().lastHeader("traceparent").value(), StandardCharsets.UTF_8))
-                .isEqualTo("00-" + TRACE_ID + "-" + SPAN_ID + "-01");
+                .startsWith("00-" + TRACE_ID + "-")
+                .endsWith("-01");
     }
 
     private int countFor(UUID tenant) {

@@ -5,6 +5,10 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.cartogra.topology.config.RegistryClientProperties;
 import io.cartogra.web.client.TraceparentRequestInterceptor;
 import io.cartogra.web.security.InternalTokens;
+import io.cartogra.web.tracing.SpanCapture;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.SpanKind;
+import org.springframework.web.client.RestClient;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -48,10 +52,37 @@ class RegistryMembershipClientTest {
     }
 
     private RegistryMembershipClient client() {
+        return client(RestClient.builder());
+    }
+
+    private RegistryMembershipClient client(RestClient.Builder builder) {
         return new RegistryMembershipClient(
                 new RegistryClientProperties("http://localhost:" + WIRE_MOCK.port(), Duration.ofSeconds(3)),
+                builder,
                 new TraceparentRequestInterceptor(),
                 InternalTokens.codec(Clock.systemUTC()));
+    }
+
+    @Test
+    void emitsClientSpan() {
+        WIRE_MOCK.stubFor(post(urlPathEqualTo("/internal/services/access")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "application/json").withBody("{\"data\":{}}")));
+        try (var capture = new SpanCapture()) {
+            var builder = RestClient.builder().observationRegistry(capture.registry());
+            var parent = capture.startSpan("parent");
+            try (var _ = parent.makeCurrent()) {
+                client(builder).checkAccess(UUID.randomUUID(), UUID.randomUUID(), List.of(UUID.randomUUID()));
+            } finally {
+                parent.end();
+            }
+
+            var clientSpans = capture.finishedSpans().stream()
+                    .filter(span -> span.getKind() == SpanKind.CLIENT).toList();
+            assertThat(clientSpans).hasSize(1);
+            assertThat(clientSpans.getFirst().getTraceId()).isEqualTo(parent.getSpanContext().getTraceId());
+            assertThat(clientSpans.getFirst().getAttributes().get(AttributeKey.stringKey("server.address")))
+                    .isEqualTo("localhost");
+        }
     }
 
     @Test
