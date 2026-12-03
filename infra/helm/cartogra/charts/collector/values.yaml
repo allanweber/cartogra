@@ -1,6 +1,7 @@
 # collector — Cartogra's own telemetry only. The gateway writes the spans topic (ADR-0035).
 # Config: files/otel-collector.yml (also mounted by docker-compose.yml). When grafanaCloud.enabled is true,
-# the chart also loads files/redaction.yml and files/grafana-cloud.yml (ADR-0036).
+# the chart also loads files/redaction.yml and files/grafana-cloud.yml (ADR-0036). When selfTenant.enabled is
+# true, it also loads files/self-tenant.yml (plan 040).
 # NEVER expose 4317/4318 through ingress. The collector does no authentication.
 
 image:
@@ -33,12 +34,19 @@ probes:
   startupFailureThreshold: 12
 
 podAnnotations:
-  checksum/pipeline: '{{ print (.Files.Get "files/otel-collector.yml") (.Files.Get "files/redaction.yml") (.Files.Get "files/grafana-cloud.yml") | sha256sum | trunc 16 }}'
+  checksum/pipeline: '{{ print (.Files.Get "files/otel-collector.yml") (.Files.Get "files/redaction.yml") (.Files.Get "files/grafana-cloud.yml") (.Files.Get "files/self-tenant.yml") | sha256sum | trunc 16 }}'
 
 # Off by default: local installs and compose need no Grafana Cloud account (BR-2).
 # On: needs the sealed Secret below with the keys grafana-cloud-otlp-endpoint, grafana-cloud-instance-id,
 # grafana-cloud-token, and postgres-monitor-password (docs/runbooks/deployment.md, section 14).
 grafanaCloud:
+  enabled: false
+  secretName: collector
+
+# Off by default (plan 040, BR-3). On: the chart loads files/self-tenant.yml, which copies the spans to the
+# OTLP intake of the gateway, into the Cartogra tenant. Needs the key cartogra-spans-key (scope spans:write)
+# in the Secret below (docs/runbooks/deployment.md).
+selfTenant:
   enabled: false
   secretName: collector
 

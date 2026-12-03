@@ -1,0 +1,31 @@
+# Self-tenant copy (plan 040, BR-3, BR-4). The chart loads this file only when selfTenant.enabled is true,
+# after the other config files. It adds one traces pipeline. The other pipelines do not change, so the
+# Grafana Cloud pipeline still gets all spans.
+# Cartogra's own spans go to the OTLP intake of the gateway, into the Cartogra tenant. The observed edges of
+# Cartogra then come from its real calls.
+# The key is the file cartogra-spans-key of the Secret collector (scope spans:write). It is not an environment variable.
+processors:
+  # BR-4: each span that the intake receives makes a new intake span. Drop the intake spans of the gateway,
+  # so that the copy does not feed itself.
+  filter/self-tenant-intake:
+    error_mode: ignore
+    traces:
+      span:
+        - resource.attributes["service.name"] == "gateway" and (IsMatch(attributes["http.route"], "^/api/otlp") or IsMatch(attributes["url.path"], "^/api/otlp"))
+  batch/self-tenant:
+    timeout: 5s
+    send_batch_size: 512
+
+exporters:
+  # The exporter adds /v1/traces to the endpoint: http://gateway:8080/api/otlp/v1/traces.
+  otlphttp/self-tenant:
+    endpoint: http://gateway:8080/api/otlp
+    headers:
+      X-Cartogra-Api-Key: ${file:/etc/cartogra/secrets/cartogra-spans-key}
+
+service:
+  pipelines:
+    traces/self-tenant:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/self-tenant-intake, batch/self-tenant]
+      exporters: [otlphttp/self-tenant]

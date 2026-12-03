@@ -5,6 +5,12 @@
 {{- $_ := set .Values.secret "name" .Values.grafanaCloud.secretName }}
 {{- $_ := set .Values "serviceAccount" (dict "name" "collector") }}
 {{- end }}
+{{- /* selfTenant.enabled adds the copy of the spans to the Cartogra tenant and mounts the Secret collector (plan 040, BR-3). */ -}}
+{{- if .Values.selfTenant.enabled }}
+{{- $_ := set .Values "args" (concat .Values.args (list "--config=/etc/otelcol/self-tenant.yml")) }}
+{{- $_ := set .Values.secret "enabled" true }}
+{{- $_ := set .Values.secret "name" .Values.selfTenant.secretName }}
+{{- end }}
 {{- if .Values.grafanaCloud.enabled }}
 # Reads the kubelet cAdvisor metrics and the cluster objects. The admin binds the ClusterRoles
 # cartogra-node-metrics and cartogra-cluster-read to it (infra/k8s/cluster-setup.yaml), so CI grants nothing.
@@ -30,5 +36,7 @@ data:
     {{- .Files.Get "files/redaction.yml" | nindent 4 }}
   grafana-cloud.yml: |
     {{- .Files.Get "files/grafana-cloud.yml" | nindent 4 }}
+  self-tenant.yml: |
+    {{- .Files.Get "files/self-tenant.yml" | nindent 4 }}
 ---
 {{ include "common.app" . }}
