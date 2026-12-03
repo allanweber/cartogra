@@ -15,6 +15,7 @@
 | Live SCM | Phase 6: webhook receiver exists (full sync on each event); no UI, no App, no SCM removal |
 | Intelligence | Phase 7: no code |
 | Production | `cartogra.dev`, single-node k3s (ADR-0032) |
+| Self-monitoring | Grafana Cloud (8.6 pulled forward, ADR-0036, plan 039): traces, metrics, logs, 3 dashboards, 10 alert rules by email. The in-cluster `alerting` chart is removed |
 
 ---
 
@@ -391,7 +392,7 @@ Triggered by real users, not by a calendar. Before this, Phase 4's single-node k
 - [ ] **8.3** Staging deploy pipeline + `:smoke:test` (readiness on every service, one authenticated call each, envelope conformance) gating the deploy.
 - [ ] **8.4** NetworkPolicy restricting services to gateway-namespace ingress + short-lived `X-Gateway-Token` validated by a shared filter in `shared:common`; IT proves direct access is rejected.
 - [ ] **8.5** DLQ (`cartogra.platform.dead-letter`) + admin replay writing audit events; IT proves poison → DLQ → replay.
-- [ ] **8.6** Grafana dashboards auto-provisioned per service + platform overview; alerts on consumer lag, error rate, MV refresh duration.
+- [x] **8.6 — Self-monitoring in Grafana Cloud (pulled forward, ADR-0036).** New scope: the collector sends Cartogra's own traces, metrics, and logs to Grafana Cloud (Free, EU), with the cluster, Postgres, Kafka, and Valkey metrics. A root log agent sends the logs of the pods that are not Java services. Dashboards and 10 alert rules are files in `infra/grafana-cloud/`, applied with the commands of `deployment.md` section 14. The in-cluster `alerting` chart is removed. Plan: `plans/039-grafana-cloud-monitoring/`.
 - [ ] **8.7** Playwright E2E (guest browse, graph exploration, contract check, one NL query) + k6 thresholds committed under `infra/perf/results/`.
 - [ ] **8.8** Docs site with the ADR index and runbooks.
 

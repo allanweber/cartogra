@@ -37,8 +37,8 @@ paths:
 - Rolling update: `maxUnavailable: 0`, `maxSurge: 1` (zero-downtime)
 - Service type: `ClusterIP` for internal services; external traffic via Ingress only — NEVER `LoadBalancer` for internal
 - Required labels: `app`, `version`, `environment`, `team`
-- Namespaces: `cartogra` (product) · `acme-system` (Acme release) · `acme-fintech` (fake services) · `ci-deploy` (CI identity)
-- NEVER `privileged: true`; NEVER `runAsUser: 0`
+- Namespaces: `cartogra` (product) · `acme-system` (Acme release) · `acme-fintech` (fake services) · `ci-deploy` (CI identity) · `log-agent` (log agent, admin install only, Grafana Cloud)
+- NEVER `privileged: true`; NEVER `runAsUser: 0`. Exception: the log agent (`infra/helm/log-agent`) runs as root to read the pod log files on the node (ADR-0036). It has no capabilities and a read-only root filesystem
 
 ## CI / Build
 

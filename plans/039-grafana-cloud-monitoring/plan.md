@@ -102,7 +102,7 @@ The Java services do not change. They already send traces, metrics, and logs ove
 
 ### S-7: A dead collector fires the no-data alert (BR-13)
 - Given production, with the operator's approval for this run
-- When the operator scales the collector to 0 for 6 minutes
+- When the operator scales the collector to 0 for up to 15 minutes (the email came after approximately 12 minutes: 5 minutes of lookback, `for: 5m`, and the group wait)
 - Then `ClusterDataMissing` sends an email to `ALERT_EMAIL`
 - And after the scale back to 1, the alert resolves
 
@@ -241,7 +241,7 @@ No CI job. See T6 and the change of 2026-12-02.
 - **AC-2**: The node, pod, Kafka, and Postgres metrics show on the dashboards, and the series count is below 8,000 (S-5).
 - **AC-3**: Kafka pod logs show in Loki, and each service log line shows one time only (S-6).
 - **AC-4**: A compose test proves that an email in a log line is redacted and the user ID stays (S-1).
-- **AC-5**: When the collector stops for 6 minutes, `ClusterDataMissing` sends an email (S-7).
+- **AC-5**: When the collector stops for up to 15 minutes, `ClusterDataMissing` sends an email (S-7).
 - **AC-6**: All 10 alert rules exist in Grafana Cloud, and the `alerting` chart is removed (BR-13, BR-17).
 
 ## Out of scope
