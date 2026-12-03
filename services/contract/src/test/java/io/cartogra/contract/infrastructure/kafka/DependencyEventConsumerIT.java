@@ -5,6 +5,19 @@ import io.cartogra.contract.AbstractContractIT;
 import io.cartogra.contract.ContractHttp;
 import io.cartogra.contract.domain.InboundEdge;
 import io.cartogra.test.KafkaTestSupport;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.common.CompletableResultCode;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
+import io.opentelemetry.sdk.trace.SpanProcessor;
+import java.util.Collection;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -36,6 +49,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Topology's edge events build the consumer list that {@code GET /{id}/consumers} returns. */
+@Import(DependencyEventConsumerIT.SpanCaptureConfig.class)
 class DependencyEventConsumerIT extends AbstractContractIT {
 
     private static final String TOPIC = DependencyEventConsumer.TOPIC;
@@ -49,6 +63,8 @@ class DependencyEventConsumerIT extends AbstractContractIT {
     @Autowired ObjectMapper objectMapper;
     @Autowired NamedParameterJdbcTemplate jdbc;
     @Autowired KafkaListenerEndpointRegistry listenerRegistry;
+    @Autowired @Qualifier("dlqKafkaTemplate") KafkaTemplate<String, String> appTemplate;
+    @Autowired SpanCaptureConfig.Spans spans;
 
     ContractHttp http;
     UUID tenant;
@@ -188,6 +204,24 @@ class DependencyEventConsumerIT extends AbstractContractIT {
     }
 
     @Test
+    void producerAndConsumerSpansExist() {
+        InboundEdge edge = edge(UUID.randomUUID(), producer, "declared", "http");
+        appTemplate.send(new ProducerRecord<>(TOPIC, edge.edgeId().toString(), envelope("dependency.declared", edge)));
+        appTemplate.flush();
+        awaitConsumers(1);
+
+        AttributeKey<String> destination = AttributeKey.stringKey("messaging.destination.name");
+        AttributeKey<String> source = AttributeKey.stringKey("messaging.destination.name");
+        Awaitility.await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+            List<SpanData> all = spans.list();
+            assertThat(all).anyMatch(s -> s.getKind() == SpanKind.PRODUCER
+                    && TOPIC.equals(s.getAttributes().get(destination)));
+            assertThat(all).anyMatch(s -> s.getKind() == SpanKind.CONSUMER
+                    && TOPIC.equals(s.getAttributes().get(source)));
+        });
+    }
+
+    @Test
     void anUnknownContractIs404() {
         HttpResponse<String> resp = http.read(tenant, "/" + UUID.randomUUID() + "/consumers");
         assertThat(resp.statusCode()).isEqualTo(404);
@@ -258,5 +292,38 @@ class DependencyEventConsumerIT extends AbstractContractIT {
         List<String> values = new ArrayList<>();
         array.forEach(n -> values.add(n.stringValue()));
         return values;
+    }
+
+    @TestConfiguration
+    static class SpanCaptureConfig {
+
+        record Spans(List<SpanData> list) {
+        }
+
+        @Bean
+        Spans spans() {
+            return new Spans(new CopyOnWriteArrayList<>());
+        }
+
+        @Bean
+        SpanProcessor capturingSpanProcessor(Spans spans) {
+            return SimpleSpanProcessor.create(new SpanExporter() {
+                @Override
+                public CompletableResultCode export(Collection<SpanData> batch) {
+                    spans.list().addAll(batch);
+                    return CompletableResultCode.ofSuccess();
+                }
+
+                @Override
+                public CompletableResultCode flush() {
+                    return CompletableResultCode.ofSuccess();
+                }
+
+                @Override
+                public CompletableResultCode shutdown() {
+                    return CompletableResultCode.ofSuccess();
+                }
+            });
+        }
     }
 }
