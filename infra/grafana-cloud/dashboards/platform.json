@@ -67,14 +67,15 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (job) (rate({__name__=~\"http_server_requests(_milliseconds|_seconds)?_count\",status=~\"5..\"}[5m])) / sum by (job) (rate({__name__=~\"http_server_requests(_milliseconds|_seconds)?_count\"}[5m]))",
+          "expr": "(sum by (job) (rate({__name__=~\"http_server_requests(_milliseconds|_seconds)?_count\",status=~\"5..\",uri!=\"UNKNOWN\",uri!~\"/actuator.*\"}[5m])) or 0 * sum by (job) (rate({__name__=~\"http_server_requests(_milliseconds|_seconds)?_count\",uri!=\"UNKNOWN\",uri!~\"/actuator.*\"}[5m]))) / sum by (job) (rate({__name__=~\"http_server_requests(_milliseconds|_seconds)?_count\",uri!=\"UNKNOWN\",uri!~\"/actuator.*\"}[5m]))",
           "legendFormat": "{{job}}",
           "datasource": {
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           }
         }
-      ]
+      ],
+      "description": "Excludes uri UNKNOWN (the 503 back-pressure of the OTLP intake, written by a filter) and /actuator (the startup probes)."
     },
     {
       "id": 3,
