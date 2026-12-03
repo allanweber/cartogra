@@ -12,8 +12,8 @@ Do not edit the objects in the Grafana UI: the next apply replaces them.
 | `alerts/contact-point.json` | The email contact point `cg-email`. The apply step puts the address in |
 | `alerts/policy.json` | The notification policy: all alerts go to `cartogra-email` |
 
-The groups `guest-demo` and `capacity` have the same expressions, `for` durations, and severities as
-`infra/helm/cartogra/charts/alerting/files/rules.yml`. The group `platform` adds `ClusterDataMissing` and `TraceQuotaHigh`.
+The groups `guest-demo` and `capacity` have the same expressions, `for` durations, and severities as the rules of the
+removed in-cluster `alerting` chart (plan 039, T10). The group `platform` adds `ClusterDataMissing` and `TraceQuotaHigh`.
 
 There is no script and no CI job. To apply the files, do the steps of `docs/runbooks/deployment.md`, section 14.3.
 
@@ -22,6 +22,10 @@ To check the files locally, run:
 ```bash
 for f in infra/grafana-cloud/*/*.json; do jq empty "$f" && echo "ok $f"; done
 ```
+
+Before you add a query, find the stored name in Explore. Grafana Cloud adds a unit suffix to OTLP metric
+names. For example, `kafka.consumer_group.lag_sum` has the unit `1`, so its name is
+`kafka_consumer_group_lag_sum_ratio`.
 
 Open points that the production check (plan 039, T9) must confirm:
 

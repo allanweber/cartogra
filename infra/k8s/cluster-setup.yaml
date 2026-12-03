@@ -115,8 +115,8 @@ roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ci-depl
 subjects:
   - { kind: ServiceAccount, name: deployer, namespace: ci-deploy }
 ---
-# The collector (Grafana Cloud, ADR-0036) and the alerting pod's Prometheus (until plan 039 T10 removes it) read
-# container memory/CPU from the kubelet (/metrics/cadvisor). Granted here, by the admin, so CI never holds it.
+# The collector (Grafana Cloud, ADR-0036) reads container memory/CPU from the kubelet (/metrics/cadvisor). Granted
+# here, by the admin, so CI never holds it.
 # nodes/metrics only: nodes/proxy would allow exec.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -136,7 +136,6 @@ metadata:
   name: cartogra-node-metrics
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cartogra-node-metrics }
 subjects:
-  - { kind: ServiceAccount, name: alerting, namespace: cartogra }
   - { kind: ServiceAccount, name: collector, namespace: cartogra }
 ---
 # The k8s_cluster receiver of the collector reads pod phases, restarts, and termination reasons (ADR-0036).

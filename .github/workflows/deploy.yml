@@ -59,7 +59,6 @@ jobs:
           helm upgrade --install cartogra infra/helm/cartogra -n cartogra \
             -f infra/helm/cartogra/values-production.yaml \
             --set global.imageTag="$SHA" \
-            --set alerting.email.to="${{ vars.ALERT_EMAIL }}" \
             --set gateway.env.ALERT_EMAIL="${{ vars.ALERT_EMAIL }}" \
             --wait --timeout 15m
 

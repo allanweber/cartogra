@@ -118,7 +118,7 @@
           },
           "annotations": {
             "summary": "Prometheus has no guest mint metric, so the other guest alerts cannot fire",
-            "runbook": "Check the gateway and collector pods, then the alerting pod's Prometheus logs"
+            "runbook": "Check the gateway and collector pods, then search cartogra_guest_mints_total in Explore"
           },
           "data": [
             {

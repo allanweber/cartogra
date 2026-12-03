@@ -17,10 +17,6 @@ ingress:
   clusterIssuer: letsencrypt-prod
   annotations: {}
 
-# Prometheus + Alertmanager on the guest counters, emailed through SMTP (charts/alerting).
-alerting:
-  enabled: false
-
 # Hourly pg_dump to S3-compatible object storage (Hetzner Object Storage in production).
 # Secret `backup.secretName` keys: S3_ACCESS_KEY, S3_SECRET_KEY. Writes <prefix>/daily/ each run and <prefix>/monthly/ on the 1st;
 # retention = bucket lifecycle rules (30d daily, 365d monthly) + object lock (plans/025).
