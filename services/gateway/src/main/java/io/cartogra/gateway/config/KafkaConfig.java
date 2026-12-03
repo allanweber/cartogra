@@ -37,6 +37,8 @@ public class KafkaConfig {
 
     @Bean
     public KafkaTemplate<String, String> spansKafkaTemplate(ProducerFactory<String, String> spansProducerFactory) {
-        return new KafkaTemplate<>(spansProducerFactory);
+        var template = new KafkaTemplate<>(spansProducerFactory);
+        template.setObservationEnabled(true);
+        return template;
     }
 }
