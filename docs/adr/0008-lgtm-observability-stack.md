@@ -3,6 +3,7 @@
 **Status:** Accepted  
 **Date:** 2026-05-06  
 **Supersedes:** ADR-0007 §4 (local observability infrastructure)
+**Amended by:** [ADR-0036](0036-self-telemetry-to-grafana-cloud.md). The local LGTM stack stays for dev. Production sends its own telemetry to Grafana Cloud.
 
 ---
 

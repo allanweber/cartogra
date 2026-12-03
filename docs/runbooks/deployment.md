@@ -606,3 +606,129 @@ After a deploy, check:
 1. Gateway logs (`kubectl -n cartogra logs deploy/gateway`) show no Kafka producer errors.
 2. `cartogra_spans_quarantined_total` stays flat. An increase means a record that did not come from the gateway.
 3. Consumer lag on `cartogra.observability.spans` stays near 0.
+
+## 14. Grafana Cloud (self-telemetry)
+
+Cartogra sends its own traces, metrics, and logs to Grafana Cloud ([ADR-0036](../adr/0036-self-telemetry-to-grafana-cloud.md)).
+Tenant spans never go there. Each pipeline that exports from the collector has the processor `transform/redact`
+(`infra/helm/cartogra/charts/collector/files/redaction.yml`). There is no script for this section. Run each command yourself.
+
+### 14.1 Check the redaction locally
+
+The dev collector loads the same `redaction.yml`. Do these steps on your machine, not on production.
+
+1. Start the dev collector and the dev Loki:
+   ```bash
+   cd ~/developer/cartogra/infra/docker-compose && docker compose -f docker-compose.dev.yml up -d --wait otel-collector loki
+   ```
+2. Send one log line with an email and a user ID:
+   ```bash
+   MARKER="redaction-check-$(date +%s)"
+   curl -sf -X POST http://localhost:4318/v1/logs -H 'Content-Type: application/json' --data '{
+     "resourceLogs": [{
+       "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "redaction-check"}}]},
+       "scopeLogs": [{"logRecords": [{
+         "timeUnixNano": "'"$(date +%s)"'000000000",
+         "body": {"stringValue": "sync failed for acme/ledger-service, user a@b.com '"$MARKER"'"},
+         "attributes": [{"key": "user.id", "value": {"stringValue": "3f1c2a9e-7b4d-4e8a-9c61-0d2f5b8e1a47"}}]
+       }]}]
+     }]
+   }' && echo sent
+   ```
+3. Wait 10 seconds. Then read the line from Loki:
+   ```bash
+   docker exec cartogra-loki wget -qO- "http://localhost:3100/loki/api/v1/query_range?since=10m&query=$(jq -rn --arg m "$MARKER" '"{service_name=\"redaction-check\"} |= \"" + $m + "\"" | @uri')" | jq '.data.result'
+   ```
+4. Make sure that the output has `user [email]`, `acme/ledger-service`, and the user ID `3f1c2a9e-7b4d-4e8a-9c61-0d2f5b8e1a47`.
+5. Make sure that the output does not have `a@b.com`.
+6. Stop the two containers:
+   ```bash
+   cd ~/developer/cartogra/infra/docker-compose && docker compose -f docker-compose.dev.yml stop otel-collector loki
+   ```
+
+### 14.2 Set up Grafana Cloud (one time, or after a rebuild)
+
+Do these steps in order, before the first deploy that has `collector.grafanaCloud.enabled: true`. The collector
+cannot start without the Secret `collector`. No command prints a token. Save each value in your password manager.
+
+1. In the Grafana Cloud portal, create a stack on the Free plan in an EU region. Write down the stack URL, for
+   example `https://<stack>.grafana.net`.
+2. Open the Cloud Portal (`https://grafana.com/orgs/<org>`), not the Grafana UI of the stack (`<stack>.grafana.net`).
+   Select the stack. On the OpenTelemetry tile, click Configure (or Details). Write down the OTLP endpoint and the
+   instance ID of that tile. Another product can show a different instance ID.
+3. On the same page, create an access policy token with the scopes `metrics:write`, `logs:write`, and `traces:write`.
+4. Set the production kubeconfig, and go to the repository:
+   ```bash
+   export KUBECONFIG=~/.kube/cartogra-production && cd ~/developer/cartogra
+   ```
+5. Apply the cluster setup. It adds the namespace `log-agent` and the ClusterRoles of the collector:
+   ```bash
+   kubectl apply -f infra/k8s/cluster-setup.yaml
+   ```
+6. Type the values, and make the password of the monitor role:
+   ```bash
+   read -rp 'OTLP endpoint: ' GC_OTLP_ENDPOINT; read -rp 'Instance ID: ' GC_INSTANCE_ID
+   read -rsp 'Access policy token: ' GC_TOKEN; echo; MONITOR_DB_PASSWORD=$(openssl rand -hex 24)
+   ```
+7. Seal the Secret `collector`, and apply it. Use the `seal` function of section 4. Use `--from-literal`, not
+   `--from-file`. A newline at the end of a value makes the endpoint invalid, and the collector does not start:
+   ```bash
+   seal cartogra collector --from-literal=grafana-cloud-otlp-endpoint="$GC_OTLP_ENDPOINT" \
+     --from-literal=grafana-cloud-instance-id="$GC_INSTANCE_ID" --from-literal=grafana-cloud-token="$GC_TOKEN" \
+     --from-literal=postgres-monitor-password="$MONITOR_DB_PASSWORD"
+   kubectl apply -f infra/k8s/sealed/collector.yaml && kubectl -n cartogra get secret collector
+   ```
+8. Commit `infra/k8s/sealed/collector.yaml`. Then merge and deploy as usual (section 7).
+9. After the deploy, create the role `cartogra_monitor`. The command keeps the two passwords that exist:
+   ```bash
+   kubectl -n cartogra exec -i postgres-0 -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$(cat /etc/cartogra/secrets/DB_USERNAME)" -d "$POSTGRES_DB" -v owner_password="$(cat /etc/cartogra/secrets/CARTOGRA_OWNER_PASSWORD)" -v app_password="$(cat /etc/cartogra/secrets/CARTOGRA_APP_PASSWORD)" -v monitor_password="$1" -f /etc/cartogra/init/bootstrap-roles.sql' _ "$MONITOR_DB_PASSWORD"
+   ```
+10. Install the log agent. Only the admin kubeconfig can do this. CI never deploys it:
+    ```bash
+    helm upgrade --install log-agent infra/helm/log-agent -n log-agent && kubectl -n log-agent rollout status daemonset/log-agent
+    ```
+11. In the stack, open Administration → Users and access → Service accounts. Create the account
+    `cartogra-provisioning` with the role Admin, and add a token. Do not put it in GitHub.
+12. Apply the dashboards and the alerts with the steps of 14.3.
+
+### 14.3 Apply the dashboards and the alerts
+
+Do these steps after each merged change to `infra/grafana-cloud/`. Each object has a fixed `uid`, so a second run
+replaces the same objects and makes no new ones.
+
+1. Go to the folder, and type the values:
+   ```bash
+   cd ~/developer/cartogra/infra/grafana-cloud && read -rp 'Stack URL: ' GRAFANA_CLOUD_URL && read -rp 'Alert email: ' ALERT_EMAIL
+   ```
+2. Type the token of `cartogra-provisioning`. It goes into a header file that only you can read:
+   ```bash
+   read -rsp 'Token: ' T; echo; umask 077; H=$(mktemp); printf 'Authorization: Bearer %s\n' "$T" > "$H"; unset T
+   ```
+3. Create the folder. If it exists, the command prints `folder exists`:
+   ```bash
+   curl -sSf -H @"$H" -H 'Content-Type: application/json' -X POST "$GRAFANA_CLOUD_URL/api/folders" -d '{"uid":"cartogra","title":"Cartogra"}' >/dev/null && echo created || echo 'folder exists'
+   ```
+4. Put the three dashboards:
+   ```bash
+   for d in dashboards/*.json; do jq '{dashboard: ., folderUid: "cartogra", overwrite: true}' "$d" | curl -sSf -H @"$H" -H 'Content-Type: application/json' -X POST "$GRAFANA_CLOUD_URL/api/dashboards/db" -d @- | jq -r '.status + " " + .uid'; done
+   ```
+5. Put the contact point. The first run creates it, and the next runs replace it:
+   ```bash
+   jq --arg e "$ALERT_EMAIL" '.settings.addresses = $e' alerts/contact-point.json > "$H.cp" && { curl -sSf -H @"$H" -H 'Content-Type: application/json' -X PUT "$GRAFANA_CLOUD_URL/api/v1/provisioning/contact-points/cg-email" -d @"$H.cp" || curl -sSf -H @"$H" -H 'Content-Type: application/json' -X POST "$GRAFANA_CLOUD_URL/api/v1/provisioning/contact-points" -d @"$H.cp"; } >/dev/null && echo 'contact point ok'
+   ```
+6. Put the notification policy:
+   ```bash
+   curl -sSf -H @"$H" -H 'Content-Type: application/json' -X PUT "$GRAFANA_CLOUD_URL/api/v1/provisioning/policies" -d @alerts/policy.json >/dev/null && echo 'policy ok'
+   ```
+7. Put the three rule groups:
+   ```bash
+   for g in $(jq -r '.groups[].title' alerts/rules.json); do jq --arg g "$g" '.groups[] | select(.title == $g) | .rules |= map(. + {folderUID: "cartogra", ruleGroup: $g})' alerts/rules.json | curl -sSf -H @"$H" -H 'Content-Type: application/json' -X PUT "$GRAFANA_CLOUD_URL/api/v1/provisioning/folder/cartogra/rule-groups/$g" -d @- >/dev/null && echo "group $g ok"; done
+   ```
+8. Make sure that the stack has 10 rules:
+   ```bash
+   curl -sSf -H @"$H" "$GRAFANA_CLOUD_URL/api/v1/provisioning/alert-rules" | jq '[.[] | select(.folderUID == "cartogra")] | length'
+   ```
+9. Delete the header files:
+   ```bash
+   rm -f "$H" "$H.cp"
+   ```

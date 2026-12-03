@@ -4,6 +4,7 @@
 **Status:** Accepted
 **Deciders:** Allan Weber
 **Supersedes:** [ADR-0030](0030-demo-on-single-node-k3s.md)
+**Amended by:** [ADR-0036](0036-self-telemetry-to-grafana-cloud.md). The monitoring of production moves to Grafana Cloud, so the alerts work when the node is down.
 
 ---
 

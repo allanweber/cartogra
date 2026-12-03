@@ -14,7 +14,7 @@ On production (cartogra.dev), nobody can see a trace or a log. The collector sen
 Send the self-telemetry of Cartogra and its cluster to Grafana Cloud (Free plan, EU region). See ADR-0036 and the terms in `CONTEXT-MAP.md`, "Telemetry Terms".
 
 1. The current collector gets a second config file. The Helm chart loads it only when `grafanaCloud.enabled` is true. The file adds an OTLP export to Grafana Cloud, a kubelet cAdvisor scrape, the `k8s_cluster` receiver, and receivers for Postgres, Kafka, and Valkey.
-2. A shared redaction fragment removes emails, user IDs, API keys, and tokens before each export.
+2. A shared redaction fragment removes emails, API keys, and tokens before each export. User IDs stay.
 3. A one-pod log agent (DaemonSet, collector image, root, read-only) reads `/var/log/pods` for the pods that are not Java services. It sends to the collector.
 4. Dashboards and alert rules are files in `infra/grafana-cloud/`. A CI job applies them with the Grafana provisioning HTTP API.
 5. When the new alerts work on production, the `alerting` chart is removed.
@@ -32,7 +32,7 @@ The Java services do not change. They already send traces, metrics, and logs ove
 8. As the operator, I want an email at 80% of the free trace quota, so that I can act before data is dropped.
 9. As the operator, I want dashboards and alert rules as files with review, so that each change has a history.
 10. As a customer, I want no tenant span to leave Cartogra, so that my data stays with Cartogra.
-11. As a user, I want my email and user ID removed from the logs before they leave Cartogra, so that a third party does not get my personal data.
+11. As a user, I want my email removed from the logs before they leave Cartogra, so that a third party cannot identify me.
 12. As a developer, I want local dev to work without a Grafana Cloud account, so that I can run the stack offline.
 
 ## Business rules
@@ -41,11 +41,10 @@ The Java services do not change. They already send traces, metrics, and logs ove
 - **BR-3**: The collector reads the secrets from files: `${file:/etc/cartogra/secrets/<key>}`. The secrets are in the sealed Secret `collector`, mounted as a volume. The keys are `grafana-cloud-otlp-endpoint`, `grafana-cloud-instance-id`, `grafana-cloud-token`, and `postgres-monitor-password`. No secret is an environment variable.
 - **BR-4**: Each pipeline that exports outside the cluster has the processor `transform/redact` from the shared file `files/redaction.yml`. It replaces these values in log bodies, log attributes, and span attributes:
   - email addresses with `[email]`
-  - UUIDs in attributes with the names `user.id`, `user_id`, `enduser.id`, or `actor.id` with `[user-id]`
   - the values of the headers and attributes `X-Cartogra-Api-Key`, `Authorization`, and `Cookie` with `[redacted]`
   - strings that match the API key prefix of Cartogra or a JWT (`eyJ…\.…\.…`) with `[redacted]`
   
-  Tenant service names and repository names stay.
+  User IDs (random UUIDs), tenant IDs, tenant service names, and repository names stay.
 - **BR-5**: The dev collector (`infra/docker-compose/otel-collector.yml`) also loads `files/redaction.yml`, so that the local Loki shows the same redaction.
 - **BR-6**: Trace sampling stays at `probability: 1.0` in all services.
 - **BR-7**: The cluster metrics come from a `prometheus` receiver that scrapes the kubelet `/metrics/cadvisor` endpoint. It uses the same `metric_relabel_configs` as the current `alerting` chart, so the metric names of the 8 rules do not change. The `k8s_cluster` receiver adds the pod phase, the restarts, and the reason of the last termination (for example `OOMKilled`).
@@ -61,7 +60,7 @@ The Java services do not change. They already send traces, metrics, and logs ove
   
   All rules send email to `ALERT_EMAIL` through one contact point and one notification policy.
 - **BR-14**: The dashboards are these:
-  - **Platform**: request rate, error rate, and p99 latency for each service, from the `http.server.requests` metrics of the services
+  - **Platform**: request rate, error rate, and max and average latency for each service, from the `http.server.requests` metrics of the services
   - **Cluster**: node and container CPU, memory, restarts, and OOM kills
   - **Datastores**: Kafka consumer lag, Postgres connections and database size, and Valkey memory
 - **BR-15**: Each dashboard and each rule has a fixed `uid`. The commands of the section "Grafana Cloud" in `docs/runbooks/deployment.md` create or replace each object by its `uid` with `curl`. A second run makes no change.
@@ -73,7 +72,7 @@ The Java services do not change. They already send traces, metrics, and logs ove
 ### S-1: The redaction removes PII and secrets (BR-4, BR-5)
 - Given the dev stack with the dev collector
 - When a test sends an OTLP log with the body `sync failed for acme/ledger-service, user a@b.com` and the attribute `user.id = <uuid>`
-- Then the line in the local Loki shows `sync failed for acme/ledger-service, user [email]` and `user.id = [user-id]`
+- Then the line in the local Loki shows `sync failed for acme/ledger-service, user [email]` and `user.id = <uuid>` (not changed)
 
 ### S-2: Compose does not need Grafana Cloud (BR-2, BR-12)
 - Given `docker-compose.yml` with no Grafana Cloud secret
@@ -135,7 +134,7 @@ Plan A has no UI change, so it has no Playwright e2e. The production checks AC-1
 - Depends on: none
 - Change: Write `transform/redact` with the OTTL statements of BR-4 for logs and traces. Mount the file in the dev collector and add a second `--config`. Add `transform/redact` to the dev logs and traces pipelines. Write the S-1 check as numbered commands in `deployment.md`.
 - Test: The user starts the dev stack and runs the S-1 commands.
-- Done when: The Loki line shows `[email]` and `[user-id]`, and no raw email or UUID.
+- Done when: The Loki line shows `[email]` and no raw email, and `user.id` keeps its UUID.
 
 ### T2: Add the Grafana Cloud config to the collector chart
 - Implements: BR-2, BR-3, BR-12, S-2, S-3
@@ -241,7 +240,7 @@ No CI job. See T6 and the change of 2026-12-02.
 - **AC-1**: A `gateway → registry` trace in Grafana Cloud Tempo opens its logs in Loki (S-4).
 - **AC-2**: The node, pod, Kafka, and Postgres metrics show on the dashboards, and the series count is below 8,000 (S-5).
 - **AC-3**: Kafka pod logs show in Loki, and each service log line shows one time only (S-6).
-- **AC-4**: A compose test proves that an email and a user ID in a log line are redacted (S-1).
+- **AC-4**: A compose test proves that an email in a log line is redacted and the user ID stays (S-1).
 - **AC-5**: When the collector stops for 6 minutes, `ClusterDataMissing` sends an email (S-7).
 - **AC-6**: All 10 alert rules exist in Grafana Cloud, and the `alerting` chart is removed (BR-13, BR-17).
 
@@ -259,3 +258,10 @@ No CI job. See T6 and the change of 2026-12-02.
 ## Changes during execution
 - 2026-12-02: T1 and T8 have no `.sh` files. The S-1 check and the manual production steps are numbered commands in `docs/runbooks/deployment.md`. Reason: the user does not want script files for production work. The user runs each command.
 - 2026-12-02: T7 is removed, and T6 has no `apply.sh`. The user applies the dashboards and alerts with the `curl` commands of the runbook. Reason: the user does not want a script or a CI job that writes to production. BR-15 and BR-16 changed to match.
+- 2026-12-02: `common.app` gets an optional `serviceAccount.name`. The collector needs its ServiceAccount token for the kubelet scrape and `k8s_cluster` (T3). The other charts do not change: without the value, the token is not mounted.
+- 2026-12-02: The log agent skips the Java service pods by the prefix of the pod name (`/var/log/pods/cartogra_gateway-*` and so on), not by the label `app`. Reason: `filelog` sees only the file path, and a label lookup needs API rights. The effect of BR-11 is the same.
+- 2026-12-02: The `kubectl apply --dry-run=client` checks of T3 and T5 are a YAML parse of `cluster-setup.yaml`. Reason: the client dry run needs a cluster API, and the production kubeconfig is forbidden.
+- 2026-12-02: `bootstrap-roles.sql` creates `cartogra_monitor` only when `monitor_password` is set. Reason: the init scripts of compose and of the chart do not pass it, and they must not fail.
+- 2026-12-02: The service metrics (OTLP) also have an allowlist (`filter/service-allowlist`), for BR-10. `transform/k8s-labels` copies the k8s names into the data points, so that the dashboards can group by them.
+- 2026-12-02: The Platform dashboard shows max and average latency, not p99 (user decision). Reason: the services export `http.server.requests` with no histogram buckets, and the Java services do not change in this plan.
+- 2026-12-03: User IDs are not redacted (user decision). Reason: without them, the operator cannot trace an error to its user. A user ID is a random UUID; only the Cartogra database maps it to an email, which stays redacted. BR-4, S-1, AC-4, and user story 11 changed to match.
