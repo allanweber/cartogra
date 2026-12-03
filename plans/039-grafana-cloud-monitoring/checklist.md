@@ -20,4 +20,4 @@ Plan: [plan.md](./plan.md)
 - [x] AC-3 Kafka pod logs show, with no duplicate service lines
 - [x] AC-4 The compose test proves the redaction of the email, and the user ID stays
 - [x] AC-5 The no-data alert sends an email
-- [ ] AC-6 All 10 rules exist, and the `alerting` chart is removed
+- [x] AC-6 All 10 rules exist, and the `alerting` chart is removed
