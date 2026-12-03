@@ -34,6 +34,8 @@ tags:
     description: SCM connection CRUD and on-demand sync
   - name: spec-paths
     description: The OpenAPI probe paths that spec discovery uses on each sync
+  - name: monorepo-services
+    description: The folders of a repository that the sync reads as separate services
   - name: webhooks
     description: Inbound SCM webhook receivers (public, per-provider auth)
 
@@ -152,6 +154,47 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
 
+  /ingestion/monorepo-services:
+    get:
+      tags: [monorepo-services]
+      summary: Get the monorepo services of the tenant
+      responses:
+        "200":
+          description: The rows, in their saved order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonorepoServicesEnvelope" }
+    put:
+      tags: [monorepo-services]
+      summary: Replace the monorepo services (ADMIN only)
+      description: |
+        Replaces the whole list. A repository with rows gives one service for each row and none for
+        the repository itself. A folder and a spec file must be relative, have no `..` and no glob
+        characters (`*?[]{}`), and have 256 characters or fewer. A service name has 1 to 128
+        characters and is unique in the list (not case-sensitive). A pair of repository and folder is
+        unique. The list has 50 rows or fewer. A broken rule gives 400 `VALIDATION_ERROR`, with
+        details keyed `services[<index>].<field>`. The change is audited `monorepo_services.updated`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [services]
+              properties:
+                services:
+                  type: array
+                  maxItems: 50
+                  items: { $ref: "#/components/schemas/MonorepoService" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonorepoServicesEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
   /ingestion/webhooks/{providerType}/{connectionId}:
     post:
       tags: [webhooks]
@@ -247,6 +290,27 @@ components:
       type: object
       properties:
         data: { $ref: "#/components/schemas/SpecPaths" }
+        traceId: { type: string }
+
+    MonorepoService:
+      type: object
+      required: [repository, folder, serviceName]
+      properties:
+        repository: { type: string, description: "As the SCM gives it, for example `acme/platform`" }
+        folder: { type: string, maxLength: 256 }
+        serviceName: { type: string, minLength: 1, maxLength: 128 }
+        specPath: { type: string, nullable: true, maxLength: 256, description: "Spec file of the row; if null, the sync probes the spec paths inside the folder" }
+
+    MonorepoServicesEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [services]
+          properties:
+            services:
+              type: array
+              items: { $ref: "#/components/schemas/MonorepoService" }
         traceId: { type: string }
 
     ScmConnectionPage:

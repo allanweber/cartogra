@@ -8,6 +8,7 @@ import io.cartogra.common.identity.Actor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -67,6 +68,14 @@ public class IngestionAuditRecorder {
         Map<String, Object> payload = AuditPayload.changes(objectMapper, before, after, SPEC_PATHS_FIELDS);
         if (!payload.isEmpty()) {
             record(actor, tenantId, AuditKind.SPEC_PATHS, tenantId, "updated", payload);
+        }
+    }
+
+    public void monorepoServicesUpdated(Actor actor, UUID tenantId, List<MonorepoService> before,
+                                        List<MonorepoService> after) {
+        if (!before.equals(after)) {
+            record(actor, tenantId, AuditKind.MONOREPO_SERVICES, tenantId, "updated",
+                    Map.of("rowsBefore", before.size(), "rowsAfter", after.size()));
         }
     }
 

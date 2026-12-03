@@ -27,6 +27,7 @@ Ingestion is Cartogra's bridge between the external world (SCM providers, Kubern
 | **Sync Command** | Kafka message from Registry instructing Ingestion to start a sync job for a given connection |
 | **Spec Discovered** | A Kafka event emitted when a sync finds an OpenAPI file at a probe path of a repository (5.8) |
 | **Spec Path** | A repository-relative probe path for the OpenAPI file. Five built-in defaults, plus up to 10 custom paths per tenant that an admin adds; custom paths are probed first, the first hit wins |
+| **Monorepo Service** | A folder of a repository that an admin names as one service (a row of repository, folder, service name, and optional spec file). A repository with rows gives one service, owner, and spec for each row, and no service for the repository. External ID: `<repository>#<folder>` |
 | **Change Event** | (Phase 6, planned) A webhook delivery from the SCM that Cartogra accepts and acts on: a push to the default branch, or a repository created, renamed, archived, or deleted. Pushes to other branches and pull request events are not Change Events |
 | **Repository Sync** | (Phase 6, planned) A sync of one repository, started by a Change Event. Different from a Sync Job, which scans all the repositories of a connection |
 | **Webhook Reject** | (Phase 6, planned) A webhook delivery that Cartogra refuses, for example for a bad signature. Kept per connection as a time and a reason, never the payload |
@@ -44,6 +45,7 @@ Ingestion is Cartogra's bridge between the external world (SCM providers, Kubern
 4. **Stale job reaper** — periodic task that marks RUNNING jobs older than 30 min as FAILED
 5. **Result notification** — emit `sync.completed` after every job (success or failure)
 6. **Spec discovery** (5.8) — per repo, probe the tenant's spec paths (custom, then defaults: `openapi.yaml`, `openapi.yml`, `openapi.json`, `api/openapi.yaml`, `docs/openapi.yaml`) and emit `spec.discovered` for the first file found. An empty file or one over 512 KiB is skipped with a WARN log and the counter `cartogra.ingestion.spec.skipped` (tag `reason`); a fetch error counts as no file. The probe order is read once per sync
+7. **Monorepo services** — the sync reads the rows of the tenant once. For a repository with rows, it emits no service for the repository. For each row it emits `service.discovered` (external ID `<repository>#<folder>`, name = service name, tech stack read inside the folder), `ownership.resolved` (the last CODEOWNERS rule that matches the folder wins, as on GitHub), and `spec.discovered` (the spec file of the row, else the first hit of the spec probe order inside the folder; the repository field is the external ID of the row). A repository with no rows works as before
 
 ---
 
@@ -122,6 +124,8 @@ SyncJob  ──  (tenant_id, connection_id, provider_type, status, counters)
 | K8s API server | Service/Endpoint/Namespace watch | `KubernetesWorker` (enabled via `ENABLE_K8S_WORKER=true`) |
 
 | HTTP | `GET /api/v1/ingestion/spec-paths` | `SpecPathController` → `{defaults[], custom[]}` (any role) |
+| HTTP | `GET /api/v1/ingestion/monorepo-services` | `MonorepoServiceController` → `{services[{repository, folder, serviceName, specPath}]}` (any role) |
+| HTTP | `PUT /api/v1/ingestion/monorepo-services` | `{services[]}` replaces the list; `Roles.ADMIN_ONLY`, audited `monorepo_services.updated`. A folder and a spec file are relative, with no `..`, no glob characters, ≤ 256 characters; a service name has 1–128 characters and is unique (case-insensitive); a repository + folder pair is unique; ≤ 50 rows; else 400 `VALIDATION_ERROR` with details keyed `services[i].field` |
 | HTTP | `PUT /api/v1/ingestion/spec-paths` | `{custom[]}` replaces only the custom list; `Roles.ADMIN_ONLY`, audited `spec_paths.updated`. A path must be relative, have no `..` and no glob characters, have ≤ 256 characters and not be a default; ≤ 10 entries, no duplicates; else 400 `VALIDATION_ERROR` |
 
 Other HTTP endpoints: `/scm-connections`, `/k8s/clusters` and the webhook receivers (see `docs/api/ingestion.openapi.yaml`).
@@ -148,6 +152,7 @@ Future topics (Phase 2/3):
 |---|---|
 | V001 | Baseline (empty, schema setup) |
 | V002 | `sync_jobs` table |
+| V010 | `monorepo_services` — monorepo service rows per tenant (replace-all with `deleted_at`), RLS |
 | V008 | `tenant_spec_paths` — custom spec probe paths per tenant (`paths TEXT[]`), RLS |
 
 Flyway history table: `flyway_schema_history_ingestion`
