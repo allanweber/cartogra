@@ -83,7 +83,8 @@ public class SecurityConfig {
                                 "/api/auth/login", "/api/auth/refresh",
                                 "/api/auth/logout", "/api/auth/oauth/**",
                                 "/api/auth/forgot-password", "/api/auth/reset-password",
-                                "/api/auth/accept-invite", "/api/auth/guest", "/api/auth/features")
+                                "/api/auth/accept-invite", "/api/auth/guest", "/api/auth/features",
+                                "/api/auth/waitlist")
                         .permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/internal/fallback/**").permitAll()

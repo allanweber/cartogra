@@ -25,4 +25,9 @@ public class NoOpEmailSender implements EmailSender {
     public void sendInvite(String toEmail, String tenantName, String inviteToken) {
         log.info("[TEST MODE] Invite for {} to tenant {} — token: {}", toEmail, tenantName, inviteToken);
     }
+
+    @Override
+    public void sendWaitlistJoin(String toEmail, String visitorEmail) {
+        log.info("[TEST MODE] Waitlist join for {} — notify {}", visitorEmail, toEmail);
+    }
 }

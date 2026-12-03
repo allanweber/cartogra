@@ -59,6 +59,12 @@ public class ResendEmailSender implements EmailSender {
                 + "<p>This link expires in 7 days.</p>");
     }
 
+    @Override
+    public void sendWaitlistJoin(String toEmail, String visitorEmail) {
+        send(toEmail, "New Cartogra waitlist sign-up",
+            "<p>New waitlist sign-up: <strong>" + htmlEscape(visitorEmail) + "</strong></p>");
+    }
+
     /** The JSON body is serialized by the HTTP client, so no value can break out of its field. */
     private void send(String toEmail, String subject, String html) {
         Map<String, Object> body = new LinkedHashMap<>();

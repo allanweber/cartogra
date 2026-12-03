@@ -69,4 +69,13 @@ class ResendEmailSenderTest {
         assertThat(body.get("to").get(0).stringValue()).isEqualTo("a\"@example.com");
         assertThat(body.get("html").stringValue()).contains("<strong>123456</strong>");
     }
+
+    @Test
+    void waitlistVisitorEmailIsEscaped() throws Exception {
+        sender.sendWaitlistJoin("owner@example.org", "<b>x</b>@example.com");
+
+        JsonNode body = mapper.readTree(sentBody.get());
+        assertThat(body.get("to").get(0).stringValue()).isEqualTo("owner@example.org");
+        assertThat(body.get("html").stringValue()).contains("&lt;b&gt;x&lt;/b&gt;@example.com").doesNotContain("<b>x</b>");
+    }
 }

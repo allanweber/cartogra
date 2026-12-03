@@ -17,11 +17,13 @@ import io.cartogra.gateway.api.dto.UpdateUserRoleRequest;
 import io.cartogra.gateway.api.dto.UserInfoResponse;
 import io.cartogra.gateway.api.dto.UserSummaryResponse;
 import io.cartogra.gateway.api.dto.VerifyEmailRequest;
+import io.cartogra.gateway.api.dto.WaitlistRequest;
 import io.cartogra.gateway.config.JwtConfig;
 import io.cartogra.gateway.config.SignupProperties;
 import io.cartogra.gateway.domain.AuthService;
 import io.cartogra.gateway.domain.GuestService;
 import io.cartogra.gateway.domain.UpdateUserInfoResult;
+import io.cartogra.gateway.domain.WaitlistService;
 import io.cartogra.gateway.domain.exception.UnauthorizedException;
 import io.cartogra.gateway.infrastructure.jwt.JwtClaims;
 import io.cartogra.gateway.infrastructure.tracing.TraceContext;
@@ -50,14 +52,16 @@ public class AuthController {
 
     private final AuthService auth;
     private final GuestService guest;
+    private final WaitlistService waitlist;
     private final SignupProperties signup;
     private final TraceContext traceContext;
     private final boolean cookieSecure;
 
-    public AuthController(AuthService auth, GuestService guest, SignupProperties signup,
+    public AuthController(AuthService auth, GuestService guest, WaitlistService waitlist, SignupProperties signup,
             TraceContext traceContext, JwtConfig jwtConfig) {
         this.auth = auth;
         this.guest = guest;
+        this.waitlist = waitlist;
         this.signup = signup;
         this.traceContext = traceContext;
         this.cookieSecure = jwtConfig.cookieSecure();
@@ -66,10 +70,19 @@ public class AuthController {
     @GetMapping("/features")
     public ResponseEntity<ApiResponse<AuthFeaturesResponse>> features() {
         String traceId = traceContext.currentTraceId();
-        AuthFeaturesResponse result = new AuthFeaturesResponse(signup.enabled(), guest.enabled());
+        AuthFeaturesResponse result = new AuthFeaturesResponse(signup.enabled(), guest.enabled(), waitlist.enabled());
         return ResponseEntity.ok()
             .header("X-Trace-Id", traceId)
             .body(new ApiResponse<>(result, traceId));
+    }
+
+    @PostMapping("/waitlist")
+    public ResponseEntity<ApiResponse<Void>> joinWaitlist(@Valid @RequestBody WaitlistRequest request) {
+        String traceId = traceContext.currentTraceId();
+        waitlist.join(request.email());
+        return ResponseEntity.accepted()
+            .header("X-Trace-Id", traceId)
+            .body(new ApiResponse<>(null, traceId));
     }
 
     @PostMapping("/guest")
