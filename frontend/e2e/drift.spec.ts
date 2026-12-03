@@ -17,7 +17,7 @@ interface StubDrift {
 }
 
 // Real drift needs spans and a time window, so the drift API is stubbed here; the backend path
-// (span fixture -> sweep -> drift -> resolve) is covered by DriftControllerIT and `pnpm acme verify`.
+// (span fixture -> sweep -> drift -> resolve) is covered by DriftControllerIT.
 test('triage drift from the graph: accept, remove declared and dismiss', async ({ page }) => {
   const source = uniqueName('reporting')
   const target = uniqueName('payments')

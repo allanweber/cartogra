@@ -45,7 +45,7 @@ async function fetchVerificationToken(email: string): Promise<string> {
 }
 
 // The free plan caps a tenant at 10 services and every spec shares this tenant, so the suite
-// outgrows it. There is no API to change plan; same SQL as the Acme seed README.
+// outgrows it. There is no API to change plan.
 async function upgradeToBusinessPlan(orgName: string) {
   const client = new Client({ connectionString: dbUrl })
   await client.connect()

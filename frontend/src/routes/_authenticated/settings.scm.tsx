@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { MonorepoServicesCard } from '#/components/MonorepoServicesCard'
 import { SettingsTabsLayout } from '#/components/SettingsTabsLayout'
 import { SpecPathsCard } from '#/components/SpecPathsCard'
 
@@ -18,6 +19,7 @@ function ScmConfigurationPage() {
           </p>
         </div>
         <SpecPathsCard />
+        <MonorepoServicesCard />
       </div>
     </SettingsTabsLayout>
   )

@@ -10,6 +10,10 @@ vi.mock('#/components/SpecPathsCard', () => ({
   SpecPathsCard: () => <div data-testid="spec-paths-card" />,
 }))
 
+vi.mock('#/components/MonorepoServicesCard', () => ({
+  MonorepoServicesCard: () => <div data-testid="monorepo-services-card" />,
+}))
+
 vi.mock('@tanstack/react-router', async () => ({
   ...(await vi.importActual('@tanstack/react-router')),
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -21,5 +25,6 @@ describe('SCM Configuration settings page', () => {
     render(<Page />)
     expect(screen.getByText('SCM Configuration')).toBeInTheDocument()
     expect(screen.getByTestId('spec-paths-card')).toBeInTheDocument()
+    expect(screen.getByTestId('monorepo-services-card')).toBeInTheDocument()
   })
 })

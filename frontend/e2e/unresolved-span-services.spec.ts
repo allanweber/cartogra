@@ -27,7 +27,7 @@ async function registerService(page: Page, name: string) {
 
 // Real unresolved rows need spans, so the list API is stubbed; registry create is real. The backend
 // path (span -> unresolved row -> dismiss / registration clears it) is covered by
-// UnresolvedSpanServiceControllerIT, JdbcUnresolvedSpanServiceRepositoryIT and `pnpm acme verify`.
+// UnresolvedSpanServiceControllerIT and JdbcUnresolvedSpanServiceRepositoryIT.
 test('triage unresolved span services from the graph: dismiss and create service', async ({ page }) => {
   const anchor = uniqueName('anchor')
   const external = uniqueName('stripe-gateway')
