@@ -12,7 +12,7 @@ Plan: [plan.md](./plan.md)
 - [x] T9 Deploy and check on production: AC-1 to AC-5 pass (the user runs them)
 - [x] T10 Remove the in-cluster alerting: `helm lint`, `helm template`, and the `rg` search of T10 pass
 - [x] T11 Record ADR-0036: `rg -q 'ADR-0036'` over ADR-0008, ADR-0032, and the ADR index passes
-- [ ] T12 Update the roadmap, the issue, the rules, and the context files: the `rg` search passes, and the user approved the text of #153
+- [x] T12 Update the roadmap, the issue, the rules, and the context files: the `rg` search passes, and the user approved the text of #153
 
 ## Acceptance criteria
 - [x] AC-1 A gateway → registry trace opens its logs
