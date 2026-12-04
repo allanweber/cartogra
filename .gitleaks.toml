@@ -14,9 +14,9 @@ commits = [
 ]
 
 [[allowlists]]
-description = "Sealed Secrets ciphertext (encryptedData, decryptable only by the in-cluster controller): a YAML key with an Ag-prefixed base64 value of 500+ chars. Matched on the value shape, not the path, so a plaintext Secret in infra/k8s/sealed still fails (gitleaks 8.28 treats paths + regexes as OR)."
+description = "Sealed Secrets ciphertext (encryptedData, decryptable only by the in-cluster controller): a YAML key (any valid Secret key name: letters, digits, dot, underscore, hyphen) with an Ag-prefixed base64 value of 500+ chars. Matched on the value shape, not the path, so a plaintext Secret in infra/k8s/sealed still fails (gitleaks 8.28 treats paths + regexes as OR)."
 regexTarget = "line"
-regexes = ['''^\s+[A-Z0-9_]+: Ag[A-Za-z0-9+/=]{500,}$''']
+regexes = ['''^\s+[A-Za-z0-9._-]+: Ag[A-Za-z0-9+/=]{500,}$''']
 
 [[allowlists]]
 description = "False positive in the guest demo seed (infra/k8s/guest-demo.sql): the generic-api-key rule matched a team UUID after the description 'session tokens'"
