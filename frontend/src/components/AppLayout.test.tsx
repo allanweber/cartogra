@@ -8,32 +8,21 @@ import { useAuthStore } from '#/stores/useAuthStore'
 
 const navigateMock = vi.fn()
 
-// The real store persists to window.localStorage, which this test environment
-// does not provide. Re-implement the same shape without the persist middleware
-// so tenant switching can be exercised without an environment-only crash.
-vi.mock('#/stores/useTenantStore', async () => {
-  const { create } = await import('zustand')
+const apiFetchMock = vi.fn()
 
-  const TENANTS = [
-    { id: 'ten-1', name: 'Acme Fintech', plan: 'Alpha' },
-    { id: 'ten-2', name: 'Beta Corp', plan: 'Alpha' },
-    { id: 'ten-3', name: 'Gamma Ltd', plan: 'Alpha' },
-  ]
-
-  const useTenantStore = create((set: (partial: { currentTenantId: string }) => void) => ({
-    currentTenantId: 'ten-1',
-    setTenant: (id: string) => set({ currentTenantId: id }),
-  }))
-
-  function useCurrentTenant() {
-    const id = useTenantStore((s: { currentTenantId: string }) => s.currentTenantId)
-    return TENANTS.find((t) => t.id === id) ?? TENANTS[0]
-  }
-
-  return { TENANTS, useTenantStore, useCurrentTenant }
+vi.mock('#/lib/api', async () => {
+  const actual = await vi.importActual('#/lib/api')
+  return { ...actual, apiFetch: (path: string) => apiFetchMock(path) }
 })
 
-const { useTenantStore } = await import('#/stores/useTenantStore')
+const TENANT = {
+  id: 'a1b2',
+  name: 'Cartogra',
+  slug: 'cartogra',
+  plan: { name: 'Business', slug: 'business' },
+  usersUsed: 1,
+  createdAt: '2026-11-01T00:00:00Z',
+}
 
 vi.mock('@tanstack/react-router', async () => {
   const actual = await vi.importActual('@tanstack/react-router')
@@ -70,8 +59,8 @@ vi.mock('#/components/ui/dropdown-menu', async () => {
       const { open } = useContext(Ctx)
       return open ? <div>{children}</div> : null
     },
-    DropdownMenuItem: ({ children, onClick, className }: { children: React.ReactNode; onClick?: () => void; className?: string }) => (
-      <button onClick={onClick} className={className}>{children}</button>
+    DropdownMenuItem: ({ children, onClick, className, disabled }: { children: React.ReactNode; onClick?: () => void; className?: string; disabled?: boolean }) => (
+      <button onClick={onClick} className={className} disabled={disabled}>{children}</button>
     ),
     DropdownMenuLabel: ({ children, className }: { children: React.ReactNode; className?: string }) => (
       <div className={className}>{children}</div>
@@ -83,6 +72,9 @@ vi.mock('#/components/ui/dropdown-menu', async () => {
 describe('AppLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    apiFetchMock.mockImplementation((path: string) =>
+      path === '/auth/tenant' ? Promise.resolve(TENANT) : Promise.resolve(null),
+    )
   })
 
   it('renders the shell header and navigation', () => {
@@ -126,15 +118,9 @@ describe('AppLayout', () => {
     expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('clears the React Query cache and switches tenants when a workspace is picked', () => {
-    useTenantStore.setState({ currentTenantId: 'ten-1' })
-
-    const queryClient = new QueryClient()
-    queryClient.setQueryData(['services'], [{ id: 'svc-1', name: 'payments-api' }])
-    expect(queryClient.getQueryData(['services'])).toBeDefined()
-
+  it('shows the tenant of the session, with no demo workspaces and a disabled "Add workspace"', async () => {
     render(
-      <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={new QueryClient()}>
         <TooltipProvider>
           <AppLayout title="Catalog" description="desc">
             <div>Shell content</div>
@@ -143,11 +129,18 @@ describe('AppLayout', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(screen.getByText('Acme Fintech'))
-    fireEvent.click(screen.getByText('Beta Corp'))
+    // The plan shows under the tenant name in the trigger of the menu.
+    const plan = await screen.findByText('Business')
+    const trigger = plan.closest('button')!
+    expect(within(trigger).getByText('Cartogra')).toBeInTheDocument()
 
-    expect(queryClient.getQueryData(['services'])).toBeUndefined()
-    expect(useTenantStore.getState().currentTenantId).toBe('ten-2')
+    fireEvent.click(trigger)
+
+    expect(screen.getByRole('button', { name: /^CA\s*Cartogra$/ })).toBeInTheDocument()
+    expect(screen.queryByText('Acme Fintech')).not.toBeInTheDocument()
+    expect(screen.queryByText('Beta Corp')).not.toBeInTheDocument()
+    expect(screen.queryByText('Gamma Ltd')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Add workspace' })).toBeDisabled()
   })
 
   describe('guest session', () => {

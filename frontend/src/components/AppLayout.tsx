@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   Activity,
@@ -54,18 +54,15 @@ import {
   UnderDevelopmentBanner,
   type UnderDevelopmentKind,
 } from '#/components/UnderDevelopmentBanner'
-import { apiMutate } from '#/lib/api'
+import { apiFetch, apiMutate } from '#/lib/api'
 import { READ_ONLY_MESSAGE, canUser, useIsReadOnly } from '#/lib/permissions'
 import { clearSessionCookie } from '#/lib/session'
 import { cn } from '#/lib/utils'
 import { useAuthStore } from '#/stores/useAuthStore'
 import { useThemeStore } from '#/stores/useThemeStore'
-import {
-  TENANTS,
-  useCurrentTenant,
-  useTenantStore,
-} from '#/stores/useTenantStore'
+import { Skeleton } from '#/components/ui/skeleton'
 
+import type { TenantInfo } from '#/lib/registry-types'
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -236,9 +233,12 @@ export function AppLayout({
 }
 
 function TenantSelect({ collapsed }: { collapsed: boolean }) {
-  const currentTenant = useCurrentTenant()
-  const { setTenant } = useTenantStore()
-  const queryClient = useQueryClient()
+  // A user belongs to one tenant: the gateway takes it from the JWT. The
+  // switch between workspaces comes in a later release.
+  const { data: tenant, isLoading } = useQuery({
+    queryKey: ['tenant-info'],
+    queryFn: () => apiFetch<TenantInfo>('/auth/tenant'),
+  })
 
   if (collapsed) {
     return (
@@ -247,12 +247,12 @@ function TenantSelect({ collapsed }: { collapsed: boolean }) {
           <Button
             variant="ghost"
             className="h-auto w-full justify-center rounded-lg px-0 py-2 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            aria-label="Switch tenant"
+            aria-label="Workspace"
           >
             <Building2 className="size-4" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="right">{currentTenant.name}</TooltipContent>
+        {tenant && <TooltipContent side="right">{tenant.name}</TooltipContent>}
       </Tooltip>
     )
   }
@@ -268,10 +268,19 @@ function TenantSelect({ collapsed }: { collapsed: boolean }) {
             <Building2 className="size-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{currentTenant.name}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {currentTenant.plan}
-            </p>
+            {isLoading || !tenant ? (
+              <>
+                <Skeleton className="mb-1 h-4 w-24" />
+                <Skeleton className="h-3 w-12" />
+              </>
+            ) : (
+              <>
+                <p className="truncate text-sm font-medium">{tenant.name}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {tenant.plan.name}
+                </p>
+              </>
+            )}
           </div>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </Button>
@@ -281,28 +290,19 @@ function TenantSelect({ collapsed }: { collapsed: boolean }) {
           Workspaces
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {TENANTS.map((t) => (
-          <DropdownMenuItem
-            key={t.id}
-            onClick={() => {
-              setTenant(t.id)
-              queryClient.clear()
-            }}
-            className="flex items-center gap-2"
-          >
+        {tenant && (
+          <DropdownMenuItem className="flex items-center gap-2">
             <div className="flex size-6 items-center justify-center rounded bg-muted text-xs font-bold">
-              {t.name.slice(0, 2).toUpperCase()}
+              {tenant.name.slice(0, 2).toUpperCase()}
             </div>
-            <div className="flex-1">
-              <p className="text-sm">{t.name}</p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm">{tenant.name}</p>
             </div>
-            {t.id === currentTenant.id && (
-              <Check className="size-3.5 text-primary" />
-            )}
+            <Check className="size-3.5 text-primary" />
           </DropdownMenuItem>
-        ))}
+        )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="text-xs text-muted-foreground">
+        <DropdownMenuItem disabled className="text-xs text-muted-foreground">
           + Add workspace
         </DropdownMenuItem>
       </DropdownMenuContent>

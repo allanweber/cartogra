@@ -2,7 +2,6 @@ import { isGuestUser } from '#/lib/guest'
 import { clearSessionCookie, writeSessionCookie } from '#/lib/session'
 import { sessionFromAccessToken } from '#/lib/token'
 import { useAuthStore } from '#/stores/useAuthStore'
-import { useTenantStore } from '#/stores/useTenantStore'
 
 export class ApiError extends Error {
   code: string
@@ -122,12 +121,7 @@ export async function apiFetch<T>(
   init?: RequestInit,
 ): Promise<T> {
   const baseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
-  const tenantId = useTenantStore.getState().currentTenantId
-
   const headers = new Headers(init?.headers)
-  if (tenantId) {
-    headers.set('X-Tenant-Id', tenantId)
-  }
 
   let response: Response
   try {
