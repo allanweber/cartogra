@@ -8,6 +8,7 @@ import io.cartogra.web.security.InternalTokenCodec;
 import io.github.resilience4j.retry.Retry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import io.cartogra.web.client.ServerAddressObservationConvention;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -31,12 +32,13 @@ public class RegistryNameClient {
     private final RestClient restClient;
     private final Retry retry;
 
-    public RegistryNameClient(RegistryClientProperties props,
+    public RegistryNameClient(RegistryClientProperties props, RestClient.Builder restClientBuilder,
                               TraceparentRequestInterceptor traceparentRequestInterceptor,
             InternalTokenCodec internalTokenCodec) {
         var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(props.timeout()).build());
         factory.setReadTimeout(props.timeout());
-        this.restClient = RestClient.builder()
+        this.restClient = restClientBuilder
+                .observationConvention(new ServerAddressObservationConvention())
                 .baseUrl(props.baseUrl())
                 .requestFactory(factory)
                 .requestInterceptor(traceparentRequestInterceptor)

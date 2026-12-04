@@ -8,7 +8,7 @@ call, no paging. All commands assume `KUBECONFIG=~/.kube/cartogra-production`.
 | Level | Definition | Examples |
 |-------|-----------|---------|
 | **P0** | Production unreachable or leaking data | Ingress/TLS down, gateway down, a guest can write, secrets exposed |
-| **P1** | Production up but its point is broken | `/demo` fails, graph empty, Acme not discovered, Postgres full |
+| **P1** | Production up but its point is broken | `/demo` fails, graph empty, Cartogra services not discovered, Postgres full |
 | **P2** | Degraded | Observed edges stale, drift flapping, SCM sync failing, backup failed |
 | **P3** | Cosmetic | UI glitch, slow page |
 
@@ -28,8 +28,6 @@ kubectl -n cartogra get pods -o wide                      # CrashLoopBackOff / O
 kubectl -n cartogra get events --sort-by=.lastTimestamp | tail -30
 kubectl -n cartogra describe pod <pod>                    # Last State: OOMKilled? probe failures?
 kubectl -n cartogra logs deploy/<service> --tail=200      # --previous for the crashed container
-kubectl -n acme-fintech get pods                          # 21 fake services
-kubectl -n acme-system get jobs                           # bootstrap Job state after a deploy
 ```
 
 Health from inside the cluster (actuator is not routed through the ingress):
@@ -47,10 +45,9 @@ kubectl -n cartogra exec deploy/registry -- curl -sf localhost:8081/api/v1/regis
 | Pods `Pending`, PVC unbound | `local-path` disk full | `ssh` in, `df -h /var/lib/rancher`; free space or resize the volume |
 | Certificate not issued | DNS not pointing at the VM, or port 80 closed | `kubectl -n cartogra describe certificate cartogra-tls`, check the HTTP-01 challenge |
 | `ImagePullBackOff` | Images for that SHA not pushed, or GHCR package private | Check `images.yml` run; make the package public |
-| `acme-bootstrap` Job failed | Gateway not ready within the timeout, wrong `ACME_PASSWORD`, discovery slow | `kubectl -n acme-system logs job/acme-bootstrap`; fix, then re-run **Deploy** (the Job is idempotent) |
-| Graph has no observed edges | Collector down or Acme pods down | `kubectl -n cartogra logs deploy/collector`; `kubectl -n acme-fintech get pods` |
-| Missing-drift records appear and resolve repeatedly | Acme traffic gaps longer than `TOPOLOGY_DRIFT_MISSING_AFTER` (PT1H) | Find why the fake services stopped (restarts, node pressure); never shorten `missing-after` |
-| Acme services gone from the catalog | Reader token deleted/rotated or cluster disconnected | Settings → Connections → Kubernetes status; re-run **Deploy** |
+| The Cartogra tenant has no observed edges | Collector down, or the key `cartogra-spans-key` is wrong | `kubectl -n cartogra logs deploy/collector`; look for 401 from `otlphttp/self-tenant` |
+| The guest demo shows false "missing" drift | The daily **Guest demo** workflow (`guest-demo.yml`) did not run for 7 days (`missing-after` P7D) | Check the workflow and its GitHub email. Run it by hand (deployment.md section 15) |
+| Cartogra services gone from the Cartogra tenant | Reader token deleted/rotated, cluster disconnected, or the namespace label removed | Settings → Connections → Kubernetes status; `kubectl get ns cartogra --show-labels` |
 | Guests get 429 | Per-IP mint or per-guest API bucket exhausted | Expected under abuse; see section 4 if legitimate |
 | Email `GuestMintSpike` or `GuestMintsRateLimited` | Someone scripting guest mints, or a real traffic spike | Check gateway logs and `kubectl top pods`; if abuse, turn guest mode off (section 4) |
 | Email `GuestMintsMetricMissing` | Gateway, collector or scrape broken; the other guest alerts are blind | Check those pods, then search `cartogra_guest_mints_total` in Grafana Cloud Explore |
@@ -93,9 +90,9 @@ kubectl -n cartogra exec valkey-0 -- valkey-cli --scan --pattern 'rate_limit:*' 
 kubectl -n cartogra exec valkey-0 -- valkey-cli del '<key>'
 ```
 
-**Reset the Acme data** (Acme state corrupted): restore the newest backup (deployment.md section 10), or
-for a clean slate, `helm uninstall acme -n acme-system`, delete the Acme tenant's rows, and re-run
-**Deploy**; the gateway bootstrap and the Job recreate everything.
+**Reset the guest demo** (Acme Fintech data corrupted): run `guest-demo.sql` again (deployment.md section 15). It
+writes the missing rows again. If it stops with "the guest tenant has other services", get the purge SQL of the guest
+tenant first, and then run the file again.
 
 **Leaked secret**: rotate it (deployment.md section 4); for `JWT_SECRET` this logs everyone out, which is fine.
 A leaked Sealed Secrets key means re-keying the controller and re-sealing every secret.

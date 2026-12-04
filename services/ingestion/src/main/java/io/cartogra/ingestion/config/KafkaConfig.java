@@ -1,5 +1,8 @@
 package io.cartogra.ingestion.config;
 
+import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
+import org.springframework.kafka.config.ContainerCustomizer;
+import io.cartogra.web.kafka.DestinationNameListenerObservationConvention;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringSerializer;
@@ -34,6 +37,13 @@ public class KafkaConfig {
 
     @Bean
     public KafkaTemplate<Object, Object> kafkaTemplate(ProducerFactory<Object, Object> producerFactory) {
-        return new KafkaTemplate<>(producerFactory);
+        var template = new KafkaTemplate<>(producerFactory);
+        template.setObservationEnabled(true);
+        return template;
+    }
+
+    @Bean
+    public ContainerCustomizer<Object, Object, ConcurrentMessageListenerContainer<Object, Object>> listenerObservationCustomizer() {
+        return DestinationNameListenerObservationConvention.customizer();
     }
 }

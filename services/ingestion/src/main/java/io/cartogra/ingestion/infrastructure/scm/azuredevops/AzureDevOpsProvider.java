@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -134,7 +134,7 @@ public class AzureDevOpsProvider implements ScmProvider {
                 .or(() -> client.getFileContents(project, repoName, ".azuredevops/CODEOWNERS"));
 
         List<String> ownerTeams = new ArrayList<>();
-        Map<String, List<String>> pathOwners = new HashMap<>();
+        Map<String, List<String>> pathOwners = new LinkedHashMap<>();
 
         content.ifPresent(text -> text.lines()
                 .filter(line -> !line.isBlank() && !line.startsWith("#"))
@@ -144,6 +144,7 @@ public class AzureDevOpsProvider implements ScmProvider {
                             .toList();
                     String path = tokens.getFirst();
                     List<String> owners = tokens.subList(1, tokens.size());
+                    pathOwners.remove(path);
                     pathOwners.put(path, owners);
                     owners.stream()
                             .filter(o -> o.startsWith("@") || o.startsWith("[") || o.contains("\\"))

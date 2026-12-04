@@ -5,6 +5,7 @@ import io.cartogra.common.api.ApiErrorResponse;
 import io.cartogra.common.api.ErrorCodes;
 import io.cartogra.ingestion.domain.exception.ClusterNotFoundException;
 import io.cartogra.ingestion.domain.exception.DuplicateClusterNameException;
+import io.cartogra.ingestion.domain.exception.InvalidMonorepoServicesException;
 import io.cartogra.ingestion.domain.exception.InvalidSpecPathsException;
 import io.cartogra.ingestion.domain.exception.PlanLimitExceededException;
 import io.cartogra.ingestion.domain.exception.ScmConnectionNotFoundException;
@@ -111,6 +112,14 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidSpecPathsException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidSpecPaths(InvalidSpecPathsException ex) {
+        String traceId = Span.current().getSpanContext().getTraceId();
+        return ResponseEntity.badRequest()
+                .header("X-Trace-Id", traceId)
+                .body(new ApiErrorResponse(new ApiError(ErrorCodes.VALIDATION_ERROR, ex.getMessage(), ex.details()), traceId));
+    }
+
+    @ExceptionHandler(InvalidMonorepoServicesException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidMonorepoServices(InvalidMonorepoServicesException ex) {
         String traceId = Span.current().getSpanContext().getTraceId();
         return ResponseEntity.badRequest()
                 .header("X-Trace-Id", traceId)

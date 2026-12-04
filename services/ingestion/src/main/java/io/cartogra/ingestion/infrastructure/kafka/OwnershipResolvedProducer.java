@@ -25,11 +25,15 @@ public class OwnershipResolvedProducer {
     }
 
     public void publish(UUID tenantId, UUID connectionId, ScmRepository repo, OwnershipMap ownership) {
+        publish(tenantId, connectionId, repo.fullPath(), ownership);
+    }
+
+    public void publish(UUID tenantId, UUID connectionId, String externalId, OwnershipMap ownership) {
         var payload = new OwnershipResolvedPayload(
-                tenantId, connectionId, repo.fullPath(),
+                tenantId, connectionId, externalId,
                 ownership.ownerTeams(), ownership.pathOwners());
         var envelope = EventEnvelope.of("ownership.resolved", connectionId, tenantId, 1, payload);
-        var record = new ProducerRecord<Object, Object>(TOPIC, repo.fullPath(), envelope);
+        var record = new ProducerRecord<Object, Object>(TOPIC, externalId, envelope);
         W3CTraceContextPropagator.getInstance().inject(Context.current(), record.headers(),
                 (h, key, value) -> h.add(key, value.getBytes(StandardCharsets.UTF_8)));
         kafkaTemplate.send(record);

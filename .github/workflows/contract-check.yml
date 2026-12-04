@@ -1,0 +1,77 @@
+name: Contract check
+
+# Checks each changed OpenAPI spec of Cartogra against its latest contract version in the Cartogra tenant of
+# cartogra.dev (plan 040, BR-9). It uses the GitHub Action of this repository (ci-extensions/github-action).
+# A breaking change fails the job. The label breaking-change-approved lets an intended breaking change pass, and the
+# report still shows.
+# Needs the secret CARTOGRA_CI_KEY: an API key of the Cartogra tenant with the scope ci:check.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "docs/api/*.openapi.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contract-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  specs:
+    name: Changed specs
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.changed.outputs.matrix }}
+      any: ${{ steps.changed.outputs.any }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          fetch-depth: 0
+
+      # Only the specs of the services that run in the namespace cartogra. intelligence and gateway-errors have no
+      # service, so they are skipped.
+      - name: List the changed specs with a service
+        id: changed
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          services='gateway registry topology contract ingestion'
+          specs=()
+          while IFS= read -r file; do
+            name=$(basename "$file" .openapi.yaml)
+            if [[ " $services " == *" $name "* ]]; then
+              specs+=("{\"service\":\"$name\",\"spec\":\"$file\"}")
+            else
+              echo "skip $file: no service named $name"
+            fi
+          done < <(git diff --name-only --diff-filter=AM "origin/$BASE_REF...HEAD" -- 'docs/api/*.openapi.yaml')
+          if [ ${#specs[@]} -eq 0 ]; then
+            echo 'matrix={"include":[]}' >> "$GITHUB_OUTPUT"
+            echo 'any=false' >> "$GITHUB_OUTPUT"
+          else
+            joined=$(IFS=,; echo "${specs[*]}")
+            echo "matrix={\"include\":[$joined]}" >> "$GITHUB_OUTPUT"
+            echo 'any=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  check:
+    name: Check ${{ matrix.service }}
+    needs: specs
+    if: needs.specs.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.specs.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
+      - name: Check the contract of ${{ matrix.service }}
+        uses: ./ci-extensions/github-action
+        with:
+          api-key: ${{ secrets.CARTOGRA_CI_KEY }}
+          service: ${{ matrix.service }}
+          spec: ${{ matrix.spec }}
+          fail-on-breaking: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-change-approved') && 'false' || 'true' }}

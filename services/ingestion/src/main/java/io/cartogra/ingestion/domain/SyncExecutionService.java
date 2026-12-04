@@ -54,6 +54,7 @@ public class SyncExecutionService {
     private final ObjectMapper objectMapper;
     private final IngestionAuditRecorder auditRecorder;
     private final SpecPathService specPathService;
+    private final MonorepoServiceService monorepoServiceService;
     private final SpecDiscoverer specDiscoverer;
     private final SpecDiscoveredProducer specDiscoveredProducer;
 
@@ -69,6 +70,7 @@ public class SyncExecutionService {
             ObjectMapper objectMapper,
             IngestionAuditRecorder auditRecorder,
             SpecPathService specPathService,
+            MonorepoServiceService monorepoServiceService,
             SpecDiscoverer specDiscoverer,
             SpecDiscoveredProducer specDiscoveredProducer) {
         this.providers = providers.stream()
@@ -83,6 +85,7 @@ public class SyncExecutionService {
         this.objectMapper = objectMapper;
         this.auditRecorder = auditRecorder;
         this.specPathService = specPathService;
+        this.monorepoServiceService = monorepoServiceService;
         this.specDiscoverer = specDiscoverer;
         this.specDiscoveredProducer = specDiscoveredProducer;
     }
@@ -131,6 +134,8 @@ public class SyncExecutionService {
             List<ScmRepository> repositories = provider.listRepositories(connectionConfig);
             List<ScmRepository> active = repositories.stream().filter(r -> !r.archived()).toList();
             List<String> specProbeOrder = specPathService.probeOrder(command.tenantId());
+            Map<String, List<MonorepoService>> monorepoServices =
+                    monorepoServiceService.byRepository(command.tenantId());
 
             // Each repo does ~10 blocking SCM API calls (tech-stack detection, last commit,
             // CODEOWNERS); virtual threads let a sync of many repos run in parallel instead
@@ -138,7 +143,8 @@ public class SyncExecutionService {
             try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
                 List<Future<?>> futures = active.stream()
                         .<Future<?>>map(repo -> executor.submit(Context.current().wrap(
-                                () -> processRepo(command, provider, connectionConfig, repo, specProbeOrder))))
+                                () -> processRepo(command, provider, connectionConfig, repo, specProbeOrder,
+                                        monorepoServices.get(MonorepoServiceService.repositoryKey(repo.fullPath()))))))
                         .toList();
                 for (Future<?> future : futures) {
                     try {
@@ -181,7 +187,11 @@ public class SyncExecutionService {
 
     private void processRepo(SyncCommandPayload command, ScmProvider provider,
                               ScmConnectionConfig connectionConfig, ScmRepository repo,
-                              List<String> specProbeOrder) {
+                              List<String> specProbeOrder, List<MonorepoService> folders) {
+        if (folders != null && !folders.isEmpty()) {
+            processFolders(command, provider, connectionConfig, repo, specProbeOrder, folders);
+            return;
+        }
         try {
             List<String> techStack = techStackDetector.detect(provider, connectionConfig, repo);
             Optional<CommitInfo> commit = provider.getLastCommit(connectionConfig, repo);
@@ -214,6 +224,50 @@ public class SyncExecutionService {
         }
         OwnershipMap ownership = provider.resolveOwnership(connectionConfig, repo);
         ownershipProducer.publish(command.tenantId(), command.connectionId(), repo, ownership);
+    }
+
+    private void processFolders(SyncCommandPayload command, ScmProvider provider,
+                                ScmConnectionConfig connectionConfig, ScmRepository repo,
+                                List<String> specProbeOrder, List<MonorepoService> folders) {
+        Optional<CommitInfo> commit = Optional.empty();
+        try {
+            commit = provider.getLastCommit(connectionConfig, repo);
+        } catch (Exception ex) {
+            log.warn("Failed to read the last commit of repo={}: {}", repo.fullPath(), ex.getMessage());
+        }
+        OwnershipMap repositoryOwnership = provider.resolveOwnership(connectionConfig, repo);
+        for (MonorepoService folder : folders) {
+            try {
+                var payload = new ServiceDiscoveredPayload(
+                        command.tenantId(),
+                        command.connectionId(),
+                        command.providerType(),
+                        folder.externalId(),
+                        folder.serviceName(),
+                        null,
+                        repo.repositoryUrl(),
+                        repo.defaultBranch(),
+                        null, null, null,
+                        techStackDetector.detect(provider, connectionConfig, repo, folder.folder()),
+                        "UNKNOWN",
+                        null,
+                        commit.map(CommitInfo::committedAt).orElse(null),
+                        commit.map(CommitInfo::sha).orElse(null)
+                );
+                serviceChangedProducer.publishDiscovered(payload);
+            } catch (Exception ex) {
+                log.warn("Failed to publish service.discovered for folder={}: {}", folder.externalId(), ex.getMessage());
+            }
+            try {
+                specDiscoverer.discover(provider, connectionConfig, repo, folder.specProbeOrder(specProbeOrder))
+                        .ifPresent(spec -> specDiscoveredProducer.publish(
+                                command.tenantId(), command.connectionId(), folder.externalId(), spec));
+            } catch (Exception ex) {
+                log.warn("Failed to publish spec.discovered for folder={}: {}", folder.externalId(), ex.getMessage());
+            }
+            ownershipProducer.publish(command.tenantId(), command.connectionId(), folder.externalId(),
+                    FolderOwnership.forFolder(command.providerType(), repositoryOwnership, folder.folder()));
+        }
     }
 
     /**

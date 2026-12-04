@@ -27,6 +27,7 @@ import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 @SpringBootTest
@@ -97,5 +98,101 @@ class SyncWorkerIT {
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
                 wireMock.verify(getRequestedFor(urlPathMatching("/orgs/acme/repos.*")))
         );
+    }
+
+    @Autowired
+    io.cartogra.ingestion.domain.SyncExecutionService syncExecutionService;
+
+    @Autowired
+    io.cartogra.ingestion.repository.MonorepoServiceRepository monorepoServiceRepository;
+
+    @Test
+    void monorepoEmitsOneServiceOwnerAndSpecPerFolder() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID connectionId = UUID.randomUUID();
+        String org = "mono-org-" + UUID.randomUUID().toString().substring(0, 8);
+        String repo = org + "/platform";
+        monorepoServiceRepository.replaceAll(tenantId, java.util.List.of(
+                new io.cartogra.ingestion.domain.MonorepoService(
+                        repo, "services/registry", "registry", "docs/api/registry.openapi.yaml"),
+                new io.cartogra.ingestion.domain.MonorepoService(repo, "frontend", "web", null)));
+
+        wireMock.stubFor(get(urlPathMatching("/orgs/" + org + "/repos.*")).willReturn(okJson("""
+                [{"id":1,"name":"platform","full_name":"%s","default_branch":"main","archived":false}]
+                """.formatted(repo))));
+        wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/commits.*")).willReturn(okJson("[]")));
+        wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/.*")).atPriority(10)
+                .willReturn(notFound()));
+        wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/CODEOWNERS")).willReturn(okJson(
+                fileJson("* @acme/platform\n/services/registry/ @acme/core\n/frontend/ @acme/web\n"))));
+        wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/services(%2F|/)registry(%2F|/)pom\\.xml"))
+                .willReturn(okJson(fileJson("<project/>"))));
+        wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/frontend(%2F|/)package\\.json"))
+                .willReturn(okJson(fileJson("{}"))));
+        wireMock.stubFor(get(urlPathMatching(
+                        "/repos/" + repo + "/contents/docs(%2F|/)api(%2F|/)registry\\.openapi\\.yaml"))
+                .willReturn(okJson(fileJson("openapi: 3.0.3\ninfo: {title: registry, version: 1.0.0}\n"))));
+
+        String config = objectMapper.writeValueAsString(Map.of(
+                "token", "test-token", "org", org, "apiBaseUrl", wireMock.baseUrl()));
+        var now = java.time.Instant.now();
+        scmConnectionRepository.save(new ScmConnection(
+                connectionId, tenantId, "github", config,
+                false, 15, null, null, null, null, false,
+                now, now, null));
+
+        syncExecutionService.execute(new SyncCommandPayload(connectionId, tenantId, "github"));
+
+        var services = poll("cartogra.ingestion.service.changed", tenantId, 2);
+        assertThat(services).extracting(n -> n.get("payload").get("externalId").stringValue())
+                .containsExactlyInAnyOrder(repo + "#services/registry", repo + "#frontend");
+        var registry = services.stream()
+                .filter(n -> n.get("payload").get("name").stringValue().equals("registry")).findFirst().orElseThrow();
+        assertThat(registry.get("payload").get("techStack").get(0).stringValue()).isEqualTo("java");
+        assertThat(registry.get("payload").get("repositoryUrl")).isNotNull();
+
+        var owners = poll("cartogra.ingestion.ownership.resolved", tenantId, 2);
+        assertThat(owners).extracting(n -> n.get("payload").get("repositoryFullName").stringValue())
+                .containsExactlyInAnyOrder(repo + "#services/registry", repo + "#frontend");
+        for (var owner : owners) {
+            String expected = owner.get("payload").get("repositoryFullName").stringValue().endsWith("registry")
+                    ? "core" : "web";
+            assertThat(owner.get("payload").get("ownerTeams").get(0).stringValue()).isEqualTo(expected);
+        }
+
+        var specs = poll("cartogra.ingestion.spec.discovered", tenantId, 1);
+        assertThat(specs.getFirst().get("payload").get("repositoryFullName").stringValue())
+                .isEqualTo(repo + "#services/registry");
+        assertThat(specs.getFirst().get("payload").get("filePath").stringValue())
+                .isEqualTo("docs/api/registry.openapi.yaml");
+    }
+
+    private static String fileJson(String content) {
+        return "{\"content\":\"" + java.util.Base64.getEncoder().encodeToString(
+                content.getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "\\n\",\"encoding\":\"base64\"}";
+    }
+
+    private java.util.List<tools.jackson.databind.JsonNode> poll(String topic, UUID tenantId, int expected) {
+        java.util.List<tools.jackson.databind.JsonNode> found = new java.util.ArrayList<>();
+        try (var consumer = new org.apache.kafka.clients.consumer.KafkaConsumer<String, String>(Map.of(
+                org.apache.kafka.clients.consumer.ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
+                org.apache.kafka.clients.consumer.ConsumerConfig.GROUP_ID_CONFIG, "mono-it-" + UUID.randomUUID(),
+                org.apache.kafka.clients.consumer.ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                org.apache.kafka.clients.consumer.ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
+                org.apache.kafka.common.serialization.StringDeserializer.class,
+                org.apache.kafka.clients.consumer.ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
+                org.apache.kafka.common.serialization.StringDeserializer.class))) {
+            consumer.subscribe(java.util.List.of(topic));
+            long deadline = System.currentTimeMillis() + 15_000;
+            while (System.currentTimeMillis() < deadline && found.size() < expected) {
+                consumer.poll(Duration.ofMillis(500)).forEach(r -> {
+                    if (r.value().contains(tenantId.toString())) {
+                        found.add(objectMapper.readTree(r.value()));
+                    }
+                });
+            }
+        }
+        org.assertj.core.api.Assertions.assertThat(found).hasSize(expected);
+        return found;
     }
 }

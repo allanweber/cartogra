@@ -8,6 +8,7 @@ import io.cartogra.web.security.InternalTokenCodec;
 import io.github.resilience4j.retry.Retry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import io.cartogra.web.client.ServerAddressObservationConvention;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -27,10 +28,11 @@ public class RegistryPlanLimitClient {
     private final RestClient restClient;
     private final Retry retry;
 
-    public RegistryPlanLimitClient(RegistryClientProperties props,
+    public RegistryPlanLimitClient(RegistryClientProperties props, RestClient.Builder restClientBuilder,
             TraceparentRequestInterceptor traceparentRequestInterceptor,
             InternalTokenCodec internalTokenCodec) {
-        this.restClient = RestClient.builder()
+        this.restClient = restClientBuilder
+                .observationConvention(new ServerAddressObservationConvention())
                 .baseUrl(props.baseUrl())
                 .requestInterceptor(traceparentRequestInterceptor)
                 .requestInterceptor(new ServiceTokenRequestInterceptor(internalTokenCodec, "ingestion", "registry"))

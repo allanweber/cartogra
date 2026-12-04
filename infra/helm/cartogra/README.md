@@ -9,7 +9,7 @@ Subcharts are rendered through the umbrella only. They call `common.*` templates
 | File | Use |
 |---|---|
 | `values.yaml` | Production shape: 3 replicas, PDB `minAvailable: 2`, HPA 3–6 (infra.md). |
-| `values-production.yaml` | Production (cartogra.dev) on single-node k3s ([ADR-0032](../../../docs/adr/0032-production-on-single-node-k3s.md)): 1 replica, no PDB/HPA, sized for 8GB. Guest mode on (Acme tenant), signup off. |
+| `values-production.yaml` | Production (cartogra.dev) on single-node k3s ([ADR-0032](../../../docs/adr/0032-production-on-single-node-k3s.md)): 1 replica, no PDB/HPA, sized for 8GB. Guest mode on (the guest tenant of `infra/k8s/guest-demo.sql`), signup off. |
 
 Required: `global.host` (ingress, OAuth redirects, CORS). CI sets `global.imageTag` to the commit SHA; `latest` is rejected.
 

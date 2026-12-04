@@ -5,28 +5,11 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: cartogra
+  # After the sign-up of the Cartogra tenant, the operator adds the label cartogra.io/tenant-id=<id of that tenant>
+  # with kubectl label (plan 040, BR-6). The k8s watch of Ingestion then discovers the Services of this namespace.
+  # This file does not set the label, because the id is known only after the sign-up.
   labels:
     pod-security.kubernetes.io/enforce: baseline
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: acme-system
-  labels:
-    pod-security.kubernetes.io/enforce: baseline
----
-# Also declared by the acme chart; the Helm metadata lets the chart adopt it, so CI needs no namespace write.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: acme-fintech
-  labels:
-    app.kubernetes.io/managed-by: Helm
-    cartogra.io/tenant-id: a0000000-0000-4000-8000-00000000ac3e
-    pod-security.kubernetes.io/enforce: baseline
-  annotations:
-    meta.helm.sh/release-name: acme
-    meta.helm.sh/release-namespace: acme-system
 ---
 # The log agent (infra/helm/log-agent, ADR-0036) mounts /var/log/pods with hostPath, which baseline blocks.
 # Only the admin installs it here. The deployer ServiceAccount gets no RoleBinding in this namespace, so a
@@ -68,50 +51,6 @@ metadata:
   name: deployer-admin
   namespace: cartogra
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: admin }
-subjects:
-  - { kind: ServiceAccount, name: deployer, namespace: ci-deploy }
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: deployer-admin
-  namespace: acme-system
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: admin }
-subjects:
-  - { kind: ServiceAccount, name: deployer, namespace: ci-deploy }
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: deployer-admin
-  namespace: acme-fintech
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: admin }
-subjects:
-  - { kind: ServiceAccount, name: deployer, namespace: ci-deploy }
----
-# The acme chart owns one ClusterRole and binding (the read-only discovery identity). Kubernetes only lets
-# CI grant what it holds, so it holds that read access and cannot create anything broader.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: ci-deployer
-rules:
-  - apiGroups: [""]
-    resources: [namespaces, services, endpoints]
-    verbs: [get, list, watch]
-  - apiGroups: [rbac.authorization.k8s.io]
-    resources: [clusterroles, clusterrolebindings]
-    verbs: [create]
-  - apiGroups: [rbac.authorization.k8s.io]
-    resources: [clusterroles, clusterrolebindings]
-    resourceNames: [acme-cartogra-reader]
-    verbs: [get, update, patch, delete]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: ci-deployer
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ci-deployer }
 subjects:
   - { kind: ServiceAccount, name: deployer, namespace: ci-deploy }
 ---
@@ -165,3 +104,41 @@ metadata:
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cartogra-cluster-read }
 subjects:
   - { kind: ServiceAccount, name: collector, namespace: cartogra }
+
+---
+# The k8s watch of Ingestion reads the Cartogra namespace with this identity (plan 040, BR-6). The operator
+# copies the token of the Secret cartogra-reader-token into the cluster connection of the Cartogra tenant.
+# Read only, and no Secrets or ConfigMaps.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cartogra-reader
+  namespace: cartogra
+automountServiceAccountToken: false
+---
+# Long-lived token for the cluster connection (Ingestion stores it encrypted). Rotate by deleting this Secret and re-applying.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cartogra-reader-token
+  namespace: cartogra
+  annotations:
+    kubernetes.io/service-account.name: cartogra-reader
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cartogra-reader
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, services, endpoints]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cartogra-reader
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cartogra-reader }
+subjects:
+  - { kind: ServiceAccount, name: cartogra-reader, namespace: cartogra }

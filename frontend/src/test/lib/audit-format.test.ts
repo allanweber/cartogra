@@ -54,6 +54,12 @@ describe('audit-format', () => {
     expect(auditCategory('api_key')).toBe('access')
   })
 
+  it('formats monorepo_services events', () => {
+    const e = event({ entityType: 'monorepo_services', action: 'updated', payload: {} })
+    expect(auditMessage(e)).toBe('Monorepo services updated')
+    expect(auditCategory('monorepo_services')).toBe('integration')
+  })
+
   it('shows system, the actor name, or a short user id', () => {
     expect(auditActor(event({ actorKind: 'system', actorId: null, actorName: null }))).toBe('system')
     expect(auditActor(event())).toBe('Alice')

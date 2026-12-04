@@ -8,7 +8,7 @@ export const AUDIT_CATEGORY_ENTITY_TYPES: Record<AuditCategory, string[]> = {
   team: ['team'],
   dependency: ['dependency'],
   drift: ['drift'],
-  integration: ['scm_connection', 'cluster', 'spec_paths'],
+  integration: ['scm_connection', 'cluster', 'spec_paths', 'monorepo_services'],
   access: ['user', 'invitation', 'oidc_config', 'api_key'],
 }
 
@@ -29,6 +29,7 @@ const ENTITY_LABELS: Record<string, string> = {
   scm_connection: 'SCM connection',
   cluster: 'Cluster',
   spec_paths: 'Spec discovery paths',
+  monorepo_services: 'Monorepo services',
   contract: 'Contract',
   user: 'User',
   invitation: 'Invitation',

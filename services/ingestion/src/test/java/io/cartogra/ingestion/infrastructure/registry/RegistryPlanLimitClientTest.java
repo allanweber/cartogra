@@ -10,6 +10,10 @@ import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.TraceFlags;
 import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.context.Context;
+import io.cartogra.web.tracing.SpanCapture;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.SpanKind;
+import org.springframework.web.client.RestClient;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -47,6 +51,32 @@ class RegistryPlanLimitClientTest {
     }
 
     @Test
+    void emitsClientSpan() {
+        WIRE_MOCK.stubFor(get(urlPathMatching("/internal/plan-limits/.*")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"data\":{\"maxScmConnections\":5,\"maxK8sClusters\":3}}")));
+        try (var capture = new SpanCapture()) {
+            var builder = RestClient.builder().observationRegistry(capture.registry());
+            var parent = capture.startSpan("parent");
+            try (var _ = parent.makeCurrent()) {
+                new RegistryPlanLimitClient(
+                        new RegistryClientProperties("http://localhost:" + WIRE_MOCK.port()), builder,
+                        new TraceparentRequestInterceptor(), InternalTokens.codec(Clock.systemUTC()))
+                        .fetchLimits(UUID.randomUUID());
+            } finally {
+                parent.end();
+            }
+
+            var clientSpans = capture.finishedSpans().stream()
+                    .filter(span -> span.getKind() == SpanKind.CLIENT).toList();
+            assertThat(clientSpans).hasSize(1);
+            assertThat(clientSpans.getFirst().getTraceId()).isEqualTo(parent.getSpanContext().getTraceId());
+            assertThat(clientSpans.getFirst().getAttributes().get(AttributeKey.stringKey("server.address")))
+                    .isEqualTo("localhost");
+        }
+    }
+
+    @Test
     void fetchLimitsSendsTraceparentHeader() {
         WIRE_MOCK.stubFor(get(urlPathMatching("/internal/plan-limits/.*"))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
@@ -56,6 +86,7 @@ class RegistryPlanLimitClientTest {
 
         var client = new RegistryPlanLimitClient(
                 new RegistryClientProperties("http://localhost:" + WIRE_MOCK.port()),
+                RestClient.builder(),
                 new TraceparentRequestInterceptor(),
                 InternalTokens.codec(Clock.systemUTC()));
 

@@ -40,8 +40,7 @@ Run in: frontend
 In order:
 1. ./gradlew build
 2. cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build
-3. cd seed/acme-fintech && pnpm typecheck && pnpm test
-4. cd frontend && pnpm test:e2e
+3. cd frontend && pnpm test:e2e
 
 ## Forbidden actions
 - Do not start containers outside Testcontainers.

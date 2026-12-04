@@ -5,9 +5,9 @@ global:
   environment: production
   host: cartogra.dev
 
-# Fixed Acme tenant UUID, created by the step-6 bootstrap Job. Referenced below for guest
-# mode (gateway); keep the references in sync.
-x-acmeTenantId: &acmeTenantId "a0000000-0000-4000-8000-00000000ac3e"
+# Fixed id of the guest tenant, created by infra/k8s/guest-demo.sql (plan 040, BR-11).
+# Referenced below for guest mode (gateway); keep the references in sync.
+x-guestTenantId: &guestTenantId "a0000000-0000-4000-8000-00000000ac3e"
 
 x-jvm: &jvm
   replicaCount: 1
@@ -24,14 +24,8 @@ x-jvm: &jvm
 gateway:
   <<: *jvm
   env:
-    GUEST_TENANT_ID: *acmeTenantId
+    GUEST_TENANT_ID: *guestTenantId
     SIGNUP_ENABLED: "false"
-    # Acme Fintech, the simulated customer (infra/helm/acme). Signup is off, so the gateway creates it.
-    BOOTSTRAP_TENANT_ID: *acmeTenantId
-    BOOTSTRAP_TENANT_NAME: Acme Fintech
-    BOOTSTRAP_TENANT_PLAN: business
-    BOOTSTRAP_ADMIN_EMAIL: admin@acme-fintech.invalid
-    BOOTSTRAP_TENANT_PUBLIC_SANDBOX: "true"
 
 registry:
   <<: *jvm
@@ -42,10 +36,6 @@ topology:
   resources:
     requests: { cpu: 250m, memory: 640Mi }
     limits: { cpu: 500m, memory: 640Mi }
-  env:
-    # Default P7D would hide seeded "missing" drift for a week. Safe only with continuous
-    # in-cluster Acme traffic (step 6); bursty traffic + a short window makes drift flap.
-    TOPOLOGY_DRIFT_MISSING_AFTER: PT1H
 
 ingestion:
   <<: *jvm
@@ -59,7 +49,7 @@ frontend:
   pdb: { enabled: false }
   autoscaling: { enabled: false }
   resources:
-    # A 100m limit made the probes time out during the acme rollouts (2026-12-02).
+    # A 100m limit made the probes time out during the rollouts of 2026-12-02.
     requests: { cpu: 100m, memory: 192Mi }
     limits: { cpu: 200m, memory: 192Mi }
 
@@ -68,6 +58,9 @@ collector:
   pdb: { enabled: false }
   # Self-telemetry to Grafana Cloud (ADR-0036). memory_limiter is 256/64 in files/grafana-cloud.yml (BR-12).
   grafanaCloud:
+    enabled: true
+  # Copy of the spans to the Cartogra tenant (plan 040). Needs cartogra-spans-key in the Secret collector.
+  selfTenant:
     enabled: true
   resources:
     requests: { cpu: 50m, memory: 320Mi }

@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -134,12 +134,13 @@ public class GitHubProvider implements ScmProvider {
         List<Map<String, Object>> entries = client.getCodeOwners(owner, repo);
 
         List<String> ownerTeams = new ArrayList<>();
-        Map<String, List<String>> pathOwners = new HashMap<>();
+        Map<String, List<String>> pathOwners = new LinkedHashMap<>();
 
         for (Map<String, Object> entry : entries) {
             String path = String.valueOf(entry.get("path"));
             @SuppressWarnings("unchecked")
             List<String> owners = (List<String>) entry.get("owners");
+            pathOwners.remove(path);
             pathOwners.put(path, owners);
             owners.stream()
                     .filter(o -> o.startsWith("@") && o.contains("/"))

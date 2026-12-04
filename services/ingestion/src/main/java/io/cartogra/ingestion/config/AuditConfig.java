@@ -2,6 +2,8 @@ package io.cartogra.ingestion.config;
 
 import io.cartogra.common.audit.AuditEventPort;
 import io.cartogra.web.audit.KafkaAuditEventAdapter;
+import io.micrometer.observation.ObservationRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,10 +20,14 @@ public class AuditConfig {
 
     @Bean
     public AuditEventPort auditEventPort(@Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
-                                         ObjectMapper objectMapper) {
+                                         ObjectMapper objectMapper,
+                                         ObjectProvider<ObservationRegistry> observationRegistry) {
         var producerFactory = new DefaultKafkaProducerFactory<>(
                 Map.<String, Object>of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers),
                 new StringSerializer(), new StringSerializer());
-        return new KafkaAuditEventAdapter(new KafkaTemplate<>(producerFactory), objectMapper);
+        var template = new KafkaTemplate<>(producerFactory);
+        template.setObservationRegistry(observationRegistry.getIfAvailable(() -> ObservationRegistry.NOOP));
+        template.setObservationEnabled(true);
+        return new KafkaAuditEventAdapter(template, objectMapper);
     }
 }

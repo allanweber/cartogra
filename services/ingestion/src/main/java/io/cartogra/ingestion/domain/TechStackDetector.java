@@ -16,9 +16,15 @@ public class TechStackDetector {
     private static final Logger log = LoggerFactory.getLogger(TechStackDetector.class);
 
     public List<String> detect(ScmProvider provider, ScmConnectionConfig config, ScmRepository repo) {
+        return detect(provider, config, repo, "");
+    }
+
+    /** Detects the tech stack from the files inside {@code folder}. An empty folder means the repository root. */
+    public List<String> detect(ScmProvider provider, ScmConnectionConfig config, ScmRepository repo, String folder) {
+        String prefix = folder.isEmpty() ? "" : folder + "/";
         List<String> stack = new ArrayList<>();
 
-        Optional<String> pomXml = safeGetFile(provider, config, repo, "pom.xml");
+        Optional<String> pomXml = safeGetFile(provider, config, repo, prefix + "pom.xml");
         if (pomXml.isPresent()) {
             addIfAbsent(stack, "java");
             if (pomXml.get().contains("spring-boot")) {
@@ -27,8 +33,8 @@ public class TechStackDetector {
         }
 
         if (!stack.contains("java")) {
-            Optional<String> buildGradle = safeGetFile(provider, config, repo, "build.gradle")
-                    .or(() -> safeGetFile(provider, config, repo, "build.gradle.kts"));
+            Optional<String> buildGradle = safeGetFile(provider, config, repo, prefix + "build.gradle")
+                    .or(() -> safeGetFile(provider, config, repo, prefix + "build.gradle.kts"));
             if (buildGradle.isPresent()) {
                 addIfAbsent(stack, "java");
                 if (buildGradle.get().contains("spring-boot")) {
@@ -37,19 +43,19 @@ public class TechStackDetector {
             }
         }
 
-        safeGetFile(provider, config, repo, "package.json")
+        safeGetFile(provider, config, repo, prefix + "package.json")
                 .ifPresent(_ -> addIfAbsent(stack, "javascript"));
 
-        safeGetFile(provider, config, repo, "go.mod")
+        safeGetFile(provider, config, repo, prefix + "go.mod")
                 .ifPresent(_ -> addIfAbsent(stack, "go"));
 
-        safeGetFile(provider, config, repo, "Cargo.toml")
+        safeGetFile(provider, config, repo, prefix + "Cargo.toml")
                 .ifPresent(_ -> addIfAbsent(stack, "rust"));
 
-        safeGetFile(provider, config, repo, "requirements.txt")
+        safeGetFile(provider, config, repo, prefix + "requirements.txt")
                 .ifPresent(_ -> addIfAbsent(stack, "python"));
 
-        safeGetFile(provider, config, repo, "Dockerfile")
+        safeGetFile(provider, config, repo, prefix + "Dockerfile")
                 .ifPresent(content -> detectFromDockerfile(content, stack));
 
         return List.copyOf(stack);

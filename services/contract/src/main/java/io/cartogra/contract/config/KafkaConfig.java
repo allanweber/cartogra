@@ -1,5 +1,8 @@
 package io.cartogra.contract.config;
 
+import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
+import org.springframework.kafka.config.ContainerCustomizer;
+import io.cartogra.web.kafka.DestinationNameListenerObservationConvention;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringSerializer;
@@ -34,7 +37,9 @@ public class KafkaConfig {
 
     @Bean
     public KafkaTemplate<String, String> dlqKafkaTemplate(ProducerFactory<String, String> dlqProducerFactory) {
-        return new KafkaTemplate<>(dlqProducerFactory);
+        var template = new KafkaTemplate<>(dlqProducerFactory);
+        template.setObservationEnabled(true);
+        return template;
     }
 
     @Bean
@@ -44,5 +49,10 @@ public class KafkaConfig {
         var errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 3));
         errorHandler.addNotRetryableExceptions(JacksonException.class);
         return errorHandler;
+    }
+
+    @Bean
+    public ContainerCustomizer<Object, Object, ConcurrentMessageListenerContainer<Object, Object>> listenerObservationCustomizer() {
+        return DestinationNameListenerObservationConvention.customizer();
     }
 }

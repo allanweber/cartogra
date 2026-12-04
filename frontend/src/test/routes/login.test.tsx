@@ -82,6 +82,21 @@ describe('LoginPage', () => {
       expect(screen.queryByRole('link', { name: /create account/i })).not.toBeInTheDocument()
     })
 
+    it('labels the OAuth buttons for login only when signup is off', () => {
+      mockFeatures = { signupEnabled: false, guestEnabled: false }
+      renderPage()
+      expect(screen.getByRole('button', { name: /sign in with github/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /sign in with google/i })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /continue with/i })).not.toBeInTheDocument()
+    })
+
+    it('keeps the continue labels when signup is on', () => {
+      mockFeatures = { signupEnabled: true, guestEnabled: false }
+      renderPage()
+      expect(screen.getByRole('button', { name: /continue with github/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /continue with google/i })).toBeInTheDocument()
+    })
+
     it('explains a refused OAuth sign-up', () => {
       searchParams.error = 'signup_disabled'
       renderPage()

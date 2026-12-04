@@ -2,17 +2,18 @@ import { isGuestUser } from '#/lib/guest'
 import { clearSessionCookie, writeSessionCookie } from '#/lib/session'
 import { sessionFromAccessToken } from '#/lib/token'
 import { useAuthStore } from '#/stores/useAuthStore'
-import { useTenantStore } from '#/stores/useTenantStore'
 
 export class ApiError extends Error {
   code: string
   traceId: string
+  details: Record<string, string>
 
-  constructor(code: string, message: string, traceId: string) {
+  constructor(code: string, message: string, traceId: string, details: Record<string, string> = {}) {
     super(message)
     this.name = 'ApiError'
     this.code = code
     this.traceId = traceId
+    this.details = details
   }
 }
 
@@ -108,8 +109,8 @@ async function parseResponse<T>(response: Response): Promise<T> {
   }
 
   if (!response.ok) {
-    const err = body.error as { code?: string; message?: string } | undefined
-    throw new ApiError(err?.code ?? 'UNKNOWN', err?.message ?? 'Request failed.', traceId)
+    const err = body.error as { code?: string; message?: string; details?: Record<string, string> } | undefined
+    throw new ApiError(err?.code ?? 'UNKNOWN', err?.message ?? 'Request failed.', traceId, err?.details ?? {})
   }
 
   return body.data as T
@@ -120,12 +121,7 @@ export async function apiFetch<T>(
   init?: RequestInit,
 ): Promise<T> {
   const baseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
-  const tenantId = useTenantStore.getState().currentTenantId
-
   const headers = new Headers(init?.headers)
-  if (tenantId) {
-    headers.set('X-Tenant-Id', tenantId)
-  }
 
   let response: Response
   try {
