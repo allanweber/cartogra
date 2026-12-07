@@ -8,6 +8,7 @@ import { AuthFormShell } from '#/components/AuthFormShell'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { ApiError, apiMutate } from '#/lib/api'
+import { safeRedirectPath } from '#/lib/redirect'
 import { writeSessionCookie } from '#/lib/session'
 import { sessionFromAccessToken } from '#/lib/token'
 import { useAuthFeatures } from '#/hooks/useAuthFeatures'
@@ -83,7 +84,7 @@ function LoginPage() {
       queryClient.clear()
       setLoading(false)
       setRedirecting(true)
-      navigate({ to: redirectTo ?? '/dashboard' })
+      navigate({ to: safeRedirectPath(redirectTo) })
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message)
