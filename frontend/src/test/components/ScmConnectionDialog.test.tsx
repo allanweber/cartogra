@@ -145,6 +145,35 @@ describe('ScmConnectionDialog — GitHub create', () => {
     })
   })
 
+  it('POST sends the repositories as a list of names', async () => {
+    vi.mocked(apiMutate).mockResolvedValue(GITHUB_CONN)
+    renderDialog({ provider: 'github' })
+
+    fireEvent.change(screen.getByPlaceholderText('Enter organization'), { target: { value: 'my-org' } })
+    fireEvent.change(screen.getByPlaceholderText('Enter access token'), { target: { value: 'tok' } })
+    fireEvent.change(screen.getByLabelText('Repositories'), { target: { value: 'cartogra, billing' } })
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+
+    await waitFor(() => {
+      const [, body] = vi.mocked(apiMutate).mock.calls[0]
+      expect(JSON.parse((body as any).config).repositories).toEqual(['cartogra', 'billing'])
+    })
+  })
+
+  it('PUT removes the repositories when the field is cleared', async () => {
+    vi.mocked(apiMutate).mockResolvedValue(GITHUB_CONN)
+    renderDialog({ provider: 'github', connection: { ...GITHUB_CONN, config: { ...GITHUB_CONN.config, repositories: ['cartogra'] } } })
+
+    expect(screen.getByLabelText('Repositories')).toHaveValue('cartogra')
+    fireEvent.change(screen.getByLabelText('Repositories'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+
+    await waitFor(() => {
+      const [, body] = vi.mocked(apiMutate).mock.calls[0]
+      expect(JSON.parse((body as any).config)).not.toHaveProperty('repositories')
+    })
+  })
+
   it('calls onOpenChange(false) after successful create', async () => {
     vi.mocked(apiMutate).mockResolvedValue(GITHUB_CONN)
     const { onOpenChange } = renderDialog({ provider: 'github' })
