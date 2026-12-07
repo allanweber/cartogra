@@ -35,18 +35,18 @@ Found: topics auto-created (`KAFKA_AUTO_CREATE_TOPICS_ENABLE=true` in compose + 
 - [ ] Registry publishes every team lifecycle event on `cartogra.registry.team.changed`, key = team id, `event_type` ∈ `team.{created,updated,deleted}`.
 - [ ] Topology `GraphNodeEventConsumer` listens only to `service.changed`; failures go to `cartogra.registry.service.changed.dlq`.
 - [ ] No code/test/live doc references the 6 old topic names (grep gate, step 6).
-- [ ] Acme `verify` passes unchanged: graph nodes appear after `load`.
+- [ ] Halcyon `verify` passes unchanged: graph nodes appear after `load`.
 - [ ] Old 6 topics + 3 `.dlq` deleted on demo cluster after deploy.
 
 ## Tests
 - Unit: producer tests (topic, key, `event_type`).
 - IT (Testcontainers Kafka): registry CRUD ITs, discovery IT, topology consumer IT incl. ordered register→update→delete and DLQ.
-- E2E: none — no UI change. Acme `verify` is the end-to-end check.
+- E2E: none — no UI change. Halcyon `verify` is the end-to-end check.
 
 ## Verification
 - `./gradlew :services:registry:build :services:topology:build` then `./gradlew build`.
 - Local: `docker compose -f infra/docker-compose/docker-compose.yml up`, create/update/delete a service via UI → `kafka-topics.sh --list` shows `service.changed`; topology graph reflects it.
-- After demo deploy + Acme verify green, one-off:
+- After demo deploy + Halcyon verify green, one-off:
   ```
   kubectl -n cartogra exec <kafka-pod> -- /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --delete --topic 'cartogra\.registry\.(service\.(registered|updated|deleted)|team\.(created|updated|deleted))(\.dlq)?'
   ```

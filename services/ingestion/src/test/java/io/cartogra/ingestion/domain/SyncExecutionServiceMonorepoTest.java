@@ -41,9 +41,9 @@ class SyncExecutionServiceMonorepoTest {
     private static final UUID TENANT = UUID.randomUUID();
     private static final UUID CONNECTION = UUID.randomUUID();
     private static final ScmRepository PLATFORM = new ScmRepository(
-            "1", "platform", "acme/platform", "main", false, null, "https://github.com/acme/platform");
+            "1", "platform", "halcyon/platform", "main", false, null, "https://github.com/halcyon/platform");
     private static final ScmRepository PLAIN = new ScmRepository(
-            "2", "plain", "acme/plain", "main", false, null, "https://github.com/acme/plain");
+            "2", "plain", "halcyon/plain", "main", false, null, "https://github.com/halcyon/plain");
 
     @Mock ScmProvider provider;
     @Mock SyncJobRepository syncJobRepository;
@@ -80,15 +80,15 @@ class SyncExecutionServiceMonorepoTest {
         when(techStackDetector.detect(any(), any(), any(), any())).thenReturn(List.of("java"));
         when(specDiscoverer.discover(any(), any(), any(), anyList())).thenReturn(Optional.empty());
         Map<String, List<String>> rules = new LinkedHashMap<>();
-        rules.put("/services/registry/", List.of("@acme/core"));
+        rules.put("/services/registry/", List.of("@halcyon/core"));
         when(provider.resolveOwnership(any(), any())).thenReturn(new OwnershipMap(List.of(), rules));
     }
 
     @Test
     void aRepositoryWithRowsEmitsOneServiceOwnerAndSpecPerFolderAndNoneForTheRepository() {
-        when(monorepoServiceService.byRepository(TENANT)).thenReturn(Map.of("acme/platform", List.of(
-                new MonorepoService("acme/platform", "services/registry", "registry", "docs/api/registry.yaml"),
-                new MonorepoService("acme/platform", "frontend", "web", null))));
+        when(monorepoServiceService.byRepository(TENANT)).thenReturn(Map.of("halcyon/platform", List.of(
+                new MonorepoService("halcyon/platform", "services/registry", "registry", "docs/api/registry.yaml"),
+                new MonorepoService("halcyon/platform", "frontend", "web", null))));
         SpecFile spec = new SpecFile("docs/api/registry.yaml", "openapi: 3.0.3");
         when(specDiscoverer.discover(any(), any(), eq(PLATFORM), eq(List.of("docs/api/registry.yaml"))))
                 .thenReturn(Optional.of(spec));
@@ -98,25 +98,25 @@ class SyncExecutionServiceMonorepoTest {
         ArgumentCaptor<ServiceDiscoveredPayload> discovered = ArgumentCaptor.forClass(ServiceDiscoveredPayload.class);
         verify(serviceChangedProducer, org.mockito.Mockito.times(3)).publishDiscovered(discovered.capture());
         List<ServiceDiscoveredPayload> platformEvents = discovered.getAllValues().stream()
-                .filter(p -> p.externalId().startsWith("acme/platform")).toList();
+                .filter(p -> p.externalId().startsWith("halcyon/platform")).toList();
         assertThat(platformEvents).extracting(ServiceDiscoveredPayload::externalId)
-                .containsExactly("acme/platform#services/registry", "acme/platform#frontend");
+                .containsExactly("halcyon/platform#services/registry", "halcyon/platform#frontend");
         assertThat(platformEvents).extracting(ServiceDiscoveredPayload::name).containsExactly("registry", "web");
         assertThat(platformEvents.getFirst().techStack()).containsExactly("java");
-        assertThat(platformEvents.getFirst().repositoryUrl()).isEqualTo("https://github.com/acme/platform");
+        assertThat(platformEvents.getFirst().repositoryUrl()).isEqualTo("https://github.com/halcyon/platform");
         assertThat(discovered.getAllValues()).extracting(ServiceDiscoveredPayload::externalId)
-                .contains("acme/plain").doesNotContain("acme/platform");
+                .contains("halcyon/plain").doesNotContain("halcyon/platform");
         verify(techStackDetector).detect(eq(provider), any(), eq(PLATFORM), eq("services/registry"));
 
-        verify(specDiscoveredProducer).publish(TENANT, CONNECTION, "acme/platform#services/registry", spec);
-        verify(specDiscoveredProducer, never()).publish(any(), any(), eq("acme/platform#frontend"), any());
+        verify(specDiscoveredProducer).publish(TENANT, CONNECTION, "halcyon/platform#services/registry", spec);
+        verify(specDiscoveredProducer, never()).publish(any(), any(), eq("halcyon/platform#frontend"), any());
         verify(specDiscoverer).discover(any(), any(), eq(PLATFORM), eq(List.of("frontend/openapi.yaml")));
 
         ArgumentCaptor<OwnershipMap> owners = ArgumentCaptor.forClass(OwnershipMap.class);
-        verify(ownershipProducer).publish(eq(TENANT), eq(CONNECTION), eq("acme/platform#services/registry"),
+        verify(ownershipProducer).publish(eq(TENANT), eq(CONNECTION), eq("halcyon/platform#services/registry"),
                 owners.capture());
         assertThat(owners.getValue().ownerTeams()).containsExactly("core");
-        verify(ownershipProducer).publish(eq(TENANT), eq(CONNECTION), eq("acme/platform#frontend"), any(OwnershipMap.class));
+        verify(ownershipProducer).publish(eq(TENANT), eq(CONNECTION), eq("halcyon/platform#frontend"), any(OwnershipMap.class));
         verify(ownershipProducer).publish(eq(TENANT), eq(CONNECTION), eq(PLAIN), any(OwnershipMap.class));
         verify(ownershipProducer, never()).publish(any(), any(), eq(PLATFORM), any(OwnershipMap.class));
     }

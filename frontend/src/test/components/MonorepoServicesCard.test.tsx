@@ -24,7 +24,7 @@ vi.mock('#/lib/api', () => ({
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-const ROW = { repository: 'acme/platform', folder: 'services/registry', serviceName: 'registry', specPath: null }
+const ROW = { repository: 'halcyon/platform', folder: 'services/registry', serviceName: 'registry', specPath: null }
 
 function setRoles(roles: string[]) {
   useAuthStore.setState({
@@ -59,7 +59,7 @@ describe('MonorepoServicesCard', () => {
     renderCard()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add row' }))
-    fireEvent.change(screen.getByLabelText('Repository of row 1'), { target: { value: ' acme/platform ' } })
+    fireEvent.change(screen.getByLabelText('Repository of row 1'), { target: { value: ' halcyon/platform ' } })
     fireEvent.change(screen.getByLabelText('Folder of row 1'), { target: { value: 'services/registry' } })
     fireEvent.change(screen.getByLabelText('Service of row 1'), { target: { value: 'registry' } })
     fireEvent.change(screen.getByLabelText('Spec file of row 1'), {
@@ -73,7 +73,7 @@ describe('MonorepoServicesCard', () => {
         {
           services: [
             {
-              repository: 'acme/platform',
+              repository: 'halcyon/platform',
               folder: 'services/registry',
               serviceName: 'registry',
               specPath: 'docs/api/registry.openapi.yaml',
@@ -115,7 +115,7 @@ describe('MonorepoServicesCard', () => {
 
     await screen.findByLabelText('Service of row 1')
     fireEvent.click(screen.getByRole('button', { name: 'Add row' }))
-    fireEvent.change(screen.getByLabelText('Repository of row 2'), { target: { value: 'acme/platform' } })
+    fireEvent.change(screen.getByLabelText('Repository of row 2'), { target: { value: 'halcyon/platform' } })
     fireEvent.change(screen.getByLabelText('Folder of row 2'), { target: { value: 'services/other' } })
     fireEvent.change(screen.getByLabelText('Service of row 2'), { target: { value: 'Registry' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

@@ -68,7 +68,7 @@ This file is the canonical reference for all BIP artifacts. Every BIP planning s
 | 7.2 | [Tracking Tokens and Latency for Each Tenant Request](7.2-tokens-and-latency-per-tenant.md) | planned |  | ✓ |  | ✓ |  |
 | 7.3 | [The Trust Model Users Need Before They Believe an AI Finding](7.3-the-trust-model-for-ai-findings.md) | planned | ✓ | ✓ |  | ✓ |  |
 | 7.4 | [Natural Language Over PostgreSQL: Allowlists, Bound Parameters, Row Limits, Timeouts](7.4-nl-over-postgres-with-guards.md) | planned | ✓ | ✓ |  | ✓ |  |
-| 7.4 | [NL Query Demo Against the Live Acme Tenant](7.4-nl-query-demo.md) | planned |  | ✓ |  | ✓ | ✓ |
+| 7.4 | [NL Query Demo Against the Live Halcyon Tenant](7.4-nl-query-demo.md) | planned |  | ✓ |  | ✓ | ✓ |
 | 7.6 | [Endpoint-Level Consumers: Name Only the Services That Call the Changed Operation](7.6-endpoint-level-consumers.md) | planned |  | ✓ |  | ✓ |  |
 | 7.8 | [v3 Is Published, v2 Is Deployed](7.8-published-is-not-deployed.md) | planned |  | ✓ |  | ✓ |  |
 | 8.0 | [Flyway in a Multi-Service Monorepo That Shares One Postgres](8.0-flyway-in-a-monorepo.md) | planned | ✓ | ✓ |  | ✓ |  |

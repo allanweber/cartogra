@@ -69,7 +69,7 @@ Constraints found during the exploration:
 18. `frontend/src/components/SpecPathsCard.tsx` (named export, `useQuery`/`useMutation`, queryKey `['ingestion','spec-paths']`, Skeleton/Alert with the traceId), used in `routes/_authenticated/settings.connections.tsx`.
 
 ### Seed / k3d / docs
-19. `seed/acme-fintech/src/verify.ts`: `verifySpecDiscovery`. If the tenant has an SCM connection, each seed service must have a contract. A service with no manual seed versions must also have a `source=discovery` version; a service with manual seed versions gets `UNCHANGED` from discovery, so only its contract is checked. If there is no SCM connection, it prints `SKIP`.
+19. `seed/halcyon-pay/src/verify.ts`: `verifySpecDiscovery`. If the tenant has an SCM connection, each seed service must have a contract. A service with no manual seed versions must also have a `source=discovery` version; a service with manual seed versions gets `UNCHANGED` from discovery, so only its contract is checked. If there is no SCM connection, it prints `SKIP`.
 20. `infra/helm/local-test.sh`: a step `"Check 5.8 spec discovery"` (see Tests).
 21. Docs:
     - ADR-0018: amend it (no service_id, contract resolves through the projection or the registry lookup, PENDING, the discovered_specs key, the 512 KiB cap).
@@ -120,7 +120,7 @@ Constraints found during the exploration:
 - `./gradlew build` from the repo root.
 - `cd frontend && pnpm test && pnpm lint && pnpm typecheck`.
 - `sh .claude/skills/task-eval/k3d-run.sh` (local-test.sh `--e2e`). Read the `REPORT` paths and confirm that the 5.8 step and `settings-spec-paths.spec.ts` pass.
-- After the deploy (user merge): `pnpm acme verify` against cartogra.dev. `verifySpecDiscovery` passes, or prints SKIP when there is no SCM connection.
+- After the deploy (user merge): `pnpm halcyon verify` against cartogra.dev. `verifySpecDiscovery` passes, or prints SKIP when there is no SCM connection.
 
 ## Out of scope
 - A spec removed from a repo (the contract stays; no deprecation).

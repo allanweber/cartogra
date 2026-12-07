@@ -52,7 +52,7 @@ class ServiceByExternalIdInternalControllerIT {
     @Test
     void returnsTheServiceIdOfALiveServiceWithTheExternalId() throws Exception {
         UUID tenantId = seedTenant();
-        String externalId = "acme/payments-" + UUID.randomUUID();
+        String externalId = "halcyon/payments-" + UUID.randomUUID();
         UUID serviceId = insertScmService(tenantId, externalId);
 
         HttpResponse<String> resp = find(tenantId, externalId, true);
@@ -66,14 +66,14 @@ class ServiceByExternalIdInternalControllerIT {
     void unknownDeletedOrCrossTenantExternalIdGives404() throws Exception {
         UUID tenantId = seedTenant();
         UUID other = seedTenant();
-        String otherTenants = "acme/other-" + UUID.randomUUID();
+        String otherTenants = "halcyon/other-" + UUID.randomUUID();
         insertScmService(other, otherTenants);
-        String deleted = "acme/deleted-" + UUID.randomUUID();
+        String deleted = "halcyon/deleted-" + UUID.randomUUID();
         UUID deletedId = insertScmService(tenantId, deleted);
         TenantContext.runAs(tenantId, () -> jdbcTemplate.update(
                 "UPDATE services SET deleted_at = now() WHERE id = :id", new MapSqlParameterSource("id", deletedId)));
 
-        assertThat(find(tenantId, "acme/unknown-" + UUID.randomUUID(), true).statusCode()).isEqualTo(404);
+        assertThat(find(tenantId, "halcyon/unknown-" + UUID.randomUUID(), true).statusCode()).isEqualTo(404);
         assertThat(find(tenantId, otherTenants, true).statusCode()).isEqualTo(404);
         assertThat(find(tenantId, deleted, true).statusCode()).isEqualTo(404);
     }
@@ -81,7 +81,7 @@ class ServiceByExternalIdInternalControllerIT {
     @Test
     void callWithoutAnInternalTokenGives401() throws Exception {
         UUID tenantId = seedTenant();
-        assertThat(find(tenantId, "acme/any", false).statusCode()).isEqualTo(401);
+        assertThat(find(tenantId, "halcyon/any", false).statusCode()).isEqualTo(401);
     }
 
     private HttpResponse<String> find(UUID tenantId, String externalId, boolean withToken) throws Exception {

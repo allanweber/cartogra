@@ -35,7 +35,7 @@ All the tests that the plan names exist, and they pass in my run. T21 fixes the 
 | T15 | PASS | `ApiKeyCreateDialog.tsx`, `ApiKeyRevealDialog.tsx`, `useApiKeys.ts`; vitest "admin creates, sees key once, revokes" and "plan limit error shown" pass |
 | T16 | PASS | `frontend/src/lib/audit-format.ts`; vitest "formats api_key events" passes |
 | T17 | PASS (log) | `frontend/e2e/api-keys.spec.ts:47-111`. I did not run the e2e (forbidden in this round). Evidence: the orchestrator log `e2e2.log` shows 10 passed, including `api-keys.spec.ts:47` and `:80`. The log is from 12:30, after the last frontend change (12:24:44) |
-| T18 | PASS | `seed/acme-fintech/src/verify.ts:252-299`, `src/api.ts`; vitest "breaking verify runs the CI check and revokes the key" passes (29/29 in the file) |
+| T18 | PASS | `seed/halcyon-pay/src/verify.ts:252-299`, `src/api.ts`; vitest "breaking verify runs the CI check and revokes the key" passes (29/29 in the file) |
 | T19 | UNVERIFIED (k3d step) | The step is at `infra/helm/local-test.sh` ("Check 5.5 CI check"). It was not run, by design |
 | T20 | PASS with a gap (R2-F4) | The openapi files, `data-model.md`, `system-overview.md` and the 3 `CONTEXT.md` files are updated. `docs/bip/1.48-gateway-auth-rationale.md` still says that API keys are planned |
 | T21 | PASS | `ApiKeyAuthenticationFilter.java:53-56` calls `RateLimitFilter.allowBeforeKeyLookup` (`RateLimitFilter.java:98-109`) before the header check and the lookup. `ApiKeyRateLimitIT.badKeysAreRateLimitedByIp` passes: 10 bad keys give 401 then 429, and `findActiveByHash` runs at most 4 times. The test fails if the IP bucket is removed (10 lookups) |
@@ -104,7 +104,7 @@ All the tests that the plan names exist, and they pass in my run. T21 fixes the 
 | AC-7 | PASS | `ContractCheckIT` (1 row on success, 0 rows on 404, 409, 422, 400) |
 | AC-8 | PASS | `ApiKeyCrudIT`, `AuditKindTest.apiKeyIsHiddenFromGuests` |
 | AC-9 | PASS | `ApiKeyRateLimitIT.keyBucketDoesNotDrainTenantBucket` (Redis key asserts) |
-| AC-10 | UNVERIFIED (k3d step) | Not run, by design. The Acme plan limit on k3d and production is a manual step (T24 change) |
+| AC-10 | UNVERIFIED (k3d step) | Not run, by design. The Halcyon plan limit on k3d and production is a manual step (T24 change) |
 | AC-11 | UNVERIFIED (k3d step) | Open by design. R2-F1, R2-F3 and R2-F5 are review findings that are not fixed or answered yet |
 
 ### Data model
@@ -187,7 +187,7 @@ No change touches an item of "Out of scope".
 | `./gradlew --continue :services:registry:test --rerun --tests '*ApiKeyCrudIT' --tests '*ApiKeyServiceTest' --tests '*registry.api.WriteAuthorizationIT' --tests '*registry.RowLevelSecurityIT' --tests '*FlywayMigrationSmokeTest' :services:contract:test --rerun --tests '*ContractCheckIT' --tests '*ContractCheckServiceTest' --tests '*ConsumerServiceTest' --tests '*contract.api.WriteAuthorizationIT' --tests '*contract.RowLevelSecurityIT'` | BUILD SUCCESSFUL. 0 failures: ApiKeyCrudIT 7, registry WriteAuthorizationIT 8, ApiKeyServiceTest 4, FlywayMigrationSmokeTest 6, registry RowLevelSecurityIT 4, ContractCheckIT 9, contract WriteAuthorizationIT 5, ConsumerServiceTest 6, ContractCheckServiceTest 7, contract RowLevelSecurityIT 6 |
 | `pnpm exec vitest run src/test/routes/settings.api-keys.test.tsx src/test/lib/audit-format.test.ts src/test/routes/placeholder-pages.test.tsx` (frontend) | 3 files, 13 tests pass |
 | `pnpm typecheck`, `pnpm lint` (frontend) | No errors |
-| `pnpm exec vitest run test/verify.test.ts`, `pnpm typecheck` (seed/acme-fintech) | 29 tests pass; no type errors |
+| `pnpm exec vitest run test/verify.test.ts`, `pnpm typecheck` (seed/halcyon-pay) | 29 tests pass; no type errors |
 | `java -cp spring-web-7.0.7.jar:spring-core-7.0.7.jar PP.java` (scratch program: `PathPatternParser.defaultInstance.parse("/check")`) | `/check` matches `/check`: true; `/check` matches `/check/`: false |
 | `grep` of `build2.log` and `e2e2.log` (orchestrator logs) | `./gradlew build`: BUILD SUCCESSFUL at 12:34, after the last source change (12:24:52). Playwright: 10 passed at 12:30, after the last frontend change (12:24:44) |
 
@@ -200,13 +200,13 @@ I did not run `infra/helm/local-test.sh` or the e2e, start containers outside Te
 | F-1 (major): bad keys skip the rate limit | FIXED | `ApiKeyAuthenticationFilter.java:53-56`, `RateLimitFilter.java:98-109`; `ApiKeyRateLimitIT.badKeysAreRateLimitedByIp` |
 | F-2: bucket test cannot see a fall back to the IP bucket | FIXED | `ApiKeyRateLimitIT.java:58-60` (Redis key asserts) |
 | F-3: contract CONTEXT says CI checks planned | FIXED | `services/contract/CONTEXT.md:3` |
-| F-4: failed key create stops verify | FIXED | `verify.ts:274-280`; vitest "a failed key create is one failed check". The Acme plan check stays manual (T24 change) |
+| F-4: failed key create stops verify | FIXED | `verify.ts:274-280`; vitest "a failed key create is one failed check". The Halcyon plan check stays manual (T24 change) |
 | F-5: expiry in UTC | OPEN | R2-F3 |
 | Standards hard 1: unbounded consumer query | FIXED | `ConsumerService.java:31,71-74` |
 | Standards hard 2: unclamped list limit | FIXED | `ApiKeyService.java:97-101` |
 | Standards hard 3: raw table, no TanStack Table | FIXED | `settings.api-keys.tsx:75-132` |
 | Spec (a)1: `CONTEXT-MAP.md` not changed | NO ACTION | The file has no "planned" note (round 1) |
-| Spec (a)2: Acme plan not checked | OPEN (manual) | T24 change: a manual step for the user before AC-10 |
+| Spec (a)2: Halcyon plan not checked | OPEN (manual) | T24 change: a manual step for the user before AC-10 |
 | Spec (b)1: `PlanLimits` 4-argument constructor | OPEN | R2-F5 |
 | Spec (b)2: gateway strips the key header | NO ACTION | Safe |
 | Spec (c)1: bad keys skip the rate limit | FIXED | Same as F-1 |
@@ -251,7 +251,7 @@ Round 1 findings:
 | # | Finding | Status |
 |---|---|---|
 | (a)1 | `CONTEXT-MAP.md` not changed | Open, trivial |
-| (a)2 | Acme plan check on k3d/prod | Accepted (T24: manual step); verify reports a failed key create (`verify.ts:275-279`) |
+| (a)2 | Halcyon plan check on k3d/prod | Accepted (T24: manual step); verify reports a failed key create (`verify.ts:275-279`) |
 | (b)1 | `PlanLimits` 4-arg constructor defaults to UNLIMITED | Open (`PlanLimits.java:6-8`); production uses 5 args |
 | (b)2 | Gateway strips `X-Cartogra-Api-Key` | Open, harmless |
 | (c)1 | Bad keys skip the rate limit | Fixed by T21 (`ApiKeyAuthenticationFilter.java:53`, `RateLimitFilter.java:98-109`) |

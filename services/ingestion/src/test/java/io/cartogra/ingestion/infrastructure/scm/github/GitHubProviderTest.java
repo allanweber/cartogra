@@ -32,18 +32,18 @@ class GitHubProviderTest {
 
     @Test
     void listRepositories_returnsActiveRepos() {
-        wireMock.stubFor(get(urlPathEqualTo("/orgs/acme/repos"))
+        wireMock.stubFor(get(urlPathEqualTo("/orgs/halcyon/repos"))
                 .willReturn(okJson("""
                         [
-                          {"id": 1, "name": "payments", "full_name": "acme/payments",
+                          {"id": 1, "name": "payments", "full_name": "halcyon/payments",
                            "default_branch": "main", "archived": false},
-                          {"id": 2, "name": "legacy", "full_name": "acme/legacy",
+                          {"id": 2, "name": "legacy", "full_name": "halcyon/legacy",
                            "default_branch": "master", "archived": true}
                         ]
                         """)));
 
         var provider = new GitHubProvider();
-        List<ScmRepository> repos = provider.listRepositories(config("acme"));
+        List<ScmRepository> repos = provider.listRepositories(config("halcyon"));
 
         assertThat(repos).hasSize(2);
         assertThat(repos.get(0).name()).isEqualTo("payments");
@@ -55,24 +55,24 @@ class GitHubProviderTest {
     @Test
     void getFileContents_returnsDecodedContent() {
         String encoded = java.util.Base64.getEncoder()
-                .encodeToString("# CODEOWNERS\n* @acme/platform\n".getBytes());
-        wireMock.stubFor(get(urlPathEqualTo("/repos/acme/payments/contents/CODEOWNERS"))
+                .encodeToString("# CODEOWNERS\n* @halcyon/platform\n".getBytes());
+        wireMock.stubFor(get(urlPathEqualTo("/repos/halcyon/payments/contents/CODEOWNERS"))
                 .willReturn(okJson("{\"content\": \"" + encoded + "\"}")));
 
         var provider = new GitHubProvider();
-        Optional<String> content = provider.getFileContents(config("acme"), "acme/payments", "CODEOWNERS");
+        Optional<String> content = provider.getFileContents(config("halcyon"), "halcyon/payments", "CODEOWNERS");
 
         assertThat(content).isPresent();
-        assertThat(content.get()).contains("@acme/platform");
+        assertThat(content.get()).contains("@halcyon/platform");
     }
 
     @Test
     void getFileContents_returnsEmptyWhenNotFound() {
-        wireMock.stubFor(get(urlPathEqualTo("/repos/acme/payments/contents/CODEOWNERS"))
+        wireMock.stubFor(get(urlPathEqualTo("/repos/halcyon/payments/contents/CODEOWNERS"))
                 .willReturn(notFound()));
 
         var provider = new GitHubProvider();
-        Optional<String> content = provider.getFileContents(config("acme"), "acme/payments", "CODEOWNERS");
+        Optional<String> content = provider.getFileContents(config("halcyon"), "halcyon/payments", "CODEOWNERS");
 
         assertThat(content).isEmpty();
     }
@@ -80,17 +80,17 @@ class GitHubProviderTest {
     @Test
     void resolveOwnership_parsesCodeOwners() {
         String encoded = java.util.Base64.getEncoder()
-                .encodeToString("* @acme/platform @alice alice@acme.com\n/src @acme/backend\n".getBytes());
-        wireMock.stubFor(get(urlPathEqualTo("/repos/acme/payments/contents/CODEOWNERS"))
+                .encodeToString("* @halcyon/platform @alice alice@halcyon.com\n/src @halcyon/backend\n".getBytes());
+        wireMock.stubFor(get(urlPathEqualTo("/repos/halcyon/payments/contents/CODEOWNERS"))
                 .willReturn(okJson("{\"content\": \"" + encoded + "\"}")));
 
         var provider = new GitHubProvider();
-        var repo = new ScmRepository("1", "payments", "acme/payments", "main", false, null, null);
-        OwnershipMap map = provider.resolveOwnership(config("acme"), repo);
+        var repo = new ScmRepository("1", "payments", "halcyon/payments", "main", false, null, null);
+        OwnershipMap map = provider.resolveOwnership(config("halcyon"), repo);
 
         assertThat(map.pathOwners()).containsKey("*");
         assertThat(map.pathOwners()).containsKey("/src");
-        assertThat(map.pathOwners().get("*")).containsExactly("@acme/platform", "@alice", "alice@acme.com");
+        assertThat(map.pathOwners().get("*")).containsExactly("@halcyon/platform", "@alice", "alice@halcyon.com");
         assertThat(map.ownerTeams()).containsExactlyInAnyOrder("platform", "backend");
     }
 }

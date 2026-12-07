@@ -90,7 +90,7 @@ function makeAuditEvent(overrides: Partial<AuditEvent>): AuditEvent {
     action: 'created',
     actorKind: 'user',
     actorId: 'u-1',
-    actorName: 'alice@acme.dev',
+    actorName: 'alice@halcyon.dev',
     payload: { name: 'checkout-api' },
     occurredAt: new Date().toISOString(),
     ...overrides,
@@ -333,7 +333,7 @@ describe('DashboardPage', () => {
       expect(await screen.findAllByTestId('activity-event')).toHaveLength(2)
       expect(screen.getByText('checkout-api')).toBeInTheDocument()
       expect(screen.getByText(/Service created/)).toBeInTheDocument()
-      expect(screen.getByText(/alice@acme\.dev/)).toBeInTheDocument()
+      expect(screen.getByText(/alice@halcyon\.dev/)).toBeInTheDocument()
       expect(screen.getByText('orders → billing')).toBeInTheDocument()
       expect(screen.getByText(/Drift detected/)).toBeInTheDocument()
     })

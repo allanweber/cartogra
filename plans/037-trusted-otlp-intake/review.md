@@ -39,8 +39,8 @@ This round replaces the round 2 report. Round 2 had the result CHANGES REQUIRED 
 | T16 | PASS | `SpanLinkProperties.java:14`; `services/topology/src/main/resources/application.yml:58`; `SpanLinkPropertiesTest.defaultTtlIsTwentyFourHours` PASSED. |
 | T17 | PASS | `helm lint infra/helm/cartogra` passed. `rg -n 'kafka\|CARTOGRA_TENANT_ID\|no-self' infra/helm/cartogra/charts/collector` has no match (rc 1). The `collector:` block of `values-production.yaml` has no match. |
 | T18 | PASS | `docker compose -f infra/docker-compose/docker-compose.dev.yml config -q` rc 0. `docker-compose.yml` gives rc 0 only with values for its required secrets (see section 4). The `rg` search of `otel-collector.yml` has no match. `rg CARTOGRA_TENANT_ID infra/ seed/` has no match. |
-| T19 | PASS | `/home/allan/developer/cartogra/seed/acme-fintech/app/tracing.ts:21-27,39-48`; `server.ts:78-88`; `tracing.test.ts › sends the API key header and skips the exporter without a key` passed; seed `pnpm typecheck && pnpm test` rc 0 (92 tests). |
-| T20 | PASS | `helm lint infra/helm/acme --set image.tag=x` passed. The render has 21 Deployments and 21 `optional: true` Secret volumes. `ACME_OTLP_API_KEY` occurs 42 times. The volume form is in "Changes during execution". |
+| T19 | PASS | `/home/allan/developer/cartogra/seed/halcyon-pay/app/tracing.ts:21-27,39-48`; `server.ts:78-88`; `tracing.test.ts › sends the API key header and skips the exporter without a key` passed; seed `pnpm typecheck && pnpm test` rc 0 (92 tests). |
+| T20 | PASS | `helm lint infra/helm/halcyon --set image.tag=x` passed. The render has 21 Deployments and 21 `optional: true` Secret volumes. `HALCYON_OTLP_API_KEY` occurs 42 times. The volume form is in "Changes during execution". |
 | T21 | PASS | `/home/allan/developer/cartogra/frontend/src/components/ApiKeyCreateDialog.tsx:46-48,103`; `useApiKeys.ts:8-15`; `ApiKeyCreateDialog.test.tsx › sends the fixed scope` passed. |
 | T22 | PASS | `settings.connections.tsx:67,139-142,347-350`; `OtelIntakeDialog.tsx`; `OtelIntakeSnippet.tsx:6-14`; `OtelIntakeDialog.test.tsx › lists keys, creates one, and shows the snippet once` and `shows no create or revoke control to a member` passed. |
 | T23 | PASS | `/home/allan/developer/cartogra/frontend/src/components/OtelIntakeStatus.tsx:10-14,30-80`; `OtelIntakeStatus.test.tsx › shows last span, counts, and limit` and `shows the limit per second for Business` passed. |
@@ -82,7 +82,7 @@ This round replaces the round 2 report. Round 2 had the result CHANGES REQUIRED 
 | BR-15 | PASS | `TenantControllerIT.tenantShowsEffectiveIntakeLimit`. |
 | BR-16 | PASS | `OtelIntakeDialog.test.tsx`, `OtelIntakeStatus.test.tsx`, e2e `otel-intake.spec.ts`. |
 | BR-17 | PASS | T17 and T18 searches; `values-production.yaml` `collector:` block has no tenant. |
-| BR-18 | PASS | `tracing.test.ts`; Acme chart render. |
+| BR-18 | PASS | `tracing.test.ts`; Halcyon chart render. |
 | BR-19 | PASS | T28, T29, and T39 checks. |
 
 ### Scenarios
@@ -207,9 +207,9 @@ Assertion changes in existing tests: the TTL changes from 5 min to 24 h (`Unreso
 | `./gradlew :services:gateway:test --rerun` | rc 0, 1 min 58 s: 237 PASSED, 0 FAILED, 0 SKIPPED. `OtlpIntakeIT` 7 of 7 PASSED. |
 | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | rc 0 (62 files, 536 tests). |
 | `pnpm vitest run` of the four named frontend test files, verbose | 29 passed, with each named test of T21 to T24 and T36. |
-| `cd seed/acme-fintech && pnpm typecheck && pnpm test`; `vitest run test/tracing.test.ts` | rc 0 (92 tests); the named test passed. |
-| `helm lint infra/helm/cartogra`; `helm lint infra/helm/acme --set image.tag=x` | Both passed. |
-| `helm template infra/helm/acme --set image.tag=x` with `rg -c` | 42 `ACME_OTLP_API_KEY`, 21 `optional: true`, 21 Deployments. |
+| `cd seed/halcyon-pay && pnpm typecheck && pnpm test`; `vitest run test/tracing.test.ts` | rc 0 (92 tests); the named test passed. |
+| `helm lint infra/helm/cartogra`; `helm lint infra/helm/halcyon --set image.tag=x` | Both passed. |
+| `helm template infra/helm/halcyon --set image.tag=x` with `rg -c` | 42 `HALCYON_OTLP_API_KEY`, 21 `optional: true`, 21 Deployments. |
 | `helm template t infra/helm/cartogra -f values-production.yaml --set alerting.email.to=x@example.com` with a YAML scan | NetworkPolicies and Kafka clients as in section 5; the gateway has `SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092`; `/api` goes from Traefik to the gateway. |
 | `docker compose -f infra/docker-compose/docker-compose.dev.yml config -q` | rc 0 (no container started). |
 | `docker compose -f infra/docker-compose/docker-compose.yml config -q` | rc 1 without the required secrets; rc 0 with dummy values (no container started). |

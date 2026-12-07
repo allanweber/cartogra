@@ -19,7 +19,7 @@ Plan: [plan.md](./plan.md)
 - [x] T15 Create, show once, revoke: tests `settings.api-keys.test.tsx` "admin creates, sees key once, revokes", "plan limit error shown" pass
 - [x] T16 Audit label for API keys: test `audit-format.test.ts` "formats api_key events" passes
 - [x] T17 E2E API keys page: test `frontend/e2e/api-keys.spec.ts` passes
-- [x] T18 Acme verify runs the CI check: test `verify.test.ts` "breaking verify runs the CI check and revokes the key" passes
+- [x] T18 Halcyon verify runs the CI check: test `verify.test.ts` "breaking verify runs the CI check and revokes the key" passes
 - [ ] T19 k3d suite step: step "Check 5.5 CI check" of `infra/helm/local-test.sh` passes
 - [x] T20 Docs: no doc says API keys are planned; openapi-based tests pass
 
@@ -85,12 +85,12 @@ Plan: [plan.md](./plan.md)
 - [x] AC-7 One row for each completed check, no version; no row on failure
 - [x] AC-8 Key create and revoke audited, hidden from guests, no secrets
 - [x] AC-9 Own rate-limit bucket for each key
-- [ ] AC-10 `pnpm acme verify --breaking` passes on k3d
+- [ ] AC-10 `pnpm halcyon verify --breaking` passes on k3d
 - [ ] AC-11 `/code-review` and `/security-review` findings fixed or answered
 
 ## Verification
 - [x] `./gradlew build` passes
 - [x] `cd frontend && pnpm test && pnpm lint` passes
 - [x] `cd frontend && pnpm exec playwright test e2e/api-keys.spec.ts` passes (check the `:8080` proxy target first)
-- [x] `cd seed/acme-fintech && pnpm test` passes
+- [x] `cd seed/halcyon-pay && pnpm test` passes
 - [ ] `infra/helm/local-test.sh --e2e` passes, the cluster is stopped, and the HTML report is opened

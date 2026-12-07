@@ -64,7 +64,7 @@ class AdminUserManagementTest {
     }
 
     private User user(UUID id, List<String> roles) {
-        return new User(id, tenantId, "u@acme.com", "U", "local", null, "hash",
+        return new User(id, tenantId, "u@halcyon.com", "U", "local", null, "hash",
             true, roles, null, null, null, null, null, null, null, null);
     }
 
@@ -172,7 +172,7 @@ class AdminUserManagementTest {
     void setUserDisabledClearsDisabledAtWhenReenabling() {
         UUID targetId = UUID.randomUUID();
         UUID requester = UUID.randomUUID();
-        User disabledUser = new User(targetId, tenantId, "u@acme.com", "U", "local", null, "hash",
+        User disabledUser = new User(targetId, tenantId, "u@halcyon.com", "U", "local", null, "hash",
             true, List.of("MEMBER"), null, null, null, null, null, null, null, java.time.Instant.now());
         when(userRepository.findById(targetId)).thenReturn(Optional.of(disabledUser));
         when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

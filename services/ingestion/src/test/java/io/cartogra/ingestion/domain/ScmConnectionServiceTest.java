@@ -86,25 +86,25 @@ class ScmConnectionServiceTest {
     @Test
     void updateWithoutTokenPreservesStoredToken() {
         when(repository.findById(TENANT, CONN_ID))
-                .thenReturn(Optional.of(existing("{\"org\":\"acme\",\"token\":\"ghp_secret\"}")));
+                .thenReturn(Optional.of(existing("{\"org\":\"halcyon\",\"token\":\"ghp_secret\"}")));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ScmConnectionRequest req = new ScmConnectionRequest(null, "{\"org\":\"acme-renamed\"}", null, null, null);
+        ScmConnectionRequest req = new ScmConnectionRequest(null, "{\"org\":\"halcyon-renamed\"}", null, null, null);
         service.update(TENANT, Actor.ANONYMOUS, CONN_ID, req);
 
         ArgumentCaptor<ScmConnection> captor = ArgumentCaptor.forClass(ScmConnection.class);
         verify(repository).save(captor.capture());
         assertThat(captor.getValue().config()).contains("\"token\":\"ghp_secret\"");
-        assertThat(captor.getValue().config()).contains("\"org\":\"acme-renamed\"");
+        assertThat(captor.getValue().config()).contains("\"org\":\"halcyon-renamed\"");
     }
 
     @Test
     void updateWithNewTokenOverwritesStoredToken() {
         when(repository.findById(TENANT, CONN_ID))
-                .thenReturn(Optional.of(existing("{\"org\":\"acme\",\"token\":\"ghp_old\"}")));
+                .thenReturn(Optional.of(existing("{\"org\":\"halcyon\",\"token\":\"ghp_old\"}")));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ScmConnectionRequest req = new ScmConnectionRequest(null, "{\"org\":\"acme\",\"token\":\"ghp_new\"}", null, null, null);
+        ScmConnectionRequest req = new ScmConnectionRequest(null, "{\"org\":\"halcyon\",\"token\":\"ghp_new\"}", null, null, null);
         service.update(TENANT, Actor.ANONYMOUS, CONN_ID, req);
 
         ArgumentCaptor<ScmConnection> captor = ArgumentCaptor.forClass(ScmConnection.class);
@@ -117,10 +117,10 @@ class ScmConnectionServiceTest {
     @Test
     void updateWithConfigChangeTriggersImmediateSync() {
         when(repository.findById(TENANT, CONN_ID))
-                .thenReturn(Optional.of(existing("{\"org\":\"acme\",\"token\":\"ghp_old\"}")));
+                .thenReturn(Optional.of(existing("{\"org\":\"halcyon\",\"token\":\"ghp_old\"}")));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ScmConnectionRequest req = new ScmConnectionRequest(null, "{\"org\":\"acme\",\"token\":\"ghp_new\"}", null, null, null);
+        ScmConnectionRequest req = new ScmConnectionRequest(null, "{\"org\":\"halcyon\",\"token\":\"ghp_new\"}", null, null, null);
         ScmConnection result = service.update(TENANT, Actor.ANONYMOUS, CONN_ID, req);
 
         verify(syncCommandProducer).publish(result);
@@ -129,7 +129,7 @@ class ScmConnectionServiceTest {
     @Test
     void updateWithoutConfigChangeDoesNotTriggerSync() {
         when(repository.findById(TENANT, CONN_ID))
-                .thenReturn(Optional.of(existing("{\"org\":\"acme\",\"token\":\"ghp_old\"}")));
+                .thenReturn(Optional.of(existing("{\"org\":\"halcyon\",\"token\":\"ghp_old\"}")));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ScmConnectionRequest req = new ScmConnectionRequest(null, null, null, 30, null);
@@ -142,7 +142,7 @@ class ScmConnectionServiceTest {
     void createWithWebhookEnabledAndNoSecretThrows() {
         lenient().when(planLimitClient.fetchLimits(TENANT)).thenReturn(Optional.empty());
 
-        ScmConnectionRequest req = new ScmConnectionRequest("github", "{\"org\":\"acme\"}", null, null, true);
+        ScmConnectionRequest req = new ScmConnectionRequest("github", "{\"org\":\"halcyon\"}", null, null, true);
 
         assertThatThrownBy(() -> service.create(TENANT, Actor.ANONYMOUS, req))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -155,7 +155,7 @@ class ScmConnectionServiceTest {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ScmConnectionRequest req = new ScmConnectionRequest(
-                "github", "{\"org\":\"acme\",\"webhookSecret\":\"whsec_123\"}", null, null, true);
+                "github", "{\"org\":\"halcyon\",\"webhookSecret\":\"whsec_123\"}", null, null, true);
 
         ScmConnection result = service.create(TENANT, Actor.ANONYMOUS, req);
 
@@ -171,7 +171,7 @@ class ScmConnectionServiceTest {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ScmConnectionRequest req = new ScmConnectionRequest(
-                "github", "{\"org\":\"acme\",\"token\":\"plaintext-value\"}", null, null, null);
+                "github", "{\"org\":\"halcyon\",\"token\":\"plaintext-value\"}", null, null, null);
 
         service.create(TENANT, Actor.ANONYMOUS, req);
 
@@ -188,7 +188,7 @@ class ScmConnectionServiceTest {
         when(credentialEncryptor.encrypt(anyString())).thenThrow(new RuntimeException("encryption key missing"));
 
         ScmConnectionRequest req = new ScmConnectionRequest(
-                "github", "{\"org\":\"acme\",\"token\":\"plaintext-value\"}", null, null, null);
+                "github", "{\"org\":\"halcyon\",\"token\":\"plaintext-value\"}", null, null, null);
 
         assertThatThrownBy(() -> service.create(TENANT, Actor.ANONYMOUS, req))
                 .isInstanceOf(RuntimeException.class)
@@ -202,7 +202,7 @@ class ScmConnectionServiceTest {
         when(planLimitClient.fetchLimits(TENANT)).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ScmConnectionRequest req = new ScmConnectionRequest("github", "{\"org\":\"acme\"}", null, null, null);
+        ScmConnectionRequest req = new ScmConnectionRequest("github", "{\"org\":\"halcyon\"}", null, null, null);
 
         ScmConnection result = service.create(TENANT, Actor.ANONYMOUS, req);
 
@@ -212,7 +212,7 @@ class ScmConnectionServiceTest {
     @Test
     void updateEnablingWebhookWithoutSecretThrows() {
         when(repository.findById(TENANT, CONN_ID))
-                .thenReturn(Optional.of(existing("{\"org\":\"acme\",\"token\":\"ghp_old\"}")));
+                .thenReturn(Optional.of(existing("{\"org\":\"halcyon\",\"token\":\"ghp_old\"}")));
 
         ScmConnectionRequest req = new ScmConnectionRequest(null, null, null, null, true);
 
@@ -224,7 +224,7 @@ class ScmConnectionServiceTest {
     @Test
     void updateOnAlreadyWebhookEnabledConnectionChangingOnlyPollIntervalSucceeds() {
         ScmConnection existingWithWebhook = new ScmConnection(CONN_ID, TENANT, "github",
-                "{\"org\":\"acme\",\"token\":\"ghp_old\",\"webhookSecret\":\"whsec_123\"}", true, 15,
+                "{\"org\":\"halcyon\",\"token\":\"ghp_old\",\"webhookSecret\":\"whsec_123\"}", true, 15,
                 null, null, "FAILED", "GitHub API error listing repos: 401 UNAUTHORIZED",
                 true, Instant.now(), Instant.now(), null);
         when(repository.findById(TENANT, CONN_ID)).thenReturn(Optional.of(existingWithWebhook));
@@ -244,7 +244,7 @@ class ScmConnectionServiceTest {
         when(planLimitClient.fetchLimits(TENANT)).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ScmConnectionRequest req = new ScmConnectionRequest("github", "{\"org\":\"acme\"}", null, null, null);
+        ScmConnectionRequest req = new ScmConnectionRequest("github", "{\"org\":\"halcyon\"}", null, null, null);
         service.create(TENANT, Actor.ANONYMOUS, req);
 
         verifyNoInteractions(scmApiBaseUrlValidator);
@@ -257,7 +257,7 @@ class ScmConnectionServiceTest {
                 .when(scmApiBaseUrlValidator).validate("http://169.254.169.254/");
 
         ScmConnectionRequest req = new ScmConnectionRequest(
-                "github", "{\"org\":\"acme\",\"apiBaseUrl\":\"http://169.254.169.254/\"}", null, null, null);
+                "github", "{\"org\":\"halcyon\",\"apiBaseUrl\":\"http://169.254.169.254/\"}", null, null, null);
 
         assertThatThrownBy(() -> service.create(TENANT, Actor.ANONYMOUS, req))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -272,7 +272,7 @@ class ScmConnectionServiceTest {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ScmConnectionRequest req = new ScmConnectionRequest(
-                "github", "{\"org\":\"acme\",\"apiBaseUrl\":\"https://ghes.example-corp.com/api/v3\"}", null, null, null);
+                "github", "{\"org\":\"halcyon\",\"apiBaseUrl\":\"https://ghes.example-corp.com/api/v3\"}", null, null, null);
 
         ScmConnection result = service.create(TENANT, Actor.ANONYMOUS, req);
 
@@ -283,7 +283,7 @@ class ScmConnectionServiceTest {
     @Test
     void updateWithoutApiBaseUrlDoesNotTriggerValidation() {
         when(repository.findById(TENANT, CONN_ID))
-                .thenReturn(Optional.of(existing("{\"org\":\"acme\",\"token\":\"ghp_old\"}")));
+                .thenReturn(Optional.of(existing("{\"org\":\"halcyon\",\"token\":\"ghp_old\"}")));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ScmConnectionRequest req = new ScmConnectionRequest(null, null, null, 30, null);
@@ -295,12 +295,12 @@ class ScmConnectionServiceTest {
     @Test
     void updateWithDisallowedApiBaseUrlRejectsAndDoesNotPersist() {
         when(repository.findById(TENANT, CONN_ID))
-                .thenReturn(Optional.of(existing("{\"org\":\"acme\",\"token\":\"ghp_old\"}")));
+                .thenReturn(Optional.of(existing("{\"org\":\"halcyon\",\"token\":\"ghp_old\"}")));
         doThrow(new IllegalArgumentException("apiBaseUrl resolves to a private address"))
                 .when(scmApiBaseUrlValidator).validate("http://10.0.0.5/");
 
         ScmConnectionRequest req = new ScmConnectionRequest(
-                null, "{\"org\":\"acme\",\"apiBaseUrl\":\"http://10.0.0.5/\"}", null, null, null);
+                null, "{\"org\":\"halcyon\",\"apiBaseUrl\":\"http://10.0.0.5/\"}", null, null, null);
 
         assertThatThrownBy(() -> service.update(TENANT, Actor.ANONYMOUS, CONN_ID, req))
                 .isInstanceOf(IllegalArgumentException.class)

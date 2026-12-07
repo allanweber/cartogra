@@ -74,7 +74,7 @@ class RegisterUserUseCaseTest {
 
     @Test
     void newUserIsRegisteredAndEmailSent() throws InterruptedException {
-        RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Acme Corp");
+        RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Halcyon Corp");
 
         RegisterResponse response = auth.register(request);
 
@@ -98,13 +98,13 @@ class RegisterUserUseCaseTest {
 
     @Test
     void tenantCreatedWithOrgNameWhenProvided() {
-        RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Acme Corp");
+        RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Halcyon Corp");
 
         auth.register(request);
 
         ArgumentCaptor<Tenant> tenantCaptor = ArgumentCaptor.forClass(Tenant.class);
         verify(tenantRepository).save(tenantCaptor.capture());
-        assertThat(tenantCaptor.getValue().name()).isEqualTo("Acme Corp");
+        assertThat(tenantCaptor.getValue().name()).isEqualTo("Halcyon Corp");
     }
 
     @Test

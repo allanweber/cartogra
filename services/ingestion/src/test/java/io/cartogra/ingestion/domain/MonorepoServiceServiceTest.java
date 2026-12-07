@@ -63,12 +63,12 @@ class MonorepoServiceServiceTest {
         when(repository.findAll(TENANT)).thenReturn(List.of());
 
         List<MonorepoService> result = service.update(TENANT, ADMIN, new MonorepoServicesRequest(List.of(
-                row(" acme/platform ", " services/registry/ ", " registry ", " docs/api/registry.openapi.yaml "),
-                row("acme/platform", "frontend", "web", " "))));
+                row(" halcyon/platform ", " services/registry/ ", " registry ", " docs/api/registry.openapi.yaml "),
+                row("halcyon/platform", "frontend", "web", " "))));
 
         assertThat(result).containsExactly(
-                new MonorepoService("acme/platform", "services/registry", "registry", "docs/api/registry.openapi.yaml"),
-                new MonorepoService("acme/platform", "frontend", "web", null));
+                new MonorepoService("halcyon/platform", "services/registry", "registry", "docs/api/registry.openapi.yaml"),
+                new MonorepoService("halcyon/platform", "frontend", "web", null));
         verify(repository).replaceAll(TENANT, result);
         assertThat(audits).singleElement().satisfies(event -> {
             assertThat(event.entityType()).isEqualTo(AuditKind.MONOREPO_SERVICES.entityType());
@@ -79,10 +79,10 @@ class MonorepoServiceServiceTest {
     @Test
     void updateWithTheSameRowsWritesNoAudit() {
         when(repository.findAll(TENANT)).thenReturn(List.of(
-                new MonorepoService("acme/platform", "frontend", "web", null)));
+                new MonorepoService("halcyon/platform", "frontend", "web", null)));
 
         service.update(TENANT, ADMIN, new MonorepoServicesRequest(List.of(
-                row("acme/platform", "frontend", "web", null))));
+                row("halcyon/platform", "frontend", "web", null))));
 
         assertThat(audits).isEmpty();
     }
@@ -90,7 +90,7 @@ class MonorepoServiceServiceTest {
     @Test
     void updateAcceptsAnEmptyListToClearTheRows() {
         when(repository.findAll(TENANT)).thenReturn(List.of(
-                new MonorepoService("acme/platform", "frontend", "web", null)));
+                new MonorepoService("halcyon/platform", "frontend", "web", null)));
 
         assertThat(service.update(TENANT, ADMIN, new MonorepoServicesRequest(List.of()))).isEmpty();
         verify(repository).replaceAll(TENANT, List.of());
@@ -99,27 +99,27 @@ class MonorepoServiceServiceTest {
     @Test
     void updateRejectsADuplicateServiceNameIgnoringCase() {
         assertThat(rejectedDetails(
-                row("acme/platform", "services/registry", "registry", null),
-                row("acme/platform", "frontend", "Registry", null)))
+                row("halcyon/platform", "services/registry", "registry", null),
+                row("halcyon/platform", "frontend", "Registry", null)))
                 .containsEntry("services[1].serviceName", "is a duplicate");
     }
 
     @Test
     void updateRejectsADuplicateRepositoryAndFolderPair() {
         assertThat(rejectedDetails(
-                row("acme/platform", "frontend", "web", null),
-                row("Acme/Platform", "frontend", "web2", null)))
+                row("halcyon/platform", "frontend", "web", null),
+                row("Halcyon/Platform", "frontend", "web2", null)))
                 .containsEntry("services[1].folder", "is a duplicate for this repository");
     }
 
     @Test
     void updateRejectsABadFolderAndABadSpecFileWithTheirReasons() {
         assertThat(rejectedDetails(
-                row("acme/platform", "/abs", "a", null),
-                row("acme/platform", "../up", "b", null),
-                row("acme/platform", "svc/*", "c", null),
-                row("acme/platform", "ok", "d", "specs/*.yaml"),
-                row("acme/platform", "", "e", null)))
+                row("halcyon/platform", "/abs", "a", null),
+                row("halcyon/platform", "../up", "b", null),
+                row("halcyon/platform", "svc/*", "c", null),
+                row("halcyon/platform", "ok", "d", "specs/*.yaml"),
+                row("halcyon/platform", "", "e", null)))
                 .containsEntry("services[0].folder", "must be a relative path")
                 .containsEntry("services[1].folder", "must not contain '..'")
                 .containsEntry("services[2].folder", "must not contain glob characters")
@@ -131,8 +131,8 @@ class MonorepoServiceServiceTest {
     void updateRejectsABadRepositoryAndABadName() {
         assertThat(rejectedDetails(
                 row("platform", "a", "a", null),
-                row("acme/platform", "b", " ", null),
-                row("acme/platform", "c", "n".repeat(129), null)))
+                row("halcyon/platform", "b", " ", null),
+                row("halcyon/platform", "c", "n".repeat(129), null)))
                 .containsKey("services[0].repository")
                 .containsEntry("services[1].serviceName", "must not be blank")
                 .containsKey("services[2].serviceName");
@@ -143,12 +143,12 @@ class MonorepoServiceServiceTest {
         when(repository.findAll(TENANT)).thenReturn(List.of());
 
         assertThat(service.update(TENANT, ADMIN, new MonorepoServicesRequest(List.of(
-                row("acme/platform", "a".repeat(256), "ok", null))))).hasSize(1);
+                row("halcyon/platform", "a".repeat(256), "ok", null))))).hasSize(1);
     }
 
     @Test
     void updateRejectsAFolderOf257Characters() {
-        assertThat(rejectedDetails(row("acme/platform", "a".repeat(257), "no", null)))
+        assertThat(rejectedDetails(row("halcyon/platform", "a".repeat(257), "no", null)))
                 .containsKey("services[0].folder");
     }
 
@@ -156,7 +156,7 @@ class MonorepoServiceServiceTest {
     void updateRejectsMoreThan50Rows() {
         List<MonorepoServiceDto> rows = new ArrayList<>();
         for (int i = 0; i < 51; i++) {
-            rows.add(row("acme/platform", "f" + i, "s" + i, null));
+            rows.add(row("halcyon/platform", "f" + i, "s" + i, null));
         }
         assertThatThrownBy(() -> service.update(TENANT, ADMIN, new MonorepoServicesRequest(rows)))
                 .isInstanceOf(InvalidMonorepoServicesException.class);
@@ -172,13 +172,13 @@ class MonorepoServiceServiceTest {
     @Test
     void byRepositoryGroupsTheRowsByLowerCaseRepository() {
         when(repository.findAll(TENANT)).thenReturn(List.of(
-                new MonorepoService("Acme/Platform", "a", "a", null),
-                new MonorepoService("acme/platform", "b", "b", null),
-                new MonorepoService("acme/other", "c", "c", null)));
+                new MonorepoService("Halcyon/Platform", "a", "a", null),
+                new MonorepoService("halcyon/platform", "b", "b", null),
+                new MonorepoService("halcyon/other", "c", "c", null)));
 
         Map<String, List<MonorepoService>> grouped = service.byRepository(TENANT);
 
-        assertThat(grouped.get("acme/platform")).extracting(MonorepoService::folder).containsExactly("a", "b");
-        assertThat(grouped.get("acme/other")).hasSize(1);
+        assertThat(grouped.get("halcyon/platform")).extracting(MonorepoService::folder).containsExactly("a", "b");
+        assertThat(grouped.get("halcyon/other")).hasSize(1);
     }
 }

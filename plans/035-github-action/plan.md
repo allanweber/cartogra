@@ -5,7 +5,7 @@ Issue: #136  ·  Branch: `feat/5.6-github-action`
 The CI check (5.5) exists, but each team must write its own curl call, parse the JSON, and fail the job. Nothing blocks a pull request on a breaking change without that work. The developer also sees only raw JSON in the log, and not the changes or the affected consumers.
 
 ## Solution
-A GitHub Action "Cartogra Contract Check" sends the spec of a repository to `POST /api/v1/contracts/check` and fails the step when the change is breaking. It writes a table of the changes and the affected consumers to the job summary. The source is in `ci-extensions/github-action/`. A tag workflow publishes a copy to the Marketplace repo `allanweber/cartogra-contract-check`. When an admin creates a `ci:check` key, the show-once dialog shows a workflow snippet to copy. The Acme GitHub mirror gets the workflow, so a test pull request proves the full loop.
+A GitHub Action "Cartogra Contract Check" sends the spec of a repository to `POST /api/v1/contracts/check` and fails the step when the change is breaking. It writes a table of the changes and the affected consumers to the job summary. The source is in `ci-extensions/github-action/`. A tag workflow publishes a copy to the Marketplace repo `allanweber/cartogra-contract-check`. When an admin creates a `ci:check` key, the show-once dialog shows a workflow snippet to copy. The Halcyon GitHub mirror gets the workflow, so a test pull request proves the full loop.
 
 ## User stories
 1. As a developer, I want my pull request to fail when my spec change is breaking, so that I do not break the consumers.
@@ -21,7 +21,7 @@ A GitHub Action "Cartogra Contract Check" sends the spec of a repository to `POS
 11. As a user, I want to pin `allanweber/cartogra-contract-check@v1` from the Marketplace, or `allanweber/cartogra/ci-extensions/github-action@<ref>`, so that I can select the source.
 12. As the maintainer, I want one tag `action-vX.Y.Z` to test, copy, tag, and release the Marketplace repo, so that the copy never drifts by hand.
 13. As an admin, I want a ready workflow snippet when I create a `ci:check` key, so that I can set up CI in one copy.
-14. As the maintainer, I want each Acme GitHub mirror repo to have the workflow, so that a test pull request on the mirror fails on a breaking change.
+14. As the maintainer, I want each Halcyon GitHub mirror repo to have the workflow, so that a test pull request on the mirror fails on a breaking change.
 15. As the k3d suite, I want to run the Action script against the local gateway, so that the full flow has a pass/fail result in the report.
 
 ## Business rules
@@ -223,7 +223,7 @@ Then no snippet shows
 
 ### S-23: Mirror repo gets the workflow (BR-13)
 ```gherkin
-Given ledger-service is pushed to GitHub org "acme-fintech"
+Given ledger-service is pushed to GitHub org "halcyon-pay"
 When renderRepo runs
 Then the files have ".github/workflows/cartogra-check.yml"
 And the file has "service: ledger-service" and "spec: openapi.yaml" and "secrets.CARTOGRA_API_KEY"
@@ -238,7 +238,7 @@ Then the files have no ".github/workflows/cartogra-check.yml"
 
 ### S-25: Full flow on k3d (BR-5, BR-6, BR-9) (removed 2026-11-25)
 ```gherkin
-Given the k3d stack with the Acme data and a temporary ci:check key
+Given the k3d stack with the Halcyon data and a temporary ci:check key
 When local-test.sh runs index.mjs with the breaking spec of ledger-service
 Then the exit code is 1 and GITHUB_OUTPUT has "is-breaking=true"
 When it runs index.mjs with the stored v1 spec of a compatible service
@@ -264,12 +264,12 @@ The implementer reads the exact fields of `RuleHit`, `ConsumerResponse`, and the
 3. **Tests with `node:test`.** `node --test` in the folder runs `test/*.test.mjs`. `package.json` has `"type": "module"`, `"version"`, `"engines": { "node": ">=24" }`, a `test` script, and no dependencies.
 4. **Two refs, one source (ADR-0033).** The source is `ci-extensions/github-action/`. The Marketplace copy is `allanweber/cartogra-contract-check`, with the action name "Cartogra Contract Check". Nobody edits the copy by hand.
 5. **Release workflow** `.github/workflows/action-release.yml`. Trigger: `push` of tags `action-v*`. It uses the secret `ACTION_REPO_TOKEN`: a fine-grained PAT with `contents: write` on `cartogra-contract-check` only. It uses no other secret, and it has `permissions: contents: read` in this repo. The `vX` tag is force-moved; the `vX.Y.Z` tag is never force-moved. The Release is created with `gh release create` and the token.
-6. **CI job.** `ci.yml` gets a job `github-action` that runs `node --test` in the folder when `ci-extensions/github-action/` changed. It uses the same change detection as `acme-seed`.
+6. **CI job.** `ci.yml` gets a job `github-action` that runs `node --test` in the folder when `ci-extensions/github-action/` changed. It uses the same change detection as `halcyon-seed`.
 7. **Error handling.** `BASELINE_NOT_FOUND` is the only error that passes. The reason: a new service has nothing to break yet, and spec discovery (5.8) stores the first version after the merge.
 8. **Override.** Only the input `fail-on-breaking`. There is no PR-label logic and no PR comment, so the Action needs no `GITHUB_TOKEN` permissions.
 9. **UI snippet.** A new component `ApiKeyWorkflowSnippet` in `ApiKeyRevealDialog`, with its own copy button. The snippet comes from a pure function `workflowSnippet(origin)` in `frontend/src/lib/`. The `url:` line rule is in BR-12.
-10. **Seed workflow.** `renderRepo` adds the file only for the GitHub push target. You create the org secret `CARTOGRA_API_KEY` on the Acme org with a production `ci:check` key, and you open the test pull request by hand.
-11. **Acme test correction.** Under the 5.3 rules, a removed request field is compatible. The test pull request removes a response field or a path of the spec.
+10. **Seed workflow.** `renderRepo` adds the file only for the GitHub push target. You create the org secret `CARTOGRA_API_KEY` on the Halcyon org with a production `ci:check` key, and you open the test pull request by hand.
+11. **Halcyon test correction.** Under the 5.3 rules, a removed request field is compatible. The test pull request removes a response field or a path of the spec.
 12. **k3d step (removed 2026-11-25).** Inside the "Check 5.5 CI check" step of `infra/helm/local-test.sh`, before the key is revoked, run `node ci-extensions/github-action/index.mjs` with the `INPUT_*` env vars, a temporary `GITHUB_OUTPUT`, and a temporary `GITHUB_STEP_SUMMARY`. One pass/fail line for the breaking run, and one for the compatible run.
 
 ## Test seams
@@ -352,21 +352,21 @@ The implementer reads the exact fields of `RuleHit`, `ConsumerResponse`, and the
 - Test: unit `ApiKeyRevealDialog.test.tsx` "shows the workflow snippet for a ci:check key" and "shows no snippet without ci:check"; e2e `api-keys.spec.ts` "an admin creates a key, sees it one time, sees only the prefix, then revokes it" also checks the snippet.
 - Done when: the unit tests and the e2e spec pass.
 
-### T9: Workflow in the Acme GitHub mirror
+### T9: Workflow in the Halcyon GitHub mirror
 - Implements: BR-13, S-23, S-24
-- Module: `seed/acme-fintech`
-- Files: `seed/acme-fintech/src/repos.ts`, `seed/acme-fintech/test/repos.test.ts`, `seed/acme-fintech/README.md`
+- Module: `seed/halcyon-pay`
+- Files: `seed/halcyon-pay/src/repos.ts`, `seed/halcyon-pay/test/repos.test.ts`, `seed/halcyon-pay/README.md`
 - Depends on: none
 - Change: `renderRepo` adds `.github/workflows/cartogra-check.yml` for the GitHub push target (BR-13). README: the org secret `CARTOGRA_API_KEY`, and the manual test pull request that removes a response field.
 - Test: unit `repos.test.ts` "writes the Cartogra check workflow only for GitHub repos" (S-23, S-24)
-- Done when: `pnpm typecheck && pnpm test` pass in `seed/acme-fintech`.
+- Done when: `pnpm typecheck && pnpm test` pass in `seed/halcyon-pay`.
 
 ### T10: k3d step runs the Action (removed 2026-11-25)
 - Implements: S-25 (BR-5, BR-6, BR-9)
 - Module: `infra/helm`
 - Files: `infra/helm/local-test.sh`
 - Depends on: T4
-- Change: per Decision 12. Run with the breaking spec of ledger-service (from `pnpm acme` `--breaking` output or `openapiSpec`), and with a spec equal to the baseline of one service. Assert the exit codes and `GITHUB_OUTPUT`. Each assert has pass/fail in the report.
+- Change: per Decision 12. Run with the breaking spec of ledger-service (from `pnpm halcyon` `--breaking` output or `openapiSpec`), and with a spec equal to the baseline of one service. Assert the exit codes and `GITHUB_OUTPUT`. Each assert has pass/fail in the report.
 - Test: k3d `local-test.sh` step "Check 5.6 GitHub Action" (run by the `k3d-verify` step, not by the implementer)
 - Done when: `bash -n infra/helm/local-test.sh` passes, and the k3d step is green in the report.
 
@@ -375,7 +375,7 @@ The implementer reads the exact fields of `RuleHit`, `ConsumerResponse`, and the
 - Module: `docs`
 - Files: `docs/adr/0033-github-action-source-and-marketplace-copy.md`, `docs/adr/README.md`, `docs/architecture/system-overview.md`, `docs/roadmap.md`, `CONTEXT-MAP.md`
 - Depends on: T6, T9
-- Change: the ADR (source in `ci-extensions/`, copy synced by tag, PAT scope, why not one ref only). Add it to the ADR index. `system-overview.md` names the Action as the CI client of `/contracts/check`. The roadmap 5.6 entry gets the Acme test correction (a removed response field). Tick 5.6 only after the manual checks in Notes pass.
+- Change: the ADR (source in `ci-extensions/`, copy synced by tag, PAT scope, why not one ref only). Add it to the ADR index. `system-overview.md` names the Action as the CI client of `/contracts/check`. The roadmap 5.6 entry gets the Halcyon test correction (a removed response field). Tick 5.6 only after the manual checks in Notes pass.
 - Test: none (docs); the links resolve.
 - Done when: each link in the changed files resolves.
 
@@ -388,9 +388,9 @@ The implementer reads the exact fields of `RuleHit`, `ConsumerResponse`, and the
 - [ ] AC-6: 429 and 5xx retry up to 3 tries. Other 4xx do not retry.
 - [ ] AC-7: A tag `action-vX.Y.Z` with a matching version updates `cartogra-contract-check`, its `vX.Y.Z` and `vX` tags, and its Release. A version mismatch changes nothing.
 - [ ] AC-8: The show-once dialog shows the workflow snippet for a `ci:check` key, with no key in it.
-- [ ] AC-9: Each Acme GitHub mirror repo has `.github/workflows/cartogra-check.yml`.
+- [ ] AC-9: Each Halcyon GitHub mirror repo has `.github/workflows/cartogra-check.yml`.
 - [ ] AC-10 (removed 2026-11-25): The k3d step "Check 5.6 GitHub Action" passes.
-- [ ] AC-11: A pull request on the Acme GitHub mirror that removes a response field fails the Action (manual).
+- [ ] AC-11: A pull request on the Halcyon GitHub mirror that removes a response field fails the Action (manual).
 
 ## Out of scope
 - Azure Pipelines and other CI systems.
@@ -407,10 +407,10 @@ The implementer reads the exact fields of `RuleHit`, `ConsumerResponse`, and the
   3. Add the PAT as the secret `ACTION_REPO_TOKEN` in `allanweber/cartogra`.
   4. After the merge, push the tag `action-v1.0.0`.
   5. Open the Release v1.0.0 in the Marketplace repo and select "Publish this Action to the GitHub Marketplace".
-- **Manual Acme test (AC-11):**
-  1. Create a production `ci:check` key for the Acme tenant.
-  2. Add the key as the org secret `CARTOGRA_API_KEY` on the Acme GitHub org.
-  3. Run `pnpm acme repos --provider github`.
+- **Manual Halcyon test (AC-11):**
+  1. Create a production `ci:check` key for the Halcyon tenant.
+  2. Add the key as the org secret `CARTOGRA_API_KEY` on the Halcyon GitHub org.
+  3. Run `pnpm halcyon repos --provider github`.
   4. Open a pull request that removes a response field.
   The seed workflow uses `@v1`, so the release must exist first.
 - Do not run the Action or a test against cartogra.dev from the implementation. The k3d step is the automated proof.
@@ -422,4 +422,4 @@ The implementer reads the exact fields of `RuleHit`, `ConsumerResponse`, and the
 - 2026-11-25: The `github-action` CI job also starts when `.github/workflows/action-release.yml` changes. Reason: the release workflow runs the same tests.
 - 2026-11-25: Fix round after the review: a timeout while the body is read now retries (BR-8). The summary also escapes the link and emphasis syntax (BR-10). The release pushes `main` and the two tags in one atomic push. `GitHub Action — Test` is a required check and a need of `container-build`.
 - 2026-11-25: The user removed the k3d suite from the project: `infra/helm/local-test.sh`, its report, and the `k3d-verify` skill. T10, S-25, Decision 12, and AC-10 are removed with it. Reason: the k3d runs and their fixes cost too much time. The unit tests of the Action cover BR-5, BR-6, and BR-9, and the CI job runs them. One k3d run on 2026-11-25 passed the step "Check 5.6 GitHub Action" before the removal.
-- 2026-11-25: Verification after the merge. The release `action-v1.0.0` published `v1.0.0` and `v1` to `allanweber/cartogra-contract-check` (S-19, AC-7), and `action-v1.0.1` moved `v1` and did not move `v1.0.0`. On `Acme-cartogra/ledger-service` PR #1, the check failed a removed path with "1 breaking change and 12 affected consumers", and it passed an added path (AC-11). The test removed a path, not a response field, because the Acme specs have no response fields. The E2E job of CI passed on PR #248 and PR #250. `actionlint` did not run, so T6 stays open.
+- 2026-11-25: Verification after the merge. The release `action-v1.0.0` published `v1.0.0` and `v1` to `allanweber/cartogra-contract-check` (S-19, AC-7), and `action-v1.0.1` moved `v1` and did not move `v1.0.0`. On `Halcyon-cartogra/ledger-service` PR #1, the check failed a removed path with "1 breaking change and 12 affected consumers", and it passed an added path (AC-11). The test removed a path, not a response field, because the Halcyon specs have no response fields. The E2E job of CI passed on PR #248 and PR #250. `actionlint` did not run, so T6 stays open.

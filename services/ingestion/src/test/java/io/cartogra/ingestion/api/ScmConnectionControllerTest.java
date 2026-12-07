@@ -106,7 +106,7 @@ class ScmConnectionControllerTest {
     @Test
     void responseScrubbedOfSecretConfigKeys() throws Exception {
         ScmConnection conn = new ScmConnection(UUID.randomUUID(), TENANT, "github",
-                "{\"org\":\"acme\",\"token\":\"secret\",\"pat\":\"also-secret\"}",
+                "{\"org\":\"halcyon\",\"token\":\"secret\",\"pat\":\"also-secret\"}",
                 true, 60, null, null, null, null, false, Instant.now(), Instant.now(), null);
         when(scmConnectionService.create(eq(TENANT), any(), any())).thenReturn(conn);
 
@@ -119,7 +119,7 @@ class ScmConnectionControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.config.token").doesNotExist())
                 .andExpect(jsonPath("$.data.config.pat").doesNotExist())
-                .andExpect(jsonPath("$.data.config.org").value("acme"));
+                .andExpect(jsonPath("$.data.config.org").value("halcyon"));
     }
 
     @Test
@@ -276,7 +276,7 @@ class ScmConnectionControllerTest {
 
     private ScmConnection connection() {
         return new ScmConnection(UUID.randomUUID(), TENANT, "github",
-                "{\"org\":\"acme\"}", true, 60, null, null, null, null,
+                "{\"org\":\"halcyon\"}", true, 60, null, null, null, null,
                 false, Instant.now(), Instant.now(), null);
     }
 }

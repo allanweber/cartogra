@@ -106,8 +106,8 @@ The TanStack Start dev server proxies `/api/*` to `http://localhost:8080`.
 
 ## 7. Seed data
 
-The only seed is the guest demo "Acme Fintech" (21 services, 5 teams, owners, edges, and contracts), one SQL file
-(plan 040). It writes the fixed guest tenant `a0000000-0000-4000-8000-00000000ac3e`. Set `GUEST_TENANT_ID` to that id
+The only seed is the guest demo "Halcyon Pay" (21 services, 5 teams, owners, edges, and contracts), one SQL file
+(plan 040). It writes the fixed guest tenant `a0000000-0000-4000-8000-00000000ca1c`. Set `GUEST_TENANT_ID` to that id
 to browse it as a guest. Run it against the dev Postgres:
 
 ```bash

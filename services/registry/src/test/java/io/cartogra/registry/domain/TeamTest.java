@@ -16,7 +16,7 @@ class TeamTest {
             "Risk & Compliance|risk-compliance",
             "Team_42|team-42"
     })
-    void slugMatchesAcmeTeamSlug(String name, String expected) {
+    void slugMatchesHalcyonTeamSlug(String name, String expected) {
         assertThat(Team.slug(name)).isEqualTo(expected);
     }
 }

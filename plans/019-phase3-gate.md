@@ -9,8 +9,8 @@ Runs: `/impeccable audit`, `/impeccable critique`, `/improve`, `/improve-codebas
 |---|---|
 | Synthetic span fixture → observed edge, no collector | `OtelSpanWorkerIT` (fixtures in `services/topology/src/test/resources/otel/`) |
 | Undeclared + missing drift raised; accept/remove/dismiss ITs | `DriftControllerIT` (11), `JdbcDependencyDriftRepositoryIT`, `DriftDetectionServiceTest` |
-| Acme loader twice → identical state | `seed/acme-fintech/test/load.test.ts` "leaves identical state when run twice"; live: `pnpm acme verify` |
-| `service.updated` clearing `teamId` → orphan in `/risks`; CODEOWNERS → teams | `GraphNodeEventConsumerIT.updatedEventClearingTeamTurnsNodeIntoOrphanRisk`, `AcmeCodeownersMappingIT` |
+| Halcyon loader twice → identical state | `seed/halcyon-pay/test/load.test.ts` "leaves identical state when run twice"; live: `pnpm halcyon verify` |
+| `service.updated` clearing `teamId` → orphan in `/risks`; CODEOWNERS → teams | `GraphNodeEventConsumerIT.updatedEventClearingTeamTurnsNodeIntoOrphanRisk`, `HalcyonCodeownersMappingIT` |
 | No topic without a consumer | Topology produces only the span DLQ; lifecycle events deferred (3.5 → 6.7) |
 
 ## /impeccable audit + critique — UI
@@ -43,10 +43,10 @@ Detector: 0 findings on all 7 Phase 3 files. Browser overlay not run: Claude in 
 | Topic name hard-coded twice | **fixed** | `SpanLinkConfig.SPANS_TOPIC` used by the listener |
 | `OtlpSpanMapper` violates no-`*Mapper` rule | **fixed** | renamed `OtlpSpanParser` |
 | CONTEXT.md lists produced topics that don't exist; `pending_span_links` + `span-links.*` undocumented/unconfigurable | **fixed** | CONTEXT.md + `application.yml` env placeholders |
-| Roadmap Acme counts stale (20/40 vs 21/43) | **fixed** | `docs/roadmap.md` |
+| Roadmap Halcyon counts stale (20/40 vs 21/43) | **fixed** | `docs/roadmap.md` |
 | `verify` counts every declared edge in tenant (breaks after a demo Accept); case-sensitive teams | **fixed** | compares seed edge keys; case-insensitive teams |
 | `drift on/off` port-forward can hang forever | **fixed** | 30 s timeout |
-| Seed package/image not in CI, no Trivy | **fixed** | `acme-seed` CI job + image scan in container-build |
+| Seed package/image not in CI, no Trivy | **fixed** | `halcyon-seed` CI job + image scan in container-build |
 | Temporary `push` trigger left in `perf.yml` | **fixed** | removed (flagged by security review) |
 | Partial-failure replay re-parks pending rows / inflates `seen_count` (no unique index on pending CLIENT/SERVER) | next-phase | M; migration + ON CONFLICT; multi-tenant records are rare (collector is per tenant) |
 | Per-span lock + SELECT/INSERT on unresolved targets; N+1 upserts; quadratic in-batch search; unbounded reaper DELETE | next-phase | perf, watch `cartogra.spans.*` before optimising |

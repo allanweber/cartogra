@@ -16,7 +16,7 @@ are not guaranteed to match either.
 Key discovery upserts on `(tenantId, externalId)` where `externalId` is the source system's stable
 opaque identifier:
 
-- SCM sources: `externalId = repo.fullPath` (e.g., `acme-corp/payments-service`)
+- SCM sources: `externalId = repo.fullPath` (e.g., `halcyon-corp/payments-service`)
 - Kubernetes: `externalId = "{namespace}/{k8s-service-name}"`
 
 A partial unique index `(tenant_id, external_id) WHERE external_id IS NOT NULL AND deleted_at IS NULL`

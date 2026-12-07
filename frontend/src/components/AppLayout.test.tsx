@@ -137,7 +137,7 @@ describe('AppLayout', () => {
     fireEvent.click(trigger)
 
     expect(screen.getByRole('button', { name: /^CA\s*Cartogra$/ })).toBeInTheDocument()
-    expect(screen.queryByText('Acme Fintech')).not.toBeInTheDocument()
+    expect(screen.queryByText('Halcyon Pay')).not.toBeInTheDocument()
     expect(screen.queryByText('Beta Corp')).not.toBeInTheDocument()
     expect(screen.queryByText('Gamma Ltd')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ Add workspace' })).toBeDisabled()

@@ -20,8 +20,8 @@ Plan: [plan.md](./plan.md)
 - [x] T16 Wait 24 hours for the other half: test `SpanLinkPropertiesTest.defaultTtlIsTwentyFourHours` passes
 - [x] T17 Remove the Kafka path from the Helm collector: check `helm lint infra/helm/cartogra` and the `rg` search of T17 pass
 - [x] T18 Remove the Kafka path from the compose collectors: check `docker compose ... config -q` for both files and the `rg` search of T18 pass
-- [x] T19 Send Acme spans with an API key: test `tracing.test.ts › sends the API key header and skips the exporter without a key` passes
-- [x] T20 Point the Acme chart at the gateway: check `helm lint infra/helm/acme --set image.tag=x` and the `ACME_OTLP_API_KEY` render pass
+- [x] T19 Send Halcyon spans with an API key: test `tracing.test.ts › sends the API key header and skips the exporter without a key` passes
+- [x] T20 Point the Halcyon chart at the gateway: check `helm lint infra/helm/halcyon --set image.tag=x` and the `HALCYON_OTLP_API_KEY` render pass
 - [x] T21 Let the create dialog fix the scope: test `ApiKeyCreateDialog.test.tsx › sends the fixed scope` passes
 - [x] T22 Activate the OpenTelemetry card: test `OtelIntakeDialog.test.tsx › lists keys, creates one, and shows the snippet once` passes
 - [x] T23 Show the intake status and limit: test `OtelIntakeStatus.test.tsx › shows last span, counts, and limit` passes
@@ -64,7 +64,7 @@ Plan: [plan.md](./plan.md)
 - [x] S-19 The card creates a key and shows the snippet (BR-16): unit `OtelIntakeDialog.test.tsx`, e2e `otel-intake.spec.ts`
 - [x] S-20 The card shows status and limit (BR-13, BR-15, BR-16): unit `OtelIntakeStatus.test.tsx`
 - [x] S-21 The full path works and a revoked key stops at once (BR-2, BR-5, BR-16): e2e `otel-intake.spec.ts`, `demo-flow.spec.ts`
-- [x] S-22 Acme samples send through the gateway (BR-18): unit `tracing.test.ts`
+- [x] S-22 Halcyon samples send through the gateway (BR-18): unit `tracing.test.ts`
 - [x] S-23 The docs describe the trusted path (BR-19): checks of T28 and T29
 
 ## Business rules
@@ -101,20 +101,20 @@ Plan: [plan.md](./plan.md)
 - [x] AC-10 Topology reads the record of the gateway (golden file)
 - [x] AC-11 The OpenTelemetry card manages keys and shows the snippet, the status, and the limit
 - [x] AC-12 The default join wait is 24 h
-- [x] AC-13 Acme samples send through the gateway and start without a key
+- [x] AC-13 Halcyon samples send through the gateway and start without a key
 - [x] AC-14 The ADR, roadmap, runbooks, CONTEXT files, and OpenAPI documents are updated
 - [x] AC-15 `./gradlew build` passes
 - [x] AC-16 `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` passes
-- [x] AC-17 `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes
+- [x] AC-17 `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes
 - [x] AC-18 `cd frontend && pnpm test:e2e` passes
-- [x] AC-19 `helm lint infra/helm/cartogra` and `helm lint infra/helm/acme --set image.tag=x` pass
+- [x] AC-19 `helm lint infra/helm/cartogra` and `helm lint infra/helm/halcyon --set image.tag=x` pass
 - [ ] AC-20 `/code-review` finds no open correctness finding
 - [ ] AC-21 `/security-review` finds no open finding above informational, or the PR records an accepted risk
 
 ## Verification
 - [x] `./gradlew build` passes
 - [x] `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` passes
-- [x] `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes
+- [x] `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes
 - [x] `cd frontend && pnpm test:e2e` passes, after a check of what runs on port 8080
-- [x] `helm lint infra/helm/cartogra && helm lint infra/helm/acme --set image.tag=x` passes
+- [x] `helm lint infra/helm/cartogra && helm lint infra/helm/halcyon --set image.tag=x` passes
 - [ ] `/code-review` and `/security-review` are done on the final diff

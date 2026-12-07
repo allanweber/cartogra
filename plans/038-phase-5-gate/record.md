@@ -8,8 +8,8 @@ Runs: `/impeccable audit`, `/impeccable critique`, `/improve`, `mattpocock-skill
 | Date | Step | Yes for |
 |---|---|---|
 | 2026-12-02 | T2 | Close #131 with a comment to plan 025. Replace the gate list of #139. |
-| 2026-12-02 | T4 | Open 2 PRs on `Acme-cartogra/ledger-service`, then close both unmerged and delete the branches. |
-| 2026-12-02 | T5 | `pnpm acme verify` against cartogra.dev and one read-only `kafka-topics --list` with `~/.kube/cartogra-demo`, this run only. |
+| 2026-12-02 | T4 | Open 2 PRs on `Halcyon-cartogra/ledger-service`, then close both unmerged and delete the branches. |
+| 2026-12-02 | T5 | `pnpm halcyon verify` against cartogra.dev and one read-only `kafka-topics --list` with `~/.kube/cartogra-demo`, this run only. |
 | 2026-12-02 | T12 | Tick the 14 boxes of #139. Done: 14 of 14 ticked. |
 
 ## Gate evidence
@@ -31,26 +31,26 @@ Tests: one Gradle run on 2026-12-02, `--rerun`, Testcontainers. Result: BUILD SU
 
 ## Live Action proof (T4)
 
-Mirror `Acme-cartogra/ledger-service`, workflow `cartogra-check.yml` (`allanweber/cartogra-contract-check@v1`, `fail-on-breaking: true`), baseline on cartogra.dev. Both runs at 2026-12-02 11:32 UTC.
+Mirror `Halcyon-cartogra/ledger-service`, workflow `cartogra-check.yml` (`allanweber/cartogra-contract-check@v1`, `fail-on-breaking: true`), baseline on cartogra.dev. Both runs at 2026-12-02 11:32 UTC.
 
 | PR | Change | Run | Result | Job output |
 |---|---|---|---|---|
-| [#2](https://github.com/Acme-cartogra/ledger-service/pull/2) | Remove `GET /ledgers/{id}/history` | [46872125863](https://github.com/Acme-cartogra/ledger-service/actions/runs/46872125863/job/143428746074) | fail | `ledger-service has 1 breaking change and 12 affected consumers` |
-| [#3](https://github.com/Acme-cartogra/ledger-service/pull/3) | Add `GET /ledgers/{id}/entries` | [46872131202](https://github.com/Acme-cartogra/ledger-service/actions/runs/46872131202/job/143428763381) | pass | `ledger-service is compatible (1 change).` |
+| [#2](https://github.com/Halcyon-cartogra/ledger-service/pull/2) | Remove `GET /ledgers/{id}/history` | [46872125863](https://github.com/Halcyon-cartogra/ledger-service/actions/runs/46872125863/job/143428746074) | fail | `ledger-service has 1 breaking change and 12 affected consumers` |
+| [#3](https://github.com/Halcyon-cartogra/ledger-service/pull/3) | Add `GET /ledgers/{id}/entries` | [46872131202](https://github.com/Halcyon-cartogra/ledger-service/actions/runs/46872131202/job/143428763381) | pass | `ledger-service is compatible (1 change).` |
 
 Both PRs are closed unmerged. The branches `gate/breaking-remove-history` and `gate/compatible-add-entries` are deleted. The mirror has the branches `main` and `allanweber-patch-1` only.
 
 ## Production checks (T5)
 
-### `pnpm acme verify` against cartogra.dev
+### `pnpm halcyon verify` against cartogra.dev
 
 Run on 2026-12-02 after the T4 runs. Exit code 1: 22 PASS, 1 FAIL.
 
 - PASS `declared calls observed from spans` (the 5.9 check), `2 kafka edges observed`, `1 db edges observed`.
 - PASS `CI check of ledger-service lists 12 affected consumers`, `CI check key revoked`.
-- FAIL `ledger-service re-publishing latest spec stores nothing` (`seed/acme-fintech/src/verify.ts:182`). Before the check, the load printed: "ledger-service is at the breaking version v3 (1.2.0)".
+- FAIL `ledger-service re-publishing latest spec stores nothing` (`seed/halcyon-pay/src/verify.ts:182`). Before the check, the load printed: "ledger-service is at the breaking version v3 (1.2.0)".
 
-Cause of the FAIL: a bug in the seed, not in the product. The seed decides "at the breaking version" from the label only (`seed/acme-fintech/src/load.ts:132`, `src/verify.ts:146`). Mirror PR #1 (the 5.6 proof, merged) also has the label `1.2.0`, so discovery made v3 from the mirror spec. The verify then sent the breaking spec of the seed, which is different from v3. Thus the verify probably stored a new ledger-service version on prod. The user did not allow a GET to confirm it. The T4 PRs did not cause the FAIL: discovery reads the default branch only, and both runs ended before the verify. Decision of the user (2026-12-02): the 5.9 Acme line is ✅, and the seed bug goes to the T11 triage.
+Cause of the FAIL: a bug in the seed, not in the product. The seed decides "at the breaking version" from the label only (`seed/halcyon-pay/src/load.ts:132`, `src/verify.ts:146`). Mirror PR #1 (the 5.6 proof, merged) also has the label `1.2.0`, so discovery made v3 from the mirror spec. The verify then sent the breaking spec of the seed, which is different from v3. Thus the verify probably stored a new ledger-service version on prod. The user did not allow a GET to confirm it. The T4 PRs did not cause the FAIL: discovery reads the default branch only, and both runs ended before the verify. Decision of the user (2026-12-02): the 5.9 Halcyon line is ✅, and the seed bug goes to the T11 triage.
 
 ### Topic list of the prod broker
 
@@ -129,7 +129,7 @@ Scope: the Phase 5 changes, `git diff be090f7^..HEAD -- services shared frontend
 | I15 | The attempts query key is a copy of the rules prefix, and it is not built from `NOTIFICATION_RULES_QUERY_PREFIX`. | debt | low | S | `NotificationAttemptsCard.tsx:80` | won't-do: `queryClient.clear()` runs on each session change |
 | I16 | No HTTP cross-tenant test for the notification rules. Only `RowLevelSecurityIT` covers the tables. | tests | medium | S | `NotificationRuleControllerIT.java` uses one tenant | next-phase |
 | I17 | No e2e test for the notification settings. The Phase 5 specs test only the happy paths. | tests | medium | M | `frontend/e2e/` | next-phase |
-| I18 | The Acme seed decides "at the breaking version" from the label `1.2.0` only. Mirror PR #1 uses the same label, so `pnpm acme verify` fails on cartogra.dev and stores a new version (see T5). | correctness (seed) | medium | S | `seed/acme-fintech/src/load.ts:132`, `src/verify.ts:146` | fix-now: compare the spec hash and not the label. Test with the seed unit tests. Do not run on prod. |
+| I18 | The Halcyon seed decides "at the breaking version" from the label `1.2.0` only. Mirror PR #1 uses the same label, so `pnpm halcyon verify` fails on cartogra.dev and stores a new version (see T5). | correctness (seed) | medium | S | `seed/halcyon-pay/src/load.ts:132`, `src/verify.ts:146` | fix-now: compare the spec hash and not the label. Test with the seed unit tests. Do not run on prod. |
 
 Rejected after the vetting:
 - "Service ids are truncated in the UI". The rule covers PII and user ids only. See U6.

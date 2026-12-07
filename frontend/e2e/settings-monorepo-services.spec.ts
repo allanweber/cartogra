@@ -28,7 +28,7 @@ test('an admin saves a monorepo service, sees it after a reload, and gets the du
   await openScmConfiguration(page)
 
   await page.getByRole('button', { name: 'Add row' }).click()
-  await page.getByLabel('Repository of row 1').fill('acme/platform')
+  await page.getByLabel('Repository of row 1').fill('halcyon/platform')
   await page.getByLabel('Folder of row 1').fill('services/registry')
   await page.getByLabel('Service of row 1').fill('registry')
   await page.getByLabel('Spec file of row 1').fill('docs/api/registry.openapi.yaml')
@@ -40,7 +40,7 @@ test('an admin saves a monorepo service, sees it after a reload, and gets the du
   await expect(page.getByLabel('Spec file of row 1')).toHaveValue('docs/api/registry.openapi.yaml')
 
   await page.getByRole('button', { name: 'Add row' }).click()
-  await page.getByLabel('Repository of row 2').fill('acme/platform')
+  await page.getByLabel('Repository of row 2').fill('halcyon/platform')
   await page.getByLabel('Folder of row 2').fill('services/other')
   await page.getByLabel('Service of row 2').fill('Registry')
   await page.getByRole('button', { name: 'Save' }).click()

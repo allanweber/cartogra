@@ -177,7 +177,7 @@ None.
 | `cd frontend && pnpm test` | Exit 0. 60 test files and 528 tests pass. Console logs show `ECONNREFUSED 127.0.0.1:3000` from existing tests; the suite still passes. |
 | `cd frontend && pnpm exec vitest run src/test/routes/settings.notifications.test.tsx src/test/components/NotificationAttemptsCard.test.tsx src/test/routes/placeholder-pages.test.tsx` | 3 test files and 18 tests pass. |
 | `cd frontend && pnpm build` | Exit 0. Assets are emitted. |
-| `cd seed/acme-fintech && pnpm typecheck && pnpm test` | Exit 0. 7 test files and 91 tests pass. |
+| `cd seed/halcyon-pay && pnpm typecheck && pnpm test` | Exit 0. 7 test files and 91 tests pass. |
 | `helm lint infra/helm/cartogra` | `1 chart(s) linted, 0 chart(s) failed`. |
 | `grep -c "Slack, Teams, and email" CONTEXT-MAP.md docs/roadmap.md` | One match in each file. `grep -n -i "no email"` finds no forbidden email line. |
 | `curl -sS -m 3 http://localhost:8080/actuator/health` | `curl: (7) Failed to connect to localhost port 8080`. E2E is not run. |

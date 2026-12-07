@@ -33,7 +33,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"name\": \"smoke-test-service\",\n  \"description\": \"Created by Postman smoke test\",\n  \"repositoryUrl\": \"https://github.com/acme/smoke-test-service\"\n}",
+							"raw": "{\n  \"name\": \"smoke-test-service\",\n  \"description\": \"Created by Postman smoke test\",\n  \"repositoryUrl\": \"https://github.com/halcyon/smoke-test-service\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -232,7 +232,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"name\": \"updated-service-name\",\n  \"description\": \"Updated description\",\n  \"repositoryUrl\": \"https://github.com/acme/updated-service\"\n}",
+							"raw": "{\n  \"name\": \"updated-service-name\",\n  \"description\": \"Updated description\",\n  \"repositoryUrl\": \"https://github.com/halcyon/updated-service\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"

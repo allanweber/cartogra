@@ -43,8 +43,8 @@ vi.mock('@tanstack/react-router', async () => ({
 }))
 
 const USERS: TenantUser[] = [
-  { id: 'user-self', email: 'me@acme.com', name: 'Me', roles: ['ADMIN'], disabled: false },
-  { id: 'user-other', email: 'other@acme.com', name: 'Other Person', roles: ['MEMBER'], disabled: false },
+  { id: 'user-self', email: 'me@halcyon.com', name: 'Me', roles: ['ADMIN'], disabled: false },
+  { id: 'user-other', email: 'other@halcyon.com', name: 'Other Person', roles: ['MEMBER'], disabled: false },
 ]
 
 function renderPage() {
@@ -65,8 +65,8 @@ describe('UsersPage', () => {
   it('lists tenant users', async () => {
     vi.mocked(apiFetch).mockResolvedValue(USERS)
     renderPage()
-    await screen.findByText('other@acme.com')
-    expect(screen.getByText('me@acme.com')).toBeInTheDocument()
+    await screen.findByText('other@halcyon.com')
+    expect(screen.getByText('me@halcyon.com')).toBeInTheDocument()
   })
 
   it('marks the current user with a "You" badge', async () => {
@@ -78,7 +78,7 @@ describe('UsersPage', () => {
   it('disables role select and remove button for the current user', async () => {
     vi.mocked(apiFetch).mockResolvedValue(USERS)
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     const selects = screen.getAllByRole('combobox')
     const removeButtons = screen.getAllByRole('button', { name: /^remove$/i })
     expect(selects[0]).toBeDisabled()
@@ -90,7 +90,7 @@ describe('UsersPage', () => {
   it('opens invite dialog when Invite user is clicked', async () => {
     vi.mocked(apiFetch).mockResolvedValue(USERS)
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     fireEvent.click(screen.getByRole('button', { name: /invite user/i }))
     await waitFor(() => expect(screen.getByTestId('invite-dialog')).toBeInTheDocument())
   })
@@ -99,7 +99,7 @@ describe('UsersPage', () => {
     vi.mocked(apiFetch).mockResolvedValue(USERS)
     vi.mocked(apiMutate).mockResolvedValue({ ...USERS[1], roles: ['ADMIN'] })
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     const selects = screen.getAllByRole('combobox')
     fireEvent.click(selects[1])
     fireEvent.click(await screen.findByRole('option', { name: 'ADMIN' }))
@@ -112,7 +112,7 @@ describe('UsersPage', () => {
   it('requires confirmation before removing a user', async () => {
     vi.mocked(apiFetch).mockResolvedValue(USERS)
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     const removeButtons = screen.getAllByRole('button', { name: /^remove$/i })
     fireEvent.click(removeButtons[1])
     expect(apiMutate).not.toHaveBeenCalled()
@@ -124,7 +124,7 @@ describe('UsersPage', () => {
     vi.mocked(apiFetch).mockResolvedValue(USERS)
     vi.mocked(apiMutate).mockRejectedValue(new Error('Cannot change role: this is the tenant\'s last admin.'))
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     const selects = screen.getAllByRole('combobox')
     fireEvent.click(selects[1])
     fireEvent.click(await screen.findByRole('option', { name: 'ADMIN' }))
@@ -141,7 +141,7 @@ describe('UsersPage', () => {
     vi.mocked(apiFetch).mockResolvedValue(USERS)
     vi.mocked(apiMutate).mockResolvedValue({ ...USERS[1], disabled: true })
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     fireEvent.click(screen.getAllByRole('button', { name: /^disable$/i })[1])
     await waitFor(() =>
       expect(apiMutate).toHaveBeenCalledWith('/auth/admin/users/user-other/disable', undefined, 'POST'),
@@ -153,7 +153,7 @@ describe('UsersPage', () => {
     const withDisabled: TenantUser[] = [USERS[0], { ...USERS[1], disabled: true }]
     vi.mocked(apiFetch).mockResolvedValue(withDisabled)
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     expect(screen.getByText('Disabled')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^enable$/i })).toBeInTheDocument()
   })
@@ -163,7 +163,7 @@ describe('UsersPage', () => {
     vi.mocked(apiFetch).mockResolvedValue(withDisabled)
     vi.mocked(apiMutate).mockResolvedValue({ ...USERS[1], disabled: false })
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     fireEvent.click(screen.getByRole('button', { name: /^enable$/i }))
     await waitFor(() =>
       expect(apiMutate).toHaveBeenCalledWith('/auth/admin/users/user-other/enable', undefined, 'POST'),
@@ -174,7 +174,7 @@ describe('UsersPage', () => {
   it('disables the Disable button for the current user', async () => {
     vi.mocked(apiFetch).mockResolvedValue(USERS)
     renderPage()
-    await screen.findByText('other@acme.com')
+    await screen.findByText('other@halcyon.com')
     const disableButtons = screen.getAllByRole('button', { name: /^disable$/i })
     expect(disableButtons[0]).toBeDisabled()
     expect(disableButtons[1]).not.toBeDisabled()

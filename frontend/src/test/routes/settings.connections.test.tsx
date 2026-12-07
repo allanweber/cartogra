@@ -66,8 +66,8 @@ const WITH_GITHUB: PageResult<ScmConnection> = { items: [GITHUB_CONN], total: 1,
 const EMPTY_CLUSTERS = { items: [], total: 0, limit: 20, offset: 0 }
 const MOCK_TENANT: TenantInfo = {
   id: 'tenant-1',
-  name: 'Acme',
-  slug: 'acme',
+  name: 'Halcyon',
+  slug: 'halcyon',
   plan: {
     name: 'pro',
     slug: 'pro',

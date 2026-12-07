@@ -194,4 +194,4 @@ Brings up PostgreSQL, Valkey, Kafka, and the gateway, registry, ingestion, and t
 
 ## About these screenshots
 
-Captured from the real application driven by Playwright, against an **Acme Fintech demo tenant** — twenty services across five teams, including three unowned services and a mix of health states — rather than production data. The Risks, Contracts, and Timeline screens render the shipped UI against placeholder data while their backing services are built; every other screen shown is wired to real APIs.
+Captured from the real application driven by Playwright, against an **Halcyon Pay demo tenant** — twenty services across five teams, including three unowned services and a mix of health states — rather than production data. The Risks, Contracts, and Timeline screens render the shipped UI against placeholder data while their backing services are built; every other screen shown is wired to real APIs.

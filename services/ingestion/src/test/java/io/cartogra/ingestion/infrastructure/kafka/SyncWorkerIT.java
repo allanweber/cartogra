@@ -66,15 +66,15 @@ class SyncWorkerIT {
         UUID tenantId = UUID.randomUUID();
         UUID connectionId = UUID.randomUUID();
 
-        wireMock.stubFor(get(urlPathMatching("/orgs/acme/repos.*"))
+        wireMock.stubFor(get(urlPathMatching("/orgs/halcyon/repos.*"))
                 .willReturn(okJson("""
-                        [{"id":1,"name":"api","full_name":"acme/api","default_branch":"main","archived":false}]
+                        [{"id":1,"name":"api","full_name":"halcyon/api","default_branch":"main","archived":false}]
                         """)));
-        wireMock.stubFor(get(urlPathMatching("/repos/acme/api/contents/.*"))
+        wireMock.stubFor(get(urlPathMatching("/repos/halcyon/api/contents/.*"))
                 .willReturn(notFound()));
 
         String config = objectMapper.writeValueAsString(Map.of(
-                "token", "test-token", "org", "acme", "apiBaseUrl", wireMock.baseUrl()));
+                "token", "test-token", "org", "halcyon", "apiBaseUrl", wireMock.baseUrl()));
         var now = java.time.Instant.now();
         scmConnectionRepository.save(new ScmConnection(
                 connectionId, tenantId, "github", config,
@@ -96,7 +96,7 @@ class SyncWorkerIT {
         template.flush();
 
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
-                wireMock.verify(getRequestedFor(urlPathMatching("/orgs/acme/repos.*")))
+                wireMock.verify(getRequestedFor(urlPathMatching("/orgs/halcyon/repos.*")))
         );
     }
 
@@ -124,7 +124,7 @@ class SyncWorkerIT {
         wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/.*")).atPriority(10)
                 .willReturn(notFound()));
         wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/CODEOWNERS")).willReturn(okJson(
-                fileJson("* @acme/platform\n/services/registry/ @acme/core\n/frontend/ @acme/web\n"))));
+                fileJson("* @halcyon/platform\n/services/registry/ @halcyon/core\n/frontend/ @halcyon/web\n"))));
         wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/services(%2F|/)registry(%2F|/)pom\\.xml"))
                 .willReturn(okJson(fileJson("<project/>"))));
         wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/frontend(%2F|/)package\\.json"))

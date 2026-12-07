@@ -30,7 +30,7 @@ Found while exploring:
 - **Audit**: `AuditKind.CONTRACT("contract", {serviceId, versionNumber, label, specHash})`; actions `created`, `version_published`, `deleted` (SYSTEM actor). Spec content never audited.
 - **`contract_checks`**: deferred to 5.5 (writer + 5.3's `changes[]` shape exist then). Roadmap text amended.
 - **Demo**: `contract: <<: *jvm` (512Mi). Note node headroom ~12% → resize VM before Phase 6.
-- **Acme**: v2 of `ledger-service` spec (adds a path, `info.version 1.1.0`); `repos` pushes it; `load` POSTs v1 then v2; `verify` asserts.
+- **Halcyon**: v2 of `ledger-service` spec (adds a path, `info.version 1.1.0`); `repos` pushes it; `load` POSTs v1 then v2; `verify` asserts.
 - **No e2e**: no UI in 5.1.
 
 ## Implementation steps
@@ -59,7 +59,7 @@ Found while exploring:
 15. OTel collector `filter/no-self` → `contract` in `infra/docker-compose/otel-collector.yml` and `infra/helm/cartogra/charts/collector/files/otel-collector.yml`.
 16. CI: `.github/workflows/ci.yml` uncomment contract build (lines ~170) + report/coverage upload steps like topology + summary row; `ci-full.yml` uncomment (~77); `images.yml` matrix entry; `deploy.yml` image loop.
 
-### C. Acme (`seed/acme-fintech`)
+### C. Halcyon (`seed/halcyon-pay`)
 17. `src/repos.ts` `openapi()` → v2 variant for `ledger-service` (extra path, `info.version: 1.1.0`) behind a seed-data field; keep v1 renderer exported for `load`.
 18. `src/api.ts` → `createContract`, `publishVersion`, `getContract`.
 19. `src/load.ts` → for ledger-service: create with v1 (on 409 use `details.contractId`), then publish v2.
@@ -86,14 +86,14 @@ Found while exploring:
 - [ ] `service.deleted` on `cartogra.registry.service.changed` soft-deletes the contract + versions and tombstones the service; replay changes nothing and emits no second audit; later create/version for that service → 404. Poison record → `.dlq`.
 - [ ] Gateway `contract` route has a same-named breaker; open breaker → 503 `SERVICE_UNAVAILABLE`.
 - [ ] `./gradlew build` green incl. contract; ci.yml/ci-full.yml run contract; `helm lint --strict` + template (prod + demo) pass; compose `contract` healthy.
-- [ ] Acme: `repos` pushes ledger-service v2; `load` re-runnable; `verify` passes contract checks locally and on demo after deploy.
+- [ ] Halcyon: `repos` pushes ledger-service v2; `load` re-runnable; `verify` passes contract checks locally and on demo after deploy.
 
 ## Tests
 - **Unit**: `SpecParserTest` (YAML≡JSON hash, key-order invariance, arrays order-sensitive, 3.0 + 3.1 accepted, 2.0/garbage/missing info rejected with messages, label extraction); `ContractServiceTest` (Mockito: 409 path, same-hash no-op, revert creates version, tombstone 404, audit calls per action).
 - **IT** (Testcontainers, `AbstractContractIT` like `AbstractTopologyIT`): `ContractControllerIT` (HTTP, all AC paths incl. concurrent publish with 2 virtual threads); `ServiceDeletedConsumerIT` (soft-delete, tombstone, replay idempotent, ignore other event types, DLQ); `WriteAuthorizationIT` (via `WriteRoutes`, sanity route `POST /`); `ContractEnvelopeContractTest` (validates responses against `docs/api/contract.openapi.yaml` with `OpenApiContractValidator`); audit IT asserting the Kafka record.
 - **Gateway**: `ContractCircuitBreakerConfigTest` (copy `IngestionCircuitBreakerConfigTest`); `GuestModeIT` `PROXIED_WRITE_PATHS` += `/api/v1/contracts`, `/api/v1/contracts/{uuid}/versions`.
 - **Frontend**: audit-format unit test.
-- **Acme**: vitest for load/verify contract steps.
+- **Halcyon**: vitest for load/verify contract steps.
 - **E2E**: none (no UI until 5.2).
 
 ## Verification
@@ -101,11 +101,11 @@ Found while exploring:
 ./gradlew :services:contract:build :services:gateway:build :shared:common:build
 ./gradlew build
 cd frontend && pnpm test
-cd seed/acme-fintech && pnpm test
+cd seed/halcyon-pay && pnpm test
 helm lint --strict infra/helm/cartogra && helm template t infra/helm/cartogra -f infra/helm/cartogra/values-demo.yaml --set alerting.email.to=x@example.invalid >/dev/null
 docker compose -f infra/docker-compose/docker-compose.yml up -d --build contract gateway
 ```
-Manual (local stack): POST a spec via gateway (:8080), re-POST same (200), POST v2 (201), POST Swagger 2.0 (422); delete the service in registry → contract GET 404; Timeline shows contract entries. After merge + demo deploy: `pnpm acme load && pnpm acme verify` against cartogra.dev (memory: reference_demo_acme_verify); check node memory requests.
+Manual (local stack): POST a spec via gateway (:8080), re-POST same (200), POST v2 (201), POST Swagger 2.0 (422); delete the service in registry → contract GET 404; Timeline shows contract entries. After merge + demo deploy: `pnpm halcyon load && pnpm halcyon verify` against cartogra.dev (memory: reference_demo_halcyon_verify); check node memory requests.
 
 ## Out of scope
 - `GET /contracts` list, `/versions/{v}/diff`, contracts UI, dropping `MOCK_CONTRACTS` (5.2).
