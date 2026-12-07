@@ -187,7 +187,7 @@ export function ScmConnectionDialog({ open, onOpenChange, provider, connection, 
               <>
                 <div className="space-y-1.5">
                   <Label htmlFor="scm-organization">
-                    Organization
+                    Organization or user
                     <span className="text-destructive">*</span>
                   </Label>
                   <Input

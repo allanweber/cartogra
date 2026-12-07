@@ -32,12 +32,12 @@ class GitHubProviderTest {
 
     @Test
     void listRepositories_returnsActiveRepos() {
-        wireMock.stubFor(get(urlPathEqualTo("/orgs/halcyon/repos"))
+        wireMock.stubFor(get(urlPathEqualTo("/user/repos"))
                 .willReturn(okJson("""
                         [
-                          {"id": 1, "name": "payments", "full_name": "halcyon/payments",
+                          {"id": 1, "name": "payments", "full_name": "halcyon/payments", "owner": {"login": "halcyon"},
                            "default_branch": "main", "archived": false},
-                          {"id": 2, "name": "legacy", "full_name": "halcyon/legacy",
+                          {"id": 2, "name": "legacy", "full_name": "halcyon/legacy", "owner": {"login": "halcyon"},
                            "default_branch": "master", "archived": true}
                         ]
                         """)));
@@ -50,6 +50,41 @@ class GitHubProviderTest {
         assertThat(repos.get(0).archived()).isFalse();
         assertThat(repos.get(1).name()).isEqualTo("legacy");
         assertThat(repos.get(1).archived()).isTrue();
+    }
+
+    @Test
+    void listRepositories_keepsOnlyTheReposOfTheConfiguredOwner() {
+        wireMock.stubFor(get(urlPathEqualTo("/user/repos"))
+                .willReturn(okJson("""
+                        [
+                          {"id": 1, "name": "cartogra", "full_name": "AllanWeber/cartogra", "owner": {"login": "AllanWeber"}},
+                          {"id": 2, "name": "shared", "full_name": "other-org/shared", "owner": {"login": "other-org"}}
+                        ]
+                        """)));
+
+        List<ScmRepository> repos = new GitHubProvider().listRepositories(config("allanweber"));
+
+        assertThat(repos).extracting(ScmRepository::fullPath).containsExactly("AllanWeber/cartogra");
+    }
+
+    @Test
+    void listRepositories_readsAllPages() {
+        String fullPage = java.util.stream.IntStream.rangeClosed(1, 100)
+                .mapToObj(i -> "{\"id\": %d, \"name\": \"r%d\", \"full_name\": \"halcyon/r%d\", \"owner\": {\"login\": \"halcyon\"}}"
+                        .formatted(i, i, i))
+                .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+        wireMock.stubFor(get(urlPathEqualTo("/user/repos")).withQueryParam("page", equalTo("1"))
+                .willReturn(okJson(fullPage)));
+        wireMock.stubFor(get(urlPathEqualTo("/user/repos")).withQueryParam("page", equalTo("2"))
+                .willReturn(okJson("""
+                        [{"id": 101, "name": "last", "full_name": "halcyon/last", "owner": {"login": "halcyon"}}]
+                        """)));
+
+        List<ScmRepository> repos = new GitHubProvider().listRepositories(config("halcyon"));
+
+        assertThat(repos).hasSize(101);
+        assertThat(repos.getLast().fullPath()).isEqualTo("halcyon/last");
+        wireMock.verify(2, getRequestedFor(urlPathEqualTo("/user/repos")));
     }
 
     @Test

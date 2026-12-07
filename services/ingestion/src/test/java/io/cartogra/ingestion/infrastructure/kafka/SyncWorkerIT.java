@@ -66,9 +66,9 @@ class SyncWorkerIT {
         UUID tenantId = UUID.randomUUID();
         UUID connectionId = UUID.randomUUID();
 
-        wireMock.stubFor(get(urlPathMatching("/orgs/halcyon/repos.*"))
+        wireMock.stubFor(get(urlPathMatching("/user/repos.*"))
                 .willReturn(okJson("""
-                        [{"id":1,"name":"api","full_name":"halcyon/api","default_branch":"main","archived":false}]
+                        [{"id":1,"name":"api","full_name":"halcyon/api","owner":{"login":"halcyon"},"default_branch":"main","archived":false}]
                         """)));
         wireMock.stubFor(get(urlPathMatching("/repos/halcyon/api/contents/.*"))
                 .willReturn(notFound()));
@@ -96,7 +96,7 @@ class SyncWorkerIT {
         template.flush();
 
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
-                wireMock.verify(getRequestedFor(urlPathMatching("/orgs/halcyon/repos.*")))
+                wireMock.verify(getRequestedFor(urlPathMatching("/user/repos.*")))
         );
     }
 
@@ -117,9 +117,9 @@ class SyncWorkerIT {
                         repo, "services/registry", "registry", "docs/api/registry.openapi.yaml"),
                 new io.cartogra.ingestion.domain.MonorepoService(repo, "frontend", "web", null)));
 
-        wireMock.stubFor(get(urlPathMatching("/orgs/" + org + "/repos.*")).willReturn(okJson("""
-                [{"id":1,"name":"platform","full_name":"%s","default_branch":"main","archived":false}]
-                """.formatted(repo))));
+        wireMock.stubFor(get(urlPathMatching("/user/repos.*")).willReturn(okJson("""
+                [{"id":1,"name":"platform","full_name":"%s","owner":{"login":"%s"},"default_branch":"main","archived":false}]
+                """.formatted(repo, org))));
         wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/commits.*")).willReturn(okJson("[]")));
         wireMock.stubFor(get(urlPathMatching("/repos/" + repo + "/contents/.*")).atPriority(10)
                 .willReturn(notFound()));
