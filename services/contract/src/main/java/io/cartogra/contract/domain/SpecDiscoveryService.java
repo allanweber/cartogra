@@ -16,6 +16,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -25,12 +26,15 @@ import java.util.UUID;
 /**
  * Applies the specs that ingestion discovers in SCM repositories (story 5.8). It resolves the repository to a service
  * through the projection or Registry, keeps the spec PENDING while no service matches, and publishes it as a
- * contract version for {@link Actor#SYSTEM}. It has no role check, because it runs on Kafka threads only.
+ * contract version for {@link Actor#SYSTEM}. The writes have no role check, because they run on Kafka threads only.
+ * {@link #problems} is the read for the users: each role can see why a spec gave no contract.
  */
 @Service
 public class SpecDiscoveryService {
 
     private static final Logger log = LoggerFactory.getLogger(SpecDiscoveryService.class);
+    static final Duration PENDING_GRACE = Duration.ofMinutes(5);
+    static final int MAX_PROBLEMS = 50;
 
     private final DiscoveredSpecRepository specRepository;
     private final ContractRepository contractRepository;
@@ -80,6 +84,10 @@ public class SpecDiscoveryService {
             }
             apply(spec, serviceId.get());
         });
+    }
+
+    public List<SpecProblem> problems(UUID tenantId) {
+        return specRepository.findProblems(tenantId, Instant.now().minus(PENDING_GRACE), MAX_PROBLEMS);
     }
 
     /**
