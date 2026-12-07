@@ -60,8 +60,10 @@ collector:
   grafanaCloud:
     enabled: true
   # Copy of the spans to the Cartogra tenant (plan 040). Needs cartogra-spans-key in the Secret collector.
+  # Off: the copy fed itself. Each intake request made new spans, and the collector sent them to the
+  # intake again (7 req/s, 2026-12-07). Turn it on again after the gateway stops the trace of its intake.
   selfTenant:
-    enabled: true
+    enabled: false
   resources:
     requests: { cpu: 50m, memory: 320Mi }
     limits: { cpu: 100m, memory: 320Mi }
