@@ -94,7 +94,10 @@ public class GitHubProvider implements ScmProvider {
         String org = requiredString(config, "org");
         var client = clientFor(config);
         List<Map<String, Object>> raw = client.listRepositories(org);
+        Set<String> selected = selectedRepositories(config);
         return raw.stream()
+                .filter(r -> selected.isEmpty()
+                        || selected.contains(String.valueOf(r.get("name")).toLowerCase(java.util.Locale.ROOT)))
                 .map(r -> new ScmRepository(
                         String.valueOf(r.get("id")),
                         String.valueOf(r.get("name")),
@@ -151,6 +154,24 @@ public class GitHubProvider implements ScmProvider {
         }
 
         return new OwnershipMap(ownerTeams, pathOwners);
+    }
+
+    /**
+     * The repository names of the optional config key "repositories", in lower case. An entry can also be
+     * "owner/name". Empty means all the repositories of the owner. A token cannot limit the list, because a
+     * fine-grained token can always read all public repositories.
+     */
+    private static Set<String> selectedRepositories(ScmConnectionConfig config) {
+        if (!(config.config().get("repositories") instanceof List<?> entries)) {
+            return Set.of();
+        }
+        return entries.stream()
+                .map(String::valueOf)
+                .map(String::strip)
+                .map(entry -> entry.substring(entry.lastIndexOf('/') + 1))
+                .filter(name -> !name.isEmpty())
+                .map(name -> name.toLowerCase(java.util.Locale.ROOT))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     private static String requiredString(ScmConnectionConfig config, String key) {

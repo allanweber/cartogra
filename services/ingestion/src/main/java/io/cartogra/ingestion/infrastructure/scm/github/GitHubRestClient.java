@@ -37,7 +37,7 @@ class GitHubRestClient {
 
     /**
      * The repositories that the token can read, public and private, of the given owner (an organization or a
-     * user). A fine-grained token gives only its selected repositories.
+     * user). A fine-grained token can always read all public repositories, so it does not limit this list.
      */
     List<Map<String, Object>> listRepositories(String owner) {
         List<Map<String, Object>> owned = new ArrayList<>();

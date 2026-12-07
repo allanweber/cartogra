@@ -68,6 +68,26 @@ class GitHubProviderTest {
     }
 
     @Test
+    void listRepositories_keepsOnlyTheConfiguredRepositories() {
+        wireMock.stubFor(get(urlPathEqualTo("/user/repos"))
+                .willReturn(okJson("""
+                        [
+                          {"id": 1, "name": "Cartogra", "full_name": "allanweber/Cartogra", "owner": {"login": "allanweber"}},
+                          {"id": 2, "name": "dotfiles", "full_name": "allanweber/dotfiles", "owner": {"login": "allanweber"}},
+                          {"id": 3, "name": "billing", "full_name": "allanweber/billing", "owner": {"login": "allanweber"}}
+                        ]
+                        """)));
+        var config = new ScmConnectionConfig(
+                UUID.randomUUID(), UUID.randomUUID(), "github",
+                Map.of("token", "test-token", "org", "allanweber", "apiBaseUrl", wireMock.baseUrl(),
+                        "repositories", List.of("cartogra", " allanweber/billing ")));
+
+        List<ScmRepository> repos = new GitHubProvider().listRepositories(config);
+
+        assertThat(repos).extracting(ScmRepository::name).containsExactly("Cartogra", "billing");
+    }
+
+    @Test
     void listRepositories_readsAllPages() {
         String fullPage = java.util.stream.IntStream.rangeClosed(1, 100)
                 .mapToObj(i -> "{\"id\": %d, \"name\": \"r%d\", \"full_name\": \"halcyon/r%d\", \"owner\": {\"login\": \"halcyon\"}}"

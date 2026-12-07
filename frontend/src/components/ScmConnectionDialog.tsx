@@ -37,14 +37,17 @@ interface Props {
 
 function buildConfig(
   provider: 'github' | 'azuredevops',
-  fields: { org: string; token: string } | { org: string; pat: string },
+  fields: { org: string; token: string; repositories: string } | { org: string; pat: string },
   existing?: ScmConnection,
 ): string {
   const base: Record<string, unknown> = { ...(existing?.config ?? {}) }
   if (provider === 'github') {
-    const f = fields as { org: string; token: string }
+    const f = fields as { org: string; token: string; repositories: string }
     base.org = f.org
     if (f.token) base.token = f.token
+    const repositories = parseRepositories(f.repositories)
+    if (repositories.length > 0) base.repositories = repositories
+    else delete base.repositories
   } else {
     const f = fields as { org: string; pat: string }
     base.organization = f.org
@@ -53,12 +56,20 @@ function buildConfig(
   return JSON.stringify(base)
 }
 
+function parseRepositories(value: string): string[] {
+  return value
+    .split(/[\s,]+/)
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0)
+}
+
 export function ScmConnectionDialog({ open, onOpenChange, provider, connection, onSuccess }: Props) {
   const isEdit = !!connection
   const queryClient = useQueryClient()
 
   const [ghOrg, setGhOrg] = useState('')
   const [ghToken, setGhToken] = useState('')
+  const [ghRepositories, setGhRepositories] = useState('')
   const [azUrl, setAzUrl] = useState('')
   const [azPat, setAzPat] = useState('')
   const [pollInterval, setPollInterval] = useState<number>(15)
@@ -69,6 +80,7 @@ export function ScmConnectionDialog({ open, onOpenChange, provider, connection, 
       setGhOrg((connection?.config.org as string | undefined) ?? '')
       setAzUrl((connection?.config.organization as string | undefined) ?? '')
       setGhToken('')
+      setGhRepositories(((connection?.config.repositories as string[] | undefined) ?? []).join(', '))
       setAzPat('')
       setPollInterval(connection?.pollIntervalMinutes ?? 15)
       setDisconnectConfirm(false)
@@ -81,7 +93,7 @@ export function ScmConnectionDialog({ open, onOpenChange, provider, connection, 
     mutationFn: () => {
       const config =
         provider === 'github'
-          ? buildConfig(provider, { org: ghOrg, token: ghToken }, connection)
+          ? buildConfig(provider, { org: ghOrg, token: ghToken, repositories: ghRepositories }, connection)
           : buildConfig(provider, { org: azUrl, pat: azPat }, connection)
       if (isEdit) {
         return apiMutate<ScmConnection>(`/v1/ingestion/scm-connections/${connection.id}`, { config, pollIntervalMinutes: pollInterval }, 'PUT')
@@ -212,6 +224,18 @@ export function ScmConnectionDialog({ open, onOpenChange, provider, connection, 
                     required={!isEdit}
                     autoComplete="new-password"
                   />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="scm-repositories">Repositories</Label>
+                  <Input
+                    id="scm-repositories"
+                    placeholder="All repositories"
+                    value={ghRepositories}
+                    onChange={(e) => setGhRepositories(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Optional. Names separated by commas, for example cartogra, billing. If empty, Cartogra syncs all repositories of the owner that the token can read.
+                  </p>
                 </div>
               </>
             ) : (

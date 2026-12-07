@@ -229,7 +229,9 @@ SCM provider credentials are stored in the `ingestion.scm_connections` table as 
 
 1. Create a PAT at **GitHub → Settings → Developer settings → Personal access tokens** with scopes: `repo` (read), `read:org`. A fine-grained token is also accepted. It needs read access to the contents and the metadata of the repositories.
 
-The sync lists the repositories that the token can read (`GET /user/repos`), public and private, and keeps only those whose owner is `org`. The value of `org` can be an organization or a personal account. A fine-grained token that has access to selected repositories gives only those repositories.
+The sync lists the repositories that the token can read (`GET /user/repos`), public and private, and keeps only those whose owner is `org`. The value of `org` can be an organization or a personal account.
+
+The token does not limit the list. A fine-grained token can always read all public repositories, also when it has access to selected repositories only. To sync only some repositories, set the optional config key `repositories` to a list of names, for example `["cartogra"]`. The Repositories field of the GitHub connection sets this key. If the list is empty, the sync reads all the repositories of the owner.
 2. Insert a connection record via the Ingestion API (gateway-authenticated):
 
 ```http
