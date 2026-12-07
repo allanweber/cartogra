@@ -85,6 +85,8 @@ function redirectToLogin() {
   if (typeof window === 'undefined') return
   useAuthStore.getState().clearAuth()
   clearSessionCookie()
+  // On the login page already: a redirect would reload it with redirect=/login.
+  if (window.location.pathname === '/login') return
   const redirect = encodeURIComponent(window.location.pathname + window.location.search)
   window.location.href = `/login?redirect=${redirect}`
 }

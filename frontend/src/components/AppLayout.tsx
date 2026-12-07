@@ -504,10 +504,11 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
     } catch {
       // proceed even if the server call fails
     }
+    // Leave the page first. Queries that are still on screen would run again without a session.
+    await navigate({ to: '/login' })
     queryClient.clear()
     clearSessionCookie()
     clearAuth()
-    navigate({ to: '/login' })
   }
 
   const avatar = (

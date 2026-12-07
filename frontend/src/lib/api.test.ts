@@ -77,6 +77,25 @@ describe('redirectToLogin (via apiFetch 401 handling)', () => {
 
     expect(hrefAssignments.at(-1)).toContain('/login?redirect=')
   })
+
+  it('does not redirect when the page is /login already, so that redirect never becomes /login', async () => {
+    vi.stubGlobal('window', {
+      ...window,
+      location: {
+        ...window.location,
+        pathname: '/login',
+        search: '',
+        set href(value: string) {
+          hrefAssignments.push(value)
+        },
+      },
+    })
+
+    await expect(apiFetch('/foo')).rejects.toThrow('Session expired.')
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+    expect(hrefAssignments).toEqual([])
+  })
 })
 
 // ── guest session: 401 re-mints instead of refreshing ────────────────────────
