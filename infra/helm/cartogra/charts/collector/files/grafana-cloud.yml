@@ -54,7 +54,7 @@ receivers:
     collection_interval: 60s
     tls:
       insecure: true
-  # BR-9: broker, topic, and consumer group metrics only. The Kafka NetworkPolicy allows app=collector.
+  # BR-9: broker, topic, partition offset, and consumer group metrics only. The Kafka NetworkPolicy allows app=collector.
   kafkametrics:
     brokers: [kafka:9092]
     scrapers: [brokers, topics, consumers]
@@ -82,7 +82,7 @@ processors:
     error_mode: ignore
     metrics:
       metric:
-        - not IsMatch(name, "^(container_.*|machine_.*|k8s[.]pod[.]phase|k8s[.]container[.]restarts|k8s[.]container[.]ready|k8s[.]node[.]condition_.*|postgresql[.](backends|connection[.]max|db_size|commits|rollbacks|deadlocks)|kafka[.](brokers|topic[.]partitions|consumer_group[.](lag_sum|members))|redis[.](memory[.](used|peak)|maxmemory|clients[.]connected|keys[.]evicted|uptime))$$")
+        - not IsMatch(name, "^(container_.*|machine_.*|k8s[.]pod[.]phase|k8s[.]container[.]restarts|k8s[.]container[.]ready|k8s[.]node[.]condition_.*|postgresql[.](backends|connection[.]max|db_size|commits|rollbacks|deadlocks)|kafka[.](brokers|topic[.]partitions|partition[.](current_offset|oldest_offset)|consumer_group[.](lag_sum|members))|redis[.](memory[.](used|peak)|maxmemory|clients[.]connected|keys[.]evicted|uptime))$$")
   # Grafana Cloud keeps most resource attributes in target_info only. Copy the names that the dashboards
   # group by into the data points.
   transform/k8s-labels:

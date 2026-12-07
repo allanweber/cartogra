@@ -7,7 +7,7 @@ Do not edit the objects in the Grafana UI: the next apply replaces them.
 |---|---|
 | `dashboards/platform.json` | Request rate, error rate, and max and average latency of each service (uid `cg-platform`) |
 | `dashboards/cluster.json` | Node and container CPU and memory, restarts, and OOM kills (uid `cg-cluster`) |
-| `dashboards/datastores.json` | Kafka consumer lag, Postgres connections and size, and Valkey memory (uid `cg-datastores`) |
+| `dashboards/datastores.json` | Kafka consumer lag, Kafka topics with their consumers and status, Postgres connections and size, and Valkey memory (uid `cg-datastores`) |
 | `alerts/rules.json` | The folder `cartogra` and 3 rule groups with 10 rules. Each rule has a fixed uid `cg-*` |
 | `alerts/contact-point.json` | The email contact point `cg-email`. The apply step puts the address in |
 | `alerts/policy.json` | The notification policy: all alerts go to `cartogra-email` |
