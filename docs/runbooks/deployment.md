@@ -692,6 +692,10 @@ The workflow `guest-demo.yml` runs the file each day at 04:17 UTC. A failed run 
 off a scheduled workflow after 60 days with no commit to the repository. If that occurs, turn it on again in the
 Actions tab.
 
+The workflow uses the GitHub environment `guest-demo`, with the secret `KUBECONFIG` of the deployer (section 6) and a
+branch policy for `main`. Do not add required reviewers to this environment. A scheduled run then waits for an
+approval, and GitHub cancels it.
+
 Run the workflow now, for example after a restore or a change to the file:
 
 ```bash
