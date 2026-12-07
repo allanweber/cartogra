@@ -2,8 +2,10 @@ package io.cartogra.contract.repository;
 
 import io.cartogra.contract.domain.DiscoveredSpec;
 import io.cartogra.contract.domain.DiscoveredSpecStatus;
+import io.cartogra.contract.domain.SpecProblem;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,4 +35,10 @@ public interface DiscoveredSpecRepository {
     /** Moves a PENDING spec to {@code status}; a spec in a final state is left as it is. */
     void markStatus(UUID tenantId, UUID id, DiscoveredSpecStatus status, @Nullable UUID serviceId,
                     @Nullable UUID contractVersionId, List<String> errors);
+
+    /**
+     * The latest specs that are REJECTED, or PENDING since before {@code pendingBefore}, newest first. A spec that is
+     * PENDING for a short time only waits for its service event, so it is not a problem yet.
+     */
+    List<SpecProblem> findProblems(UUID tenantId, Instant pendingBefore, int limit);
 }

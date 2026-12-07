@@ -137,3 +137,13 @@ export interface NotificationAttempt {
 }
 
 export type NotificationAttemptPage = PageResult<NotificationAttempt>
+
+export type SpecProblemKind = 'INVALID_SPEC' | 'NO_MATCHING_SERVICE'
+
+export interface SpecProblem {
+  repository: string
+  filePath: string
+  problem: SpecProblemKind
+  errors: string[]
+  seenAt: string
+}

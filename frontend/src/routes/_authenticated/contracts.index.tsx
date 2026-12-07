@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { AppLayout } from '#/components/AppLayout'
 import { CompatibilityBadge } from '#/components/CompatibilityBadge'
+import { SpecDiscoveryProblems } from '#/components/SpecDiscoveryProblems'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
@@ -52,6 +53,7 @@ function ContractsPage() {
   return (
     <AppLayout title="Contracts" description="OpenAPI contracts and their version history">
       <div className="space-y-4">
+        <SpecDiscoveryProblems />
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-full max-w-sm">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

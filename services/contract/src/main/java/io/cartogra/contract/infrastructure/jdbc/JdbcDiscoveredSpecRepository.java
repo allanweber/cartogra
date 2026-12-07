@@ -2,6 +2,7 @@ package io.cartogra.contract.infrastructure.jdbc;
 
 import io.cartogra.contract.domain.DiscoveredSpec;
 import io.cartogra.contract.domain.DiscoveredSpecStatus;
+import io.cartogra.contract.domain.SpecProblem;
 import io.cartogra.contract.repository.DiscoveredSpecRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
@@ -11,6 +12,8 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -119,6 +122,27 @@ public class JdbcDiscoveredSpecRepository implements DiscoveredSpecRepository {
                 """, new MapSqlParameterSource()
                 .addValue("tenantId", tenantId)
                 .addValue("repositoryFullName", repositoryFullName), mapper);
+    }
+
+    @Override
+    public List<SpecProblem> findProblems(UUID tenantId, Instant pendingBefore, int limit) {
+        return jdbc.query("""
+                SELECT repository_full_name, file_path, status, errors, created_at
+                FROM discovered_specs
+                WHERE tenant_id = :tenantId AND is_latest AND deleted_at IS NULL
+                  AND (status = 'REJECTED' OR (status = 'PENDING' AND created_at < :pendingBefore))
+                ORDER BY created_at DESC, id
+                LIMIT :limit
+                """, new MapSqlParameterSource()
+                .addValue("tenantId", tenantId)
+                .addValue("pendingBefore", Timestamp.from(pendingBefore))
+                .addValue("limit", limit),
+                (rs, _) -> new SpecProblem(
+                        rs.getString("repository_full_name"),
+                        rs.getString("file_path"),
+                        DiscoveredSpecStatus.valueOf(rs.getString("status")),
+                        readErrors(rs.getString("errors")),
+                        rs.getTimestamp("created_at").toInstant()));
     }
 
     @Override

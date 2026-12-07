@@ -8,6 +8,7 @@ import type {
   ContractConsumersPage,
   ContractsPage,
   ContractVersionsPage,
+  SpecProblem,
   VersionDiff,
 } from '#/lib/contract-types'
 
@@ -59,5 +60,12 @@ export function useContractConsumers(contractId: string) {
     initialPageParam: 0,
     getNextPageParam: (last) =>
       last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined,
+  })
+}
+
+export function useSpecDiscoveryProblems() {
+  return useQuery({
+    queryKey: ['contracts', 'discovery-problems'],
+    queryFn: () => apiFetch<SpecProblem[]>('/v1/contracts/discovery-problems'),
   })
 }

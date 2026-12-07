@@ -114,6 +114,29 @@ paths:
         "422":
           $ref: "#/components/responses/InvalidSpec"
 
+  /contracts/discovery-problems:
+    get:
+      summary: List the discovered specs that gave no contract
+      description: |
+        The latest spec of each repository and path that spec discovery rejected (INVALID_SPEC), or that waits for
+        more than 5 minutes for a service with its repository as external ID (NO_MATCHING_SERVICE). Newest first,
+        at most 50. Any role.
+      operationId: listDiscoveryProblems
+      tags: [contracts]
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The discovery problems of the tenant
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/XTraceId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpecProblemListEnvelope"
+
   /contracts/{contractId}:
     get:
       summary: Read a contract with its latest version
@@ -757,6 +780,37 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/Contract"
+        traceId:
+          $ref: "#/components/schemas/TraceId"
+
+    SpecProblem:
+      type: object
+      required: [repository, filePath, problem, errors, seenAt]
+      properties:
+        repository:
+          type: string
+          description: The repository, or the external ID of a monorepo service (`<repository>#<folder>`)
+        filePath:
+          type: string
+        problem:
+          type: string
+          enum: [INVALID_SPEC, NO_MATCHING_SERVICE]
+        errors:
+          type: array
+          items: { type: string }
+          description: The parser errors. Empty for NO_MATCHING_SERVICE
+        seenAt:
+          type: string
+          format: date-time
+
+    SpecProblemListEnvelope:
+      type: object
+      required: [data, traceId]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpecProblem"
         traceId:
           $ref: "#/components/schemas/TraceId"
 
