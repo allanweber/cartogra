@@ -22,4 +22,6 @@ regexes = ['''^\s+[A-Za-z0-9._-]+: Ag[A-Za-z0-9+/=]{500,}$''']
 description = "False positive in the guest demo seed (infra/k8s/guest-demo.sql): the generic-api-key rule matched a team UUID after the description 'session tokens'"
 commits = [
   "24d27398e5f6f2b821ee90fe3d7ff76f5078e166",
+  # The rename of the guest tenant to Halcyon Pay: the same team and service UUIDs on lines 43, 67, and 68.
+  "f021a3bd1bbcc6552957acf176edabfcd3cd7c79",
 ]
