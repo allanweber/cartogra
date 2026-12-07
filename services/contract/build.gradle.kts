@@ -13,6 +13,8 @@ tasks.named<ProcessResources>("processTestResources") {
 }
 
 tasks.test {
+    // OwnApiSpecsParseTest reads all specs in docs/api. Without this input, Gradle skips the test when only a spec changes.
+    inputs.dir(rootProject.file("docs/api")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("ownApiSpecs")
     finalizedBy(tasks.jacocoTestReport)
 }
 

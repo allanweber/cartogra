@@ -61,6 +61,7 @@ paths:
               $ref: "#/components/schemas/DeclareDependencyRequest"
       responses:
         "201":
+          description: Dependency declared
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -99,6 +100,7 @@ paths:
               $ref: "#/components/schemas/DeclareDependencyRequest"
       responses:
         "200":
+          description: Dependency updated
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -130,6 +132,7 @@ paths:
         - $ref: "#/components/parameters/DependencyIdParam"
       responses:
         "204":
+          description: Dependency deleted
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -163,6 +166,7 @@ paths:
             format: uuid
       responses:
         "200":
+          description: Dependencies of the service
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -208,6 +212,7 @@ paths:
             minimum: 1
       responses:
         "200":
+          description: Dependency graph
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -259,6 +264,7 @@ paths:
             default: 3
       responses:
         "200":
+          description: Blast radius of the service
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -295,6 +301,7 @@ paths:
             $ref: "#/components/schemas/DependencyType"
       responses:
         "200":
+          description: Dependency cycles
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -323,6 +330,7 @@ paths:
         - bearerAuth: []
       responses:
         "200":
+          description: Single points of failure
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -387,6 +395,7 @@ paths:
             default: 0
       responses:
         "200":
+          description: Risks
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -428,6 +437,7 @@ paths:
             default: 0
       responses:
         "200":
+          description: Drifts
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"
@@ -469,6 +479,7 @@ paths:
                   $ref: "#/components/schemas/DriftAction"
       responses:
         "200":
+          description: Drift resolved
           headers:
             X-Trace-Id:
               $ref: "#/components/headers/XTraceId"

@@ -227,7 +227,7 @@ paths:
           application/json:
             schema: { type: object }
       responses:
-        "202": { description: Accepted (sync published, or event ignored) }
+        "202": { description: "Accepted (sync published, or event ignored)" }
         "401":
           description: Signature/auth verification failed (not enveloped)
         "404":
