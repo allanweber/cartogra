@@ -7,11 +7,14 @@
 processors:
   # BR-4: each span that the intake receives makes a new intake span. Drop the intake spans of the gateway,
   # so that the copy does not feed itself.
+  # Spring Boot (Micrometer) writes the route to "uri" and the path to "http.url". The OTel names "http.route" and
+  # "url.path" stay for a later change to the OTel conventions.
+  # The spans that the intake makes later (Kafka, topology) still come back. They are a constant flow, not a growth.
   filter/self-tenant-intake:
     error_mode: ignore
     traces:
       span:
-        - resource.attributes["service.name"] == "gateway" and (IsMatch(attributes["http.route"], "^/api/otlp") or IsMatch(attributes["url.path"], "^/api/otlp"))
+        - resource.attributes["service.name"] == "gateway" and (IsMatch(attributes["uri"], "^/api/otlp") or IsMatch(attributes["http.url"], "/api/otlp") or IsMatch(attributes["http.route"], "^/api/otlp") or IsMatch(attributes["url.path"], "^/api/otlp"))
   batch/self-tenant:
     timeout: 5s
     send_batch_size: 512

@@ -3,8 +3,9 @@ name: Guest demo
 # Runs infra/k8s/guest-demo.sql on the production database each day (plan 040, BR-16). The SQL is idempotent: it
 # writes the static "Halcyon Pay" guest demo and sets the "last seen" time of its observed edges to now, so that
 # the drift sweep (missing-after P7D) shows no false "missing" drift. It writes only rows of the guest tenant.
-# Needs the `production` environment: secret KUBECONFIG (the deployer ServiceAccount of infra/k8s/cluster-setup.yaml,
-# which can exec into the pods of the namespace cartogra).
+# Needs the `guest-demo` environment: secret KUBECONFIG (the deployer ServiceAccount of infra/k8s/cluster-setup.yaml,
+# which can exec into the pods of the namespace cartogra), and a branch policy for main only.
+# Do not add required reviewers to this environment. A scheduled run then waits for an approval and GitHub cancels it.
 # GitHub turns off a scheduled workflow after 60 days with no commit. A failed run sends the GitHub email.
 
 on:
@@ -23,7 +24,7 @@ jobs:
   refresh:
     name: Run guest-demo.sql
     runs-on: ubuntu-latest
-    environment: production
+    environment: guest-demo
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
