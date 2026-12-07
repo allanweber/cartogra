@@ -64,9 +64,9 @@ class GracefulShutdownIT {
         UUID tenantId = UUID.randomUUID();
         UUID connectionId = UUID.randomUUID();
 
-        wireMock.stubFor(get(urlPathMatching("/orgs/halcyon/repos.*"))
+        wireMock.stubFor(get(urlPathMatching("/user/repos.*"))
                 .willReturn(okJson("""
-                        [{"id":1,"name":"api","full_name":"halcyon/api","default_branch":"main","archived":false}]
+                        [{"id":1,"name":"api","full_name":"halcyon/api","owner":{"login":"halcyon"},"default_branch":"main","archived":false}]
                         """).withFixedDelay(3000)));
         wireMock.stubFor(get(urlPathMatching("/repos/halcyon/api/contents/.*"))
                 .willReturn(notFound()));
@@ -112,7 +112,7 @@ class GracefulShutdownIT {
         // Wait until the consumer has entered the slow HTTP call - i.e. processing is in flight
         // on the listener container's thread - before triggering shutdown.
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
-                wireMock.verify(getRequestedFor(urlPathMatching("/orgs/halcyon/repos.*"))));
+                wireMock.verify(getRequestedFor(urlPathMatching("/user/repos.*"))));
 
         Instant closeStart = Instant.now();
         context.close();
@@ -122,6 +122,6 @@ class GracefulShutdownIT {
         // wiremock delay) before it stops - proving shutdown doesn't abandon in-flight work.
         assertThat(closeDuration).isGreaterThanOrEqualTo(Duration.ofMillis(1500));
 
-        wireMock.verify(1, getRequestedFor(urlPathMatching("/orgs/halcyon/repos.*")));
+        wireMock.verify(1, getRequestedFor(urlPathMatching("/user/repos.*")));
     }
 }

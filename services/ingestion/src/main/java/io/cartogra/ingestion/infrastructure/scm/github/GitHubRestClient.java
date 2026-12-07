@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,6 +17,7 @@ import java.util.Optional;
 class GitHubRestClient {
 
     private static final String DEFAULT_BASE_URL = "https://api.github.com";
+    private static final int PAGE_SIZE = 100;
 
     private final RestClient restClient;
 
@@ -33,15 +35,36 @@ class GitHubRestClient {
                 .build();
     }
 
-    List<Map<String, Object>> listRepositories(String org) {
-        return restClient.get()
-                .uri("/orgs/{org}/repos?per_page=100&type=all", org)
-                .retrieve()
-                .onStatus(HttpStatusCode::isError, (req, res) -> {
-                    throw new ScmProviderException("github",
-                            "GitHub API error listing repos: " + res.getStatusCode());
-                })
-                .body(new org.springframework.core.ParameterizedTypeReference<>() {});
+    /**
+     * The repositories that the token can read, public and private, of the given owner (an organization or a
+     * user). A fine-grained token gives only its selected repositories.
+     */
+    List<Map<String, Object>> listRepositories(String owner) {
+        List<Map<String, Object>> owned = new ArrayList<>();
+        for (int page = 1; ; page++) {
+            List<Map<String, Object>> batch = restClient.get()
+                    .uri("/user/repos?per_page={size}&page={page}&affiliation=owner,collaborator,organization_member",
+                            PAGE_SIZE, page)
+                    .retrieve()
+                    .onStatus(HttpStatusCode::isError, (req, res) -> {
+                        throw new ScmProviderException("github",
+                                "GitHub API error listing repos: " + res.getStatusCode());
+                    })
+                    .body(new org.springframework.core.ParameterizedTypeReference<>() {});
+            if (batch == null || batch.isEmpty()) {
+                return owned;
+            }
+            batch.stream().filter(repo -> isOwnedBy(repo, owner)).forEach(owned::add);
+            if (batch.size() < PAGE_SIZE) {
+                return owned;
+            }
+        }
+    }
+
+    private static boolean isOwnedBy(Map<String, Object> repo, String owner) {
+        return repo.get("owner") instanceof Map<?, ?> repoOwner
+                && repoOwner.get("login") instanceof String login
+                && login.equalsIgnoreCase(owner);
     }
 
     Optional<String> getFileContents(String owner, String repo, String filePath) {

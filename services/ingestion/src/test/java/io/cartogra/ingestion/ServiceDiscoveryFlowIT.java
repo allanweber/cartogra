@@ -77,9 +77,9 @@ class ServiceDiscoveryFlowIT {
         String dockerfileContent = java.util.Base64.getEncoder().encodeToString(
                 "FROM eclipse-temurin:25-jre-jammy".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
-        wireMock.stubFor(get(urlPathMatching("/orgs/test-org/repos.*"))
+        wireMock.stubFor(get(urlPathMatching("/user/repos.*"))
                 .willReturn(okJson("""
-                        [{"id":1,"name":"payments-service","full_name":"test-org/payments-service",
+                        [{"id":1,"name":"payments-service","full_name":"test-org/payments-service","owner":{"login":"test-org"},
                           "default_branch":"main","archived":false,
                           "html_url":"https://github.com/test-org/payments-service",
                           "description":"Payment processing"}]

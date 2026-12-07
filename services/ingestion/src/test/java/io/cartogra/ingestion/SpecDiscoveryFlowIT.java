@@ -87,9 +87,9 @@ class SpecDiscoveryFlowIT {
         String org = "spec-org-" + UUID.randomUUID().toString().substring(0, 8);
         specPathRepository.saveCustomPaths(tenantId, List.of("svc/openapi.yaml"));
 
-        wireMock.stubFor(get(urlPathMatching("/orgs/" + org + "/repos.*")).willReturn(okJson("""
-                [{"id":1,"name":"orders","full_name":"%1$s/orders","default_branch":"main","archived":false},
-                 {"id":2,"name":"nospec","full_name":"%1$s/nospec","default_branch":"main","archived":false}]
+        wireMock.stubFor(get(urlPathMatching("/user/repos.*")).willReturn(okJson("""
+                [{"id":1,"name":"orders","full_name":"%1$s/orders","owner":{"login":"%1$s"},"default_branch":"main","archived":false},
+                 {"id":2,"name":"nospec","full_name":"%1$s/nospec","owner":{"login":"%1$s"},"default_branch":"main","archived":false}]
                 """.formatted(org))));
         wireMock.stubFor(get(urlPathMatching("/repos/" + org + "/orders/contents/svc(%2F|/)openapi\\.yaml"))
                 .willReturn(okJson(fileJson(CUSTOM_SPEC))));
