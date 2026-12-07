@@ -34,6 +34,8 @@ function uniqueName(prefix: string) {
 }
 
 test('register services, declare a dependency, and see it on the graph', async ({ page }) => {
+  // The audit wait at the end can take 60 s on a loaded CI runner, more than the 90 s limit allows.
+  test.slow()
   const upstreamService = uniqueName('checkout')
   const downstreamService = uniqueName('payments')
   const thirdService = uniqueName('ledger')
@@ -350,5 +352,6 @@ test('register services, declare a dependency, and see it on the graph', async (
     await expect(
       timelineEvents.filter({ hasText: lastEdge }).filter({ hasText: 'Dependency declared' }),
     ).toBeVisible({ timeout: 2_000 })
-  }).toPass({ timeout: 30_000, intervals: [2_000] })
+    // 60 s: on a loaded CI runner the topology audit event arrived after 30 s (PR 274, 2026-12-07).
+  }).toPass({ timeout: 60_000, intervals: [2_000] })
 })

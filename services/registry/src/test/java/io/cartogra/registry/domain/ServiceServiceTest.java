@@ -559,9 +559,9 @@ class ServiceServiceTest {
         UUID teamId = UUID.randomUUID();
         Service orphan = service(tenantId, serviceId, "payments");
         Team team = team(tenantId, teamId, "Payments");
-        var payload = new OwnershipResolvedPayload(tenantId, null, "Acme/payments", List.of("payments"), Map.of());
+        var payload = new OwnershipResolvedPayload(tenantId, null, "Halcyon/payments", List.of("payments"), Map.of());
 
-        when(serviceRepository.findByExternalId(tenantId, "Acme/payments")).thenReturn(Optional.of(orphan));
+        when(serviceRepository.findByExternalId(tenantId, "Halcyon/payments")).thenReturn(Optional.of(orphan));
         when(teamRepository.findByTenantAndSlug(tenantId, "payments")).thenReturn(List.of(team));
         when(teamRepository.findById(tenantId, teamId)).thenReturn(Optional.of(team));
         when(serviceRepository.findById(tenantId, serviceId)).thenReturn(Optional.of(orphan));

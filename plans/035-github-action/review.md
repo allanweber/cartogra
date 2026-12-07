@@ -30,10 +30,10 @@ These items are not proven. They stay open until their gate runs:
 | T3 | PASS | `index.mjs:8,11,99-133`, `AbortSignal.timeout` at `:110`. `retry.test.mjs` 7/7 pass with a fake `sleep` (no real wait, 1-6 ms each) |
 | T4 | PASS | `index.mjs:189-224` (summary, escape), `:178-182` (one `::error`). `summary.test.mjs` 4/4 pass. Gaps in F-1 and F-2 |
 | T5 | PASS | `README.md` (usage, both refs, inputs, outputs, error table, "This repository is a copy"); `scripts/check-version.mjs:7-15`; `LICENSE` is equal to the root `LICENSE` (`diff -q`). `check-version.test.mjs` 4/4 pass |
-| T6 | UNVERIFIED | `.github/workflows/ci.yml:482-516` (job `github-action`, change detection as `acme-seed`, node 24); `.github/workflows/action-release.yml:1-91` agrees with Decision 5 (SHA-pinned actions, `contents: read`, tag check before change, `rsync --delete --exclude .git`, `vX` force-moved, `vX.Y.Z` not forced, `gh release create`). The YAML parses. `actionlint` is not installed here, and the PR CI job did not run |
+| T6 | UNVERIFIED | `.github/workflows/ci.yml:482-516` (job `github-action`, change detection as `halcyon-seed`, node 24); `.github/workflows/action-release.yml:1-91` agrees with Decision 5 (SHA-pinned actions, `contents: read`, tag check before change, `rsync --delete --exclude .git`, `vX` force-moved, `vX.Y.Z` not forced, `gh release create`). The YAML parses. `actionlint` is not installed here, and the PR CI job did not run |
 | T7 | PASS | `frontend/src/lib/workflow-snippet.ts:1-22`. `workflow-snippet.test.ts` 2/2 pass |
 | T8 | UNVERIFIED | `ApiKeyRevealDialog.tsx:57` (snippet only for `ci:check`), `:36` (`sm:max-w-160`); `ApiKeyWorkflowSnippet.tsx` (own "Copy workflow" button). `ApiKeyRevealDialog.test.tsx` 2/2 pass. The e2e spec `api-keys.spec.ts` was not run |
-| T9 | PASS | `seed/acme-fintech/src/repos.ts:64,67-86`; `cli.ts:49-51` sets the provider through `withRepoProvider`, so `--provider github` gives the file. `repos.test.ts` "writes the Cartogra check workflow only for GitHub repos" passes; `pnpm typecheck && pnpm test` pass (91/91). README section added |
+| T9 | PASS | `seed/halcyon-pay/src/repos.ts:64,67-86`; `cli.ts:49-51` sets the provider through `withRepoProvider`, so `--provider github` gives the file. `repos.test.ts` "writes the Cartogra check workflow only for GitHub repos" passes; `pnpm typecheck && pnpm test` pass (91/91). README section added |
 | T10 | UNVERIFIED (intended) | `infra/helm/local-test.sh:489-530`; `bash -n` passes. The k3d step was not run |
 | T11 | PASS | ADR-0033 exists and is in `docs/adr/README.md`; `system-overview.md`, `roadmap.md`, and `CONTEXT-MAP.md` updated. All relative links in the changed docs resolve (script in section 6). 5.6 is not ticked, as the plan requires. Gap in F-4 |
 
@@ -81,7 +81,7 @@ These items are not proven. They stay open until their gate runs:
 | S-20 | PARTIAL | Function: `workflow-snippet.test.ts` (no `url:` on `https://cartogra.dev`). Dialog: `ApiKeyRevealDialog.test.tsx` (snippet, no key). e2e `api-keys.spec.ts` not run |
 | S-21 | PASS | `workflow-snippet.test.ts` "has a url line on a self-hosted origin" |
 | S-22 | PASS | `ApiKeyRevealDialog.test.tsx` "shows no snippet without ci:check" |
-| S-23 | PASS | `repos.test.ts` "writes the Cartogra check workflow only for GitHub repos" (ledger-service, org `acme-fintech`) |
+| S-23 | PASS | `repos.test.ts` "writes the Cartogra check workflow only for GitHub repos" (ledger-service, org `halcyon-pay`) |
 | S-24 | PASS | Same test, last assertion (Azure repo has no file) |
 | S-25 | UNVERIFIED (intended) | `local-test.sh:489-530`. The compatible run uses the latest stored ledger-service spec (the `--breaking` v3), not "the stored v1 spec of a compatible service" of the scenario text. This agrees with T10 "a spec equal to the baseline" (F-5) |
 
@@ -97,7 +97,7 @@ These items are not proven. They stay open until their gate runs:
 | AC-6 | PASS | S-14, S-15, S-16 tests |
 | AC-7 | UNVERIFIED (manual) | Version-mismatch part: S-18 PASS. Publish part: manual first release |
 | AC-8 | PARTIAL | Unit tests pass; e2e not run |
-| AC-9 | PASS (unit) | `repos.test.ts`; the real mirror is updated by a manual `pnpm acme repos --provider github` |
+| AC-9 | PASS (unit) | `repos.test.ts`; the real mirror is updated by a manual `pnpm halcyon repos --provider github` |
 | AC-10 | UNVERIFIED | k3d not run |
 | AC-11 | UNVERIFIED (manual) | Manual PR on the mirror |
 
@@ -129,11 +129,11 @@ PASS. No migration and no DTO change (`git diff --name-only origin/main -- '*.ja
 - Problem: `AbortSignal.timeout` also covers the body read. `response.text()` is outside the `try` of the fetch, so a timeout after the headers arrive goes to the generic catch. A probe (section 6) gives `exit 1`, 1 request, and `::error ...::Unexpected error: timed out`. BR-8 requires a retry on a timeout. The response is small, so the risk is low.
 - Fix: read the body inside the `try` of the try loop, and treat a read error as a network error or a timeout.
 
-### F-4 (minor): the roadmap Acme test line still has the old test
+### F-4 (minor): the roadmap Halcyon test line still has the old test
 
 - `/home/allan/developer/cartogra/docs/roadmap.md:186`
-- Problem: the 5.6 entry has the correction (a removed response field or path), but the `*Acme test:*` line under it still says "deleting a required field fails the Action". The two lines disagree.
-- Fix: change line 186 to "a PR on the Acme GitHub mirror that removes a response field or a path fails the Action".
+- Problem: the 5.6 entry has the correction (a removed response field or path), but the `*Halcyon test:*` line under it still says "deleting a required field fails the Action". The two lines disagree.
+- Fix: change line 186 to "a PR on the Halcyon GitHub mirror that removes a response field or a path fails the Action".
 
 ### F-5 (minor): the S-25 implementation differs from the scenario text, with no record
 
@@ -170,7 +170,7 @@ PASS. No migration and no DTO change (`git diff --name-only origin/main -- '*.ja
 | `cd frontend && pnpm lint` | exit 0 |
 | `cd frontend && pnpm test` | 58 files, 513 tests pass |
 | `cd frontend && pnpm build` | exit 0 |
-| `cd seed/acme-fintech && pnpm typecheck && pnpm test` | exit 0; 7 files, 91 tests pass |
+| `cd seed/halcyon-pay && pnpm typecheck && pnpm test` | exit 0; 7 files, 91 tests pass |
 | `bash -n infra/helm/local-test.sh` | exit 0 |
 | `python3 -c "yaml.safe_load(...)"` on `ci.yml`, `action-release.yml`, `action.yml` | All parse |
 | `which actionlint` | Not found. `actionlint` not run |
@@ -189,7 +189,7 @@ I found no hard violations. The frontend uses shadcn `Button`, named exports, on
 
 **Documented standards (soft breaches)**
 
-1. `docs/roadmap.md:294`: "Correction for the Acme test: under the 5.3 rules a removed request field is compatible, so the test pull request removes a response field or a path." This sentence has about 27 words. The user STE rule allows a maximum of 25 words in a descriptive sentence. Split it.
+1. `docs/roadmap.md:294`: "Correction for the Halcyon test: under the 5.3 rules a removed request field is compatible, so the test pull request removes a response field or a path." This sentence has about 27 words. The user STE rule allows a maximum of 25 words in a descriptive sentence. Split it.
 2. `docs/adr/0033-github-action-source-and-marketplace-copy.md:31,37`: "One source, tested in the same CI…" and "A second repository and a PAT to keep." These are fragments with no verb. STE says: do not remove words to make a sentence shorter.
 3. `.github/workflows/ci.yml:208` (new job `GitHub Action — Test`): the job is not in the "Required status checks" table at `CONTRIBUTING.md:99`, and it is not in the `needs` of `container-build`. Thus a failed test of the Action does not block a merge. Add it to the ruleset and the table, or record that you decided not to.
 4. `ci-extensions/github-action/index.mjs:163-164` (with `README.md:72`): the error messages contain the status, the code, and the message, but they drop `traceId` from the envelope. `.claude/rules/frontend.md` ("Surface `X-Trace-Id`… in user-visible error messages") states the support convention of the repo. It applies only to the frontend, but a CI client also needs the trace for support.
@@ -198,7 +198,7 @@ I found no hard violations. The frontend uses shadcn `Button`, named exports, on
 
 5. Duplicated Code: the same workflow YAML is in three places:
    - `frontend/src/lib/workflow-snippet.ts:5-19`
-   - `seed/acme-fintech/src/repos.ts:442-454` (`checkWorkflow`)
+   - `seed/halcyon-pay/src/repos.ts:442-454` (`checkWorkflow`)
    - `ci-extensions/github-action/README.md:14-25`
 
    They are separate packages, so one shared module is maybe not worth it. If one copy changes (for example `@v1` to `@v2`, or `actions/checkout@v4`), the other copies drift. The e2e test and the seed test pin only some of the lines.
@@ -221,16 +221,16 @@ The plan has no `## Changes during execution` section, so no deviation is record
 **(b) Scope creep**
 
 1. The diff changes `.claude/agents/*.md`, `.claude/project.md`, `.claude/skills/{README,execute,planner,project-setup,review-plan,security-audit}`. These changes remove the worktree flow, for example `.claude/skills/execute/SKILL.md:17` and `.claude/project.md:17` (the "Worktrees" section is deleted). No task, BR, or decision in plan 035 asks for this. Move it to its own change or record it.
-2. This one is minor. The `github-action` CI job also starts when `.github/workflows/action-release.yml` changes (`.github/workflows/ci.yml:503`). Spec: Decision 6 "when `ci-extensions/github-action/` changed. It uses the same change detection as `acme-seed`." The change is harmless.
+2. This one is minor. The `github-action` CI job also starts when `.github/workflows/action-release.yml` changes (`.github/workflows/ci.yml:503`). Spec: Decision 6 "when `ci-extensions/github-action/` changed. It uses the same change detection as `halcyon-seed`." The change is harmless.
 
 **(c) Implemented but different from the spec**
 
-1. Spec: S-25 "runs index.mjs with the breaking spec of ledger-service ... with the stored v1 spec of a compatible service". T10 adds "Run with the breaking spec of ledger-service (from `pnpm acme` `--breaking` output ...)". The code does the opposite:
+1. Spec: S-25 "runs index.mjs with the breaking spec of ledger-service ... with the stored v1 spec of a compatible service". T10 adds "Run with the breaking spec of ledger-service (from `pnpm halcyon` `--breaking` output ...)". The code does the opposite:
    - The breaking run uses `openapiSpec(s, 1)` (v1).
    - The compatible run uses the `--breaking` spec of the same ledger-service.
    - The evidence is at `infra/helm/local-test.sh:493-500`, and the comment there says "v1 is breaking against the stored v3".
 
-   The code is probably right: `acme load --breaking` stores v3 as the baseline, so the plan text is wrong. But the deviation is not recorded. Add it to `## Changes during execution`.
+   The code is probably right: `halcyon load --breaking` stores v3 as the baseline, so the plan text is wrong. But the deviation is not recorded. Add it to `## Changes during execution`.
 2. Spec: BR-10 "a table of `changes` (rule, severity, location)". `RuleHit` has no severity field. The code shows `breaking` or `non-breaking`, and it joins `method path location` into the location cell (`ci-extensions/github-action/index.mjs:204-205`). The interpretation is reasonable. Record it, because the spec names a field that does not exist.
 
 **Matches the spec (checked)**

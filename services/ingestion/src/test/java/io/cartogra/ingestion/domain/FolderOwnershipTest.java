@@ -44,8 +44,8 @@ class FolderOwnershipTest {
     @Test
     void theLastMatchingRuleWins() {
         OwnershipMap result = FolderOwnership.forFolder("github",
-                rules("*", "@acme/platform", "/services/", "@acme/backend", "/services/registry/", "@acme/core",
-                        "/frontend/", "@acme/web"),
+                rules("*", "@halcyon/platform", "/services/", "@halcyon/backend", "/services/registry/", "@halcyon/core",
+                        "/frontend/", "@halcyon/web"),
                 "services/registry");
 
         assertThat(result.ownerTeams()).containsExactly("core");
@@ -55,7 +55,7 @@ class FolderOwnershipTest {
     @Test
     void aLaterBroaderRuleOverridesAnEarlierSpecificOne() {
         OwnershipMap result = FolderOwnership.forFolder("github",
-                rules("/services/registry/", "@acme/core", "/services/", "@acme/backend"), "services/registry");
+                rules("/services/registry/", "@halcyon/core", "/services/", "@halcyon/backend"), "services/registry");
 
         assertThat(result.ownerTeams()).containsExactly("backend");
     }
@@ -63,7 +63,7 @@ class FolderOwnershipTest {
     @Test
     void userAndEmailOwnersAreNotTeamsOnGitHub() {
         OwnershipMap result = FolderOwnership.forFolder("github",
-                rules("/frontend/", "@alice bob@acme.io @acme/web"), "frontend");
+                rules("/frontend/", "@alice bob@halcyon.io @halcyon/web"), "frontend");
 
         assertThat(result.ownerTeams()).containsExactly("web");
     }
@@ -71,14 +71,14 @@ class FolderOwnershipTest {
     @Test
     void azureDevOpsTeamHandlesAreKept() {
         OwnershipMap result = FolderOwnership.forFolder("azuredevops",
-                rules("/frontend/", "[Project]\\Web bob@acme.io"), "frontend");
+                rules("/frontend/", "[Project]\\Web bob@halcyon.io"), "frontend");
 
         assertThat(result.ownerTeams()).containsExactly("Web");
     }
 
     @Test
     void aFolderWithNoMatchingRuleHasNoOwner() {
-        OwnershipMap result = FolderOwnership.forFolder("github", rules("/other/", "@acme/x"), "frontend");
+        OwnershipMap result = FolderOwnership.forFolder("github", rules("/other/", "@halcyon/x"), "frontend");
 
         assertThat(result.ownerTeams()).isEmpty();
         assertThat(result.pathOwners()).isEmpty();

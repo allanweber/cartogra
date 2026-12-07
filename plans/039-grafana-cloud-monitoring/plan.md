@@ -71,8 +71,8 @@ The Java services do not change. They already send traces, metrics, and logs ove
 ## Scenarios
 ### S-1: The redaction removes PII and secrets (BR-4, BR-5)
 - Given the dev stack with the dev collector
-- When a test sends an OTLP log with the body `sync failed for acme/ledger-service, user a@b.com` and the attribute `user.id = <uuid>`
-- Then the line in the local Loki shows `sync failed for acme/ledger-service, user [email]` and `user.id = <uuid>` (not changed)
+- When a test sends an OTLP log with the body `sync failed for halcyon/ledger-service, user a@b.com` and the attribute `user.id = <uuid>`
+- Then the line in the local Loki shows `sync failed for halcyon/ledger-service, user [email]` and `user.id = <uuid>` (not changed)
 
 ### S-2: Compose does not need Grafana Cloud (BR-2, BR-12)
 - Given `docker-compose.yml` with no Grafana Cloud secret
@@ -245,7 +245,7 @@ No CI job. See T6 and the change of 2026-12-02.
 - **AC-6**: All 10 alert rules exist in Grafana Cloud, and the `alerting` chart is removed (BR-13, BR-17).
 
 ## Out of scope
-- Plan B (`plans/040-cartogra-maps-itself/`, same branch): 8.9, Cartogra as its own tenant, the copy of self-telemetry spans to that tenant, and the removal of the running Acme workloads.
+- Plan B (`plans/040-cartogra-maps-itself/`, same branch): 8.9, Cartogra as its own tenant, the copy of self-telemetry spans to that tenant, and the removal of the running Halcyon workloads.
 - Tenant spans in Grafana Cloud.
 - A paid Grafana Cloud plan, and a change to sampling.
 - A change to the local LGTM stack, except the redaction fragment.

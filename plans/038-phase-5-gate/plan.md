@@ -5,13 +5,13 @@ Issue: #139  ·  Branch: `chore/phase-5-gate`
 All the Phase 5 stories (5.1 to 5.10) are merged, but the gate is not closed. The roadmap still shows 5.9 as open. Gate item 1 says "a PR that deletes a required field fails", but under the 5.3 rules a removed request field is compatible. No live PR shows the GitHub Action failing on a breaking change. The standing checks did not run. Issue #131 (5.1) is still open, and the body of issue #139 does not agree with the roadmap.
 
 ## Solution
-Record the evidence for each gate item in `record.md`. Most items already have a test that passes. The evidence of the other items comes from two live PRs on the Acme mirror and from read-only checks on cartogra.dev. Run the four standing checks and show the triage to the user. Fix the fix-now items on this branch. Then tick the boxes, set Phase 5 to DONE, and close #139 with the PR.
+Record the evidence for each gate item in `record.md`. Most items already have a test that passes. The evidence of the other items comes from two live PRs on the Halcyon mirror and from read-only checks on cartogra.dev. Run the four standing checks and show the triage to the user. Fix the fix-now items on this branch. Then tick the boxes, set Phase 5 to DONE, and close #139 with the PR.
 
 ## User stories
 1. As the maintainer, I want each gate box to have evidence, so that "DONE" is true.
 2. As the maintainer, I want gate item 1 to name the breaking classes of the engine, so that the gate agrees with the 5.3 rules.
-3. As the maintainer, I want a live breaking PR to fail the Action on the Acme mirror, so that the demo works for a stranger.
-4. As the maintainer, I want the 5.9 Acme test to run on cartogra.dev, so that observed edges come in through the gateway.
+3. As the maintainer, I want a live breaking PR to fail the Action on the Halcyon mirror, so that the demo works for a stranger.
+4. As the maintainer, I want the 5.9 Halcyon test to run on cartogra.dev, so that observed edges come in through the gateway.
 5. As the maintainer, I want proof that the old per-event registry topics are gone from the prod broker, so that gate item 10 is true for prod and not only in the code.
 6. As the maintainer, I want the standing checks triaged into fix-now, next-phase, and won't-do, so that the findings do not get lost.
 7. As the maintainer, I want the issues to agree with the roadmap, so that GitHub shows the true state.
@@ -34,7 +34,7 @@ Record the evidence for each gate item in `record.md`. Most items already have a
 ## Scenarios
 ### S-1: A breaking PR fails the Action (BR-1)
 ```gherkin
-Given ledger-service on the Acme mirror has a baseline on cartogra.dev
+Given ledger-service on the Halcyon mirror has a baseline on cartogra.dev
 When a PR removes one path from openapi.yaml
 Then the contract-check job fails
 And the job output names 1 breaking change and 12 affected consumers
@@ -126,10 +126,10 @@ When I list the topics on the prod broker
 Then no cartogra.registry.service.{registered,updated,deleted} or cartogra.registry.team.{created,updated,deleted} topic exists
 ```
 
-### S-13: The 5.9 Acme test on prod (BR-8, BR-12)
+### S-13: The 5.9 Halcyon test on prod (BR-8, BR-12)
 ```gherkin
 Given the user said yes to the prod run
-When pnpm acme verify runs against cartogra.dev
+When pnpm halcyon verify runs against cartogra.dev
 Then "declared calls observed from spans" passes
 ```
 
@@ -152,10 +152,10 @@ No change. The plan adds no table, column, migration, or topic.
 
 ## Decisions
 1. The new text of gate item 1 and of the demo line: "A PR with a breaking change fails the GitHub Action: a removed path or operation, a removed response field, a type change, a new required request field or parameter, or an enum change in the breaking direction. A compatible change passes." Reason: under 5.3, a removed request field is compatible.
-2. Live proof of BR-1: one breaking PR (a path removed) and one compatible PR (a path added) on `Acme-cartogra/ledger-service`. I open them with `gh` after a yes from the user. The golden tests prove the other breaking classes.
+2. Live proof of BR-1: one breaking PR (a path removed) and one compatible PR (a path added) on `Halcyon-cartogra/ledger-service`. I open them with `gh` after a yes from the user. The golden tests prove the other breaking classes.
 3. After the record is written, close both mirror PRs unmerged and delete their branches. Reason: a merged breaking PR becomes the new baseline through spec discovery.
 4. Slack: the gate evidence is `WebhookNotificationSenderIT` only. A real Slack message is not a gate box.
-5. Run `pnpm acme verify` on cartogra.dev after a yes from the user. If it passes, the 5.9 `*Acme test:*` line becomes ✅.
+5. Run `pnpm halcyon verify` on cartogra.dev after a yes from the user. If it passes, the 5.9 `*Halcyon test:*` line becomes ✅.
 6. Gate item 10 on prod: one read-only `kafka-topics --list` in the prod Kafka pod, after a yes from the user. Nothing changes.
 7. Remove the standing check "Every story in this phase passed `/code-review` and `/security-review` before merge" from the Phase 5 gate, in the roadmap and in #139. Reason: the user decided it. Records exist only for some stories.
 8. Run `/impeccable audit`, `/impeccable critique`, `/improve`, and `mattpocock-skills:codebase-design`. The last one replaces `/improve-codebase-architecture`, which is not installed.
@@ -166,8 +166,8 @@ No change. The plan adds no table, column, migration, or topic.
 
 ## Test seams
 - The integration tests and unit tests that exist for each gate item. Rerun them by class name. Testcontainers ITs are allowed.
-- The GitHub Action run on the Acme mirror (S-1, S-2).
-- `pnpm acme verify` against cartogra.dev (S-13).
+- The GitHub Action run on the Halcyon mirror (S-1, S-2).
+- `pnpm halcyon verify` against cartogra.dev (S-13).
 - Playwright: `contracts.spec.ts`, `api-keys.spec.ts`, `otel-intake.spec.ts`. A UI fix extends the spec of its screen.
 
 ## Tasks
@@ -198,9 +198,9 @@ No change. The plan adds no table, column, migration, or topic.
 - Test: each class in the Notes table passes.
 - Done when: `record.md` has one row for each item from 2 to 10 (code part), and each row has a passed test or a grep with no match.
 
-### T4: Live Action proof on the Acme mirror
+### T4: Live Action proof on the Halcyon mirror
 - Implements: BR-1, BR-12; S-1, S-2, S-15
-- Module: GitHub `Acme-cartogra/ledger-service` (no file in this repo except the record)
+- Module: GitHub `Halcyon-cartogra/ledger-service` (no file in this repo except the record)
 - Files: `plans/038-phase-5-gate/record.md`
 - Depends on: T3
 - Change: After a yes from the user, open a PR that removes one path and a PR that adds one path. Wait for the runs. Record the run URLs, the result, the change count, and the consumer count. Close both PRs unmerged and delete their branches.
@@ -212,17 +212,17 @@ No change. The plan adds no table, column, migration, or topic.
 - Module: production (no repo file except the record)
 - Files: `plans/038-phase-5-gate/record.md`
 - Depends on: T3
-- Change: After a yes from the user, run `pnpm acme verify` against cartogra.dev. Then run `kafka-topics --list` in the prod Kafka pod. Record both outputs. If verify fails, stop and report. Do not fix on prod.
+- Change: After a yes from the user, run `pnpm halcyon verify` against cartogra.dev. Then run `kafka-topics --list` in the prod Kafka pod. Record both outputs. If verify fails, stop and report. Do not fix on prod.
 - Test: verify passes "declared calls observed from spans"; the topic list has no per-event registry topic.
 - Done when: both outputs are in `record.md`.
 
-### T6: Set the 5.9 Acme test to ✅
+### T6: Set the 5.9 Halcyon test to ✅
 - Implements: BR-12; S-13
 - Module: `docs`
 - Files: `docs/roadmap.md`
 - Depends on: T5
-- Change: If T5 verify passed, replace the 5.9 `*Acme test:*` line with ✅ and the name of the check. If it failed, keep ❌ and add the reason.
-- Test: `grep -n "Acme test" docs/roadmap.md` shows the new 5.9 line.
+- Change: If T5 verify passed, replace the 5.9 `*Halcyon test:*` line with ✅ and the name of the check. If it failed, keep ❌ and add the reason.
+- Test: `grep -n "Halcyon test" docs/roadmap.md` shows the new 5.9 line.
 - Done when: the line agrees with the T5 result.
 
 ### T7: E2E of the phase screens
@@ -297,14 +297,14 @@ No change. The plan adds no table, column, migration, or topic.
 - Test: `WebhookNotificationSenderTest` — a destination that resolves to `10.0.0.1` gives exactly one row: FAILED, `BLOCKED_DESTINATION`, wait 0.
 - Done when: the test passes, and `WebhookNotificationSenderIT` still passes.
 
-### T15: The Acme seed detects the breaking version from the spec, not the label (I18)
+### T15: The Halcyon seed detects the breaking version from the spec, not the label (I18)
 - Implements: BR-11; S-14
-- Module: `seed/acme-fintech`
-- Files: `seed/acme-fintech/src/load.ts`, `seed/acme-fintech/src/verify.ts`, `seed/acme-fintech/test/load.test.ts`, `seed/acme-fintech/test/verify.test.ts`
+- Module: `seed/halcyon-pay`
+- Files: `seed/halcyon-pay/src/load.ts`, `seed/halcyon-pay/src/verify.ts`, `seed/halcyon-pay/test/load.test.ts`, `seed/halcyon-pay/test/verify.test.ts`
 - Depends on: T11
 - Change: The seed is "at the breaking version" only when the latest version has the same spec hash as the breaking spec of the seed (or the same canonical content, if the API gives no hash). The label alone is not enough. If the latest version is a different spec with the same label (for example a mirror PR), a plain load keeps the version and logs it, and verify does not send a spec again.
 - Test: `load.test.ts` and `verify.test.ts` — a latest version with the label `1.2.0` and a different spec is not "at breaking", and verify stores nothing.
-- Done when: `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes. Do not run the seed against cartogra.dev.
+- Done when: `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes. Do not run the seed against cartogra.dev.
 
 ### T16: A failed Pause or Enable shows an error (I9)
 - Implements: BR-11; S-14
@@ -337,8 +337,8 @@ No change. The plan adds no table, column, migration, or topic.
 - [ ] AC-1: The roadmap shows 5.9 ticked, the new gate item 1 and demo text, no per-story review line, and the candidate story.
 - [ ] AC-2: #131 is closed. The gate list of #139 agrees with the roadmap.
 - [ ] AC-3: `record.md` has a passed test or a grep for gate items 2 to 10.
-- [ ] AC-4: A breaking PR on the Acme mirror failed the Action, and a compatible PR passed. Both are closed unmerged, and their branches are deleted.
-- [ ] AC-5: `pnpm acme verify` on cartogra.dev passed the observed-edge check, and the 5.9 Acme line agrees.
+- [ ] AC-4: A breaking PR on the Halcyon mirror failed the Action, and a compatible PR passed. Both are closed unmerged, and their branches are deleted.
+- [ ] AC-5: `pnpm halcyon verify` on cartogra.dev passed the observed-edge check, and the 5.9 Halcyon line agrees.
 - [ ] AC-6: The prod broker has no per-event registry topic.
 - [ ] AC-7: The three Playwright specs pass locally.
 - [ ] AC-8: The four standing checks have triage tables, and the user accepted the triage.
@@ -375,7 +375,7 @@ Tests for T3 (all exist and pass on `main` at `a1217d0`, per their plans):
 
 ## Changes during execution
 - 2026-12-02: Added T13 to T18 for the fix-now rows of the T11 triage (I2, I3, I18, I9, I10, U1). Reason: decision 9. The user selected these rows and accepted the other rows as proposed.
-- 2026-12-02: The 5.9 Acme line became ✅ while one other verify check failed. Reason: the user accepted that the observed-edge check passed. The failure is a bug in the seed (I18, T15).
+- 2026-12-02: The 5.9 Halcyon line became ✅ while one other verify check failed. Reason: the user accepted that the observed-edge check passed. The failure is a bug in the seed (I18, T15).
 - 2026-12-02: The T13 test of `WebhookNotificationSenderTest` uses an interceptor that throws `IllegalStateException`, not a URL. Reason: no URL gets past `ensurePublicDestination` and then makes `.uri()` throw. The test covers the same path: a `RuntimeException` that is not a `RestClientException`.
 - 2026-12-02: T15 adds the state "foreign" to the seed: a version that spec discovery stored after the seeded versions. A plain load keeps it. Verify checks that it is after the seeded versions and skips the check that publishes the spec again, because the seed does not know the spec of a repo change.
 - 2026-12-02: Added the 19 next-phase rows of the triage to `docs/roadmap.md` as "Phase 5.1 — Contract follow-ups". Reason: the user decided it. The roadmap rule says that a finding that is filed and forgotten does not count.

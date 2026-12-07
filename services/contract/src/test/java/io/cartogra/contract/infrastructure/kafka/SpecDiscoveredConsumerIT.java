@@ -334,7 +334,7 @@ class SpecDiscoveredConsumerIT extends AbstractContractIT {
     }
 
     private String repo() {
-        return "acme/svc-" + UUID.randomUUID().toString().substring(0, 8);
+        return "halcyon/svc-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
     private static String spec(String version) {

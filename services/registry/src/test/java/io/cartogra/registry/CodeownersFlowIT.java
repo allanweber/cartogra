@@ -101,7 +101,7 @@ class CodeownersFlowIT {
         // Create service with a repositoryUrl that contains the full path
         HttpResponse<String> svcResp = HTTP.send(
                 post("/api/v1/registry/services", """
-                        {"name":"codeowners-test-svc","repositoryUrl":"https://github.com/acme/platform-api"}""", tenantId),
+                        {"name":"codeowners-test-svc","repositoryUrl":"https://github.com/halcyon/platform-api"}""", tenantId),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(svcResp.statusCode()).isEqualTo(201);
         String serviceId = objectMapper.readTree(svcResp.body()).get("data").get("id").stringValue();
@@ -113,10 +113,10 @@ class CodeownersFlowIT {
         JsonNode initialTeamId = svcData.get("teamId");
         assertThat(initialTeamId == null || initialTeamId.isNull()).isTrue();
 
-        // Publish the ownership.resolved event GitHubProvider emits for "* @acme/platform-team @alice"
+        // Publish the ownership.resolved event GitHubProvider emits for "* @halcyon/platform-team @alice"
         var payload = new OwnershipResolvedPayload(
-                tenantId, UUID.randomUUID(), "acme/platform-api",
-                List.of("platform-team"), Map.of("*", List.of("@acme/platform-team", "@alice")));
+                tenantId, UUID.randomUUID(), "halcyon/platform-api",
+                List.of("platform-team"), Map.of("*", List.of("@halcyon/platform-team", "@alice")));
         var envelope = EventEnvelope.of("ownership.resolved", UUID.fromString(serviceId), tenantId, 1, payload);
         String json = objectMapper.writeValueAsString(envelope);
 
@@ -125,7 +125,7 @@ class CodeownersFlowIT {
                 ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
                 ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class));
         var template = new KafkaTemplate<>(producerFactory);
-        template.send(new ProducerRecord<>("cartogra.ingestion.ownership.resolved", "acme/platform-api", json));
+        template.send(new ProducerRecord<>("cartogra.ingestion.ownership.resolved", "halcyon/platform-api", json));
         template.flush();
 
         // Wait for consumer to process and assert teamId is set

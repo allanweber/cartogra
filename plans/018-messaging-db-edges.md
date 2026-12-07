@@ -9,7 +9,7 @@ Observed edges (3.1, ADR-0029) only come from HTTP/gRPC CLIENT↔SERVER spans. K
 Constraints found:
 - `pending_span_links` today is a per-call buffer: matched by span id, hard-deleted on match, 5-min TTL. A topic join is many-to-many, so it can't delete on match.
 - The protocol enum and DB CHECK already allow `kafka` and `db`, and the frontend already labels KAFKA/DB, so no frontend change is needed.
-- The Acme loader keys existing declared edges by `from>to` and declares everything as HTTP. Seed validation rejects a duplicate `from>to`.
+- The Halcyon loader keys existing declared edges by `from>to` and declares everything as HTTP. Seed validation rejects a duplicate `from>to`.
 
 ## Decisions
 | # | Decision | Choice | Why |
@@ -23,10 +23,10 @@ Constraints found:
 | 7 | Edge direction | kafka: producer → consumer; db: client service → DB service. Self edges are skipped (existing `addEdge` rule) | Dependency flows from caller/publisher |
 | 8 | Unknown own `service.name` | Unchanged: recorded as unresolved and skipped before kind dispatch | Same as 3.1/3.6 |
 | 9 | Docs | Amend ADR-0029 point 6 instead of writing a new ADR; update the topology CONTEXT.md, the local-development runbook and the roadmap | Same mechanism, extended |
-| 10 | Acme seed | Add a 21st service `ledger-db` (team Ledger, CRITICAL, deployed like the rest, no calls). Calls get an optional `kind: 'http' \| 'messaging' \| 'db'` (default http) and `destination` for messaging. All 3 new calls are declared. No new cycle; god service is unchanged | Exercises 1 topic with 2 consumers, a kafka edge on a pair that already has an HTTP edge, and a db edge |
-| 11 | Tests | Unit + IT + Acme `verify`; no Playwright (no new UI flow) | |
+| 10 | Halcyon seed | Add a 21st service `ledger-db` (team Ledger, CRITICAL, deployed like the rest, no calls). Calls get an optional `kind: 'http' \| 'messaging' \| 'db'` (default http) and `destination` for messaging. All 3 new calls are declared. No new cycle; god service is unchanged | Exercises 1 topic with 2 consumers, a kafka edge on a pair that already has an HTTP edge, and a db edge |
+| 11 | Tests | Unit + IT + Halcyon `verify`; no Playwright (no new UI flow) | |
 
-New Acme calls:
+New Halcyon calls:
 ```
 payments-service -> notification-service  messaging  payments.completed  declared enabled
 payments-service -> loyalty-service       messaging  payments.completed  declared enabled
@@ -59,12 +59,12 @@ ledger-service   -> ledger-db             db                              declar
    - Edges go through the existing `upsertEdges` (one `markDirty` per batch).
 8. `infrastructure/scheduled/PendingSpanLinkReaperScheduler`: no change (`deleteExpired` is by `expires_at`). Verify that only.
 
-### Acme seed (`seed/acme-fintech`)
+### Halcyon seed (`seed/halcyon-pay`)
 9. `src/schema.ts`: `SeedCall.kind?: 'http' | 'messaging' | 'db'` and `destination?: string`. Validation: messaging requires `destination`; non-messaging forbids it; db/messaging cannot be external. The duplicate key becomes `from>to>kind`. Add a helper `callProtocol(c)` → `HTTP|KAFKA|DB`.
 10. `seed-data.json`: add the `ledger-db` service (team Ledger, CRITICAL, unique port, stack java) and the 3 calls above.
 11. `src/api.ts`: `declareDependency(source, target, protocol)`.
 12. `src/load.ts`: key existing declared edges by `source>target>protocol`, and pass `callProtocol(call)`.
-13. `src/manifests.ts`: the per-service env gets the HTTP calls as today (`ACME_CALLS`, http only) plus `ACME_PRODUCES` (destinations), `ACME_CONSUMES` (destinations) and `ACME_DB_CALLS` (db targets), derived from enabled calls. The consumer side of a messaging call is the call's `to`.
+13. `src/manifests.ts`: the per-service env gets the HTTP calls as today (`HALCYON_CALLS`, http only) plus `HALCYON_PRODUCES` (destinations), `HALCYON_CONSUMES` (destinations) and `HALCYON_DB_CALLS` (db targets), derived from enabled calls. The consumer side of a messaging call is the call's `to`.
 14. `app/tracing.ts`: add `producerSpan(destination)` (PRODUCER, `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.type=send`), `consumerSpan(destination)` (CONSUMER, `process`, no parent) and `dbSpan(target)` (CLIENT, `db.system=postgresql`, `db.namespace=target`). Spans only, no broker or DB.
 15. `app/server.ts`: on each scheduler tick, also emit the producer, consumer and db spans from env. Consumers emit on their own timer, deliberately not sharing a trace with the producer, to prove the destination join.
 16. `src/verify.ts`: "declared calls observed from spans" compares `from>to>protocol` using `GraphEdge.protocol`. Add explicit checks: `payments-service>notification-service KAFKA`, `payments-service>loyalty-service KAFKA`, `ledger-service>ledger-db DB` observed. `snapshot.declaredEdges` includes the protocol so the identical-state diff stays exact.
@@ -74,7 +74,7 @@ ledger-service   -> ledger-db             db                              declar
 18. `docs/adr/0029-observed-edges-from-otel-spans.md`: rewrite point 6 (messaging/DB rules, decisions 1–6); add a dated amendment note.
 19. `services/topology/CONTEXT.md`: observed-edge ingestion now covers kafka/db.
 20. `docs/runbooks/local-development.md` (line ~265, fixture table): supported span kinds, the messaging TTL, and new fixtures.
-21. `docs/roadmap.md` 3.7: tick it, add the plan link `plans/018-messaging-db-edges.md`, and change the Acme test to ✅.
+21. `docs/roadmap.md` 3.7: tick it, add the plan link `plans/018-messaging-db-edges.md`, and change the Halcyon test to ✅.
 
 ## Acceptance criteria
 - [ ] A PRODUCER span (kafka, dest `T`) from service A and a CONSUMER span (dest `T`) from service B, in **separate Kafka records in either order**, create one observed edge A→B with protocol `kafka`.
@@ -86,7 +86,7 @@ ledger-service   -> ledger-db             db                              declar
 - [ ] An unmatched DB span creates no edge, no pending row and no `unresolved_span_services` row, and increments `cartogra.spans.skipped{reason=unresolved_db}`.
 - [ ] Existing HTTP/gRPC behaviour and all existing `OtelSpanWorkerIT` tests are unchanged.
 - [ ] An undeclared kafka/db observed edge raises undeclared drift exactly like http (no drift code change).
-- [ ] Acme: `pnpm acme verify` passes, asserting both kafka edges and the db edge; a second `load` is still a no-op.
+- [ ] Halcyon: `pnpm halcyon verify` passes, asserting both kafka edges and the db edge; a second `load` is still a no-op.
 
 ## Tests
 - **Unit**: `OtlpSpanMapperTest` covers producer/consumer kinds (numeric and string), db protocol precedence over http, `db.namespace` falling back to `db.name`, non-kafka/temporary/missing-destination → null protocol.
@@ -97,15 +97,15 @@ ledger-service   -> ledger-db             db                              declar
   - `db-client-span.json`: matched via db.namespace, matched via peer.service, unmatched (no unresolved row)
   - The existing `messagingSpanAndSelfCallCreateNoEdge` stays valid (no destination → no edge).
 - `PendingSpanLinkReaperSchedulerIT`: expired topic rows are reaped; live ones are kept.
-- **Acme vitest**: `schema.test.ts` (kind/destination validation, duplicate key with kind), `manifests.test.ts` (new env vars), `load.test.ts` (protocol passed, idempotency keyed with protocol), `verify.test.ts` (kafka/db checks via `fakeApi`).
+- **Halcyon vitest**: `schema.test.ts` (kind/destination validation, duplicate key with kind), `manifests.test.ts` (new env vars), `load.test.ts` (protocol passed, idempotency keyed with protocol), `verify.test.ts` (kafka/db checks via `fakeApi`).
 - **E2E**: none (no UI change).
 
 ## Verification
 ```
 ./gradlew :services:topology:test :services:topology:integrationTest   # or ./gradlew build
-cd seed/acme-fintech && pnpm test && pnpm exec tsc --noEmit
+cd seed/halcyon-pay && pnpm test && pnpm exec tsc --noEmit
 # live: rebuild fake-service image, redeploy kind stack, then
-pnpm acme load && pnpm acme verify
+pnpm halcyon load && pnpm halcyon verify
 ```
 Manual check: open `/graph?type=OBSERVED` and confirm the payments→notification KAFKA edge, payments→loyalty KAFKA and ledger→ledger-db DB. In `topology.pending_span_links`, confirm 3 producer/consumer rows for `payments.completed`.
 

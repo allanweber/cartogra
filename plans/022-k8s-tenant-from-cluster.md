@@ -11,7 +11,7 @@ Issue #216. **Branch: `fix/k8s-tenant-from-cluster`.** One PR. Changes stay unco
 | # | Decision | Why |
 | --- | -------- | --- |
 | D1 | Payload tenant = `cluster.tenantId()`, always | The tenant that registered the cluster is the only authenticated source |
-| D2 | Label stays the opt-in switch; it counts only when its value equals the cluster's tenant. Mismatch → skip + `warn` | Keeps docs, Helm `acme` chart and seed manifests valid; a wrong or stale label never passes silently |
+| D2 | Label stays the opt-in switch; it counts only when its value equals the cluster's tenant. Mismatch → skip + `warn` | Keeps docs, Helm `halcyon` chart and seed manifests valid; a wrong or stale label never passes silently |
 | D3 | Unlabelled namespaces: out of scope | Separate task ("decide on unlabelled namespaces") |
 
 ## Steps
@@ -23,7 +23,7 @@ Issue #216. **Branch: `fix/k8s-tenant-from-cluster`.** One PR. Changes stay unco
   - a namespace labelled with another tenant → producer never called
   - the published payload `tenantId` equals the cluster's tenant
 - [x] 5. Docs: one line each in `docs/runbooks/kubernetes-cluster-config.md` (near the `kubectl label` command) and `services/ingestion/CONTEXT.md` §Kubernetes watch: the label value must be the tenant that registered the cluster.
-- [x] 6. Verify: `./gradlew :services:ingestion:build` green. Confirm the Acme demo cluster is registered under `ACME_TENANT_ID`.
+- [x] 6. Verify: `./gradlew :services:ingestion:build` green. Confirm the Halcyon demo cluster is registered under `HALCYON_TENANT_ID`.
 
 ## Acceptance criteria
 

@@ -38,7 +38,7 @@ function renderPage() {
 }
 
 function fillForm(overrides: { name?: string; email?: string; password?: string; confirm?: string } = {}) {
-  const { name = 'Acme Corp', email = 'user@example.com', password = 'secret123', confirm = 'secret123' } = overrides
+  const { name = 'Halcyon Corp', email = 'user@example.com', password = 'secret123', confirm = 'secret123' } = overrides
   fireEvent.change(screen.getByLabelText(/organization name/i), { target: { value: name } })
   fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: email } })
   fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: password } })

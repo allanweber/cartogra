@@ -35,7 +35,7 @@ The old checklist broke each of these; that is why it stopped being usable.
 
 **Every story, before it merges:**
 
-- **Seed data.** A story that needs data to be demoable extends `infra/k8s/guest-demo.sql` (3.2) and says so in its roadmap item. The old `*Acme test:*` lines are history: the Acme seed and `pnpm acme verify` were removed in plan 040.
+- **Seed data.** A story that needs data to be demoable extends `infra/k8s/guest-demo.sql` (3.2) and says so in its roadmap item. The old `*Halcyon test:*` lines are history: the Halcyon seed and `pnpm halcyon verify` were removed in plan 040.
 - `/code-review` on the story's diff — every correctness finding fixed, or answered in the PR with a reason.
 - `/security-review` on the same diff — anything above informational fixed before merge, or recorded as an accepted risk naming the compensating control.
 
@@ -125,7 +125,7 @@ No user-facing value. It exists because the next phases are unverifiable without
 **Goal:** remove manual upkeep — the reason internal service catalogs die.
 
 - [x] **3.1 — Observed edges from traces.**
-- [x] **3.2 — Acme Fintech seed.** Changed by plan 040: the seed package, the 21 fake services, and the traffic generator are removed. The guest demo is now one SQL file, `infra/k8s/guest-demo.sql`, and a daily workflow runs it again.
+- [x] **3.2 — Halcyon Pay seed.** Changed by plan 040: the seed package, the 21 fake services, and the traffic generator are removed. The guest demo is now one SQL file, `infra/k8s/guest-demo.sql`, and a daily workflow runs it again.
 - [x] **3.3 — Drift detection.**
 - [x] **3.4 — CODEOWNERS team mapping (orphan risk from ownership events).**
 - [x] **3.5 — Topology events.** Deferred: `dependency.*` moved to 5.4, `drift.detected` to 6.7.
@@ -150,12 +150,12 @@ No user-facing value. It exists because the next phases are unverifiable without
 
 - [x] **4.1 — Audit trail.**
 - [x] **4.2 — Dashboard on real data.**
-- [x] **4.3 — Guest read-only mode.** Changed by plan 040: guests browse the static data of `infra/k8s/guest-demo.sql`. No Acme workload runs in the cluster.
+- [x] **4.3 — Guest read-only mode.** Changed by plan 040: guests browse the static data of `infra/k8s/guest-demo.sql`. No Halcyon workload runs in the cluster.
 - [x] **4.4 — Collector in the deployable compose.**
 - [x] **8.1 — Helm charts (pulled forward from Phase 8).**
 - [x] **4.5 — One public environment.**
 
-**Demo:** send someone a link. They browse Acme Fintech, run a blast radius, and cannot change anything.
+**Demo:** send someone a link. They browse Halcyon Pay, run a blast radius, and cannot change anything.
 
 **Worth writing about**
 
@@ -175,25 +175,25 @@ No user-facing value. It exists because the next phases are unverifiable without
 Stories are listed in execution order; numbers are kept stable for their issues, so 5.10 runs first and 5.8 runs after 5.3.
 
 - [x] **5.10 — One topic per entity.** Lifecycle events of one entity share one topic, keyed by entity id, with the event in the envelope's `event_type` — Kafka orders only within a topic, so an `updated` can no longer be read after its `deleted`. Registry's `service.{registered,updated,deleted}` become `cartogra.registry.service.changed`, and `team.{created,updated,deleted}` become `cartogra.registry.team.changed`; topology's `GraphNodeEventConsumer` and its DLQ move with them. Cut over in one deploy, old topics deleted. The naming rule becomes `cartogra.{domain}.{entity}.changed` for lifecycle events (`backend.md`, `patterns.md`, `kafka-topics.md`); single-event topics (`audit.recorded`, …) keep their names. Later, plan 030 moved `ingestion.service.discovered` to `cartogra.ingestion.service.changed` (`service.{discovered,removed,resynced}`); the old topic is deleted. Runs before 5.1 so contract's consumer is written once, against the new topic.
-  *Acme test:* ✅ `verify` unchanged: graph nodes still appear after `load`, now through the new topic.
+  *Halcyon test:* ✅ `verify` unchanged: graph nodes still appear after `load`, now through the new topic.
 - [x] **5.1 — Contract store.** Contract service skeleton + `api_contracts` (one per service), `contract_versions` (`contract_checks` moved to 5.5, where its writer and 5.3's `changes[]` shape exist). `POST /v1/contracts` and `/versions` parse and validate OpenAPI 3.x, canonicalize, store `spec_hash`. Invalid specs return envelope errors. New-service plumbing in the same story: gateway `contract` route + same-named circuit breaker, Helm subchart + umbrella entry, compose service, contract steps enabled in `ci.yml`/`ci-full.yml`. Writes are `@PreAuthorize`-guarded and added to the 4.3 guest-403 IT; every contract write publishes `cartogra.platform.audit.recorded` (ADR-0017). Consumes `cartogra.registry.service.changed` (5.10) and, on `event_type = service.deleted`, soft-deletes that service's contract and versions, idempotently.
-  *Acme test:* ❌ repos hold one `openapi.yaml` each; needs a second version of one spec (`repos` push of v2).
+  *Halcyon test:* ❌ repos hold one `openapi.yaml` each; needs a second version of one spec (`repos` push of v2).
 - [x] **5.2 — Diff + timeline.** `GET /v1/contracts` (paginated) and `/versions/{v}/diff` returning a structured diff against the previous version. Contract list + side-by-side diff + version timeline in the UI, no compatibility status yet (5.3 adds it); `contracts.tsx` drops `MOCK_CONTRACTS`.
-  *Acme test:* ❌ same as 5.1: a v1 → v2 pair for the diff and timeline.
+  *Halcyon test:* ❌ same as 5.1: a v1 → v2 pair for the diff and timeline.
 - [x] **5.3 — Breaking-change engine.** Own rule engine, direction-aware: removed path or operation; removed response field; field or parameter type change; new required request field or parameter; enum value removed from a request or added to a response. Result is binary — `breaking` | `compatible` — as `is_breaking` + `changes[]`. Adds the status badge and filter to the contract list. Golden tests over compatible and breaking pairs, including request-vs-response cases of the same change.
-  *Acme test:* ✅ `pnpm acme load --breaking` publishes ledger-service v3 (one v1 path removed, a required `currency` query parameter added); `pnpm acme verify --breaking` asserts v3 is breaking with `path-removed` and `parameter-required-added`, v2 is compatible (`path-added`), and `?status=breaking` lists ledger-service.
+  *Halcyon test:* ✅ `pnpm halcyon load --breaking` publishes ledger-service v3 (one v1 path removed, a required `currency` query parameter added); `pnpm halcyon verify --breaking` asserts v3 is breaking with `path-removed` and `parameter-required-added`, v2 is compatible (`path-added`), and `?status=breaking` lists ledger-service.
 - [x] **5.8 — Spec discovery.** Ingestion publishes `cartogra.ingestion.spec.discovered` after each sync, with no `service_id`: ingestion cannot know it (Registry makes random ids keyed by `external_id`, ADR-0021). Contract resolves the repository to a service through its `services.external_id` projection or a Registry lookup, keeps a spec that comes before its service as PENDING, and skips a spec only when it equals the last spec seen for `(tenant_id, repository_full_name, file_path)` (a revert publishes again), into 5.1 (ADR-0018, amended). Runs before 5.5 so a merged change becomes the next baseline without a manual `POST /versions`. Admins add custom probe paths in Settings → SCM Configuration.
-  *Acme test:* ✅ `verifySpecDiscovery`: with an SCM connection, each seed service has a contract, and each service with no manual seed versions has a `source=discovery` version; with no SCM connection it prints SKIP.
+  *Halcyon test:* ✅ `verifySpecDiscovery`: with an SCM connection, each seed service has a contract, and each service with no manual seed versions has a `source=discovery` version; with no SCM connection it prints SKIP.
 - [x] **5.4 — Consumers from the graph.** No manual consumer table: affected consumers are the services with inbound declared or observed edges to the contract's service. Topology publishes `dependency.{declared,observed,removed}` on one topic, `cartogra.topology.dependency.changed`, keyed by edge id (5.10's rule; pulled forward from 7.7; contract is the consumer, so rule 4 holds); contract projects them into a local inbound-edge table (`inbound_edges`), idempotent on edge id. Topology writes them through a transactional outbox in `shared/web`, and a one-time migration backfilled the edges that existed before the topic. A Consumer is a live `http` or `grpc` edge; kafka and db edges do not call the API. Surfaced in contract detail and feeding `affected_consumers`. Endpoint-level matching (which consumer calls which path) is 6.6.
-  *Acme test:* ✅ `verify` checks it: the 43 declared edges give each contract its consumers (`ledger-service` has 12).
+  *Halcyon test:* ✅ `verify` checks it: the 43 declared edges give each contract its consumers (`ledger-service` has 12).
 - [x] **5.5 — CI check.** Tenant API keys (hashed, scoped, create/revoke audited; the migration lands in the **registry** schema — the gateway has no Flyway setup today, contrary to the old plan) + `POST /v1/contracts/check` authenticated by `X-Cartogra-Api-Key` with scope `ci:check`. Body `{service, spec}` (service id or slug); diffs the candidate against the latest stored version and returns `{is_breaking, changes[], affected_consumers[]}`; records a `contract_checks` row (table created in this story), never creates a version; 404 when the service has no baseline. API key management page replaces the "coming soon" stub.
-  *Acme test:* ✅ `verify` posts the `--breaking` spec to `/v1/contracts/check` and asserts `is_breaking` and the consumers named.
-- [x] **5.6 — GitHub Action.** One CI integration, published under `ci-extensions/`, blocking on breaking changes. Azure Pipelines only when a user asks for it. The Action is `ci-extensions/github-action/`, with a Marketplace copy `allanweber/cartogra-contract-check` synced by the tag `action-vX.Y.Z` (ADR-0033). The Acme GitHub mirror gets the workflow. Correction for the Acme test: under the 5.3 rules a removed request field is compatible, so the test pull request removes a response field or a path.
-  *Acme test:* ✅ on `Acme-cartogra/ledger-service`, a PR that removes a path fails the Action (1 breaking change, 12 affected consumers), and a PR that adds a path passes.
+  *Halcyon test:* ✅ `verify` posts the `--breaking` spec to `/v1/contracts/check` and asserts `is_breaking` and the consumers named.
+- [x] **5.6 — GitHub Action.** One CI integration, published under `ci-extensions/`, blocking on breaking changes. Azure Pipelines only when a user asks for it. The Action is `ci-extensions/github-action/`, with a Marketplace copy `allanweber/cartogra-contract-check` synced by the tag `action-vX.Y.Z` (ADR-0033). The Halcyon GitHub mirror gets the workflow. Correction for the Halcyon test: under the 5.3 rules a removed request field is compatible, so the test pull request removes a response field or a path.
+  *Halcyon test:* ✅ on `Halcyon-cartogra/ledger-service`, a PR that removes a path fails the Action (1 breaking change, 12 affected consumers), and a PR that adds a path passes.
 - [x] **5.7 — Notifications on breaking checks.** Contract owns `notification_rules` + `notification_log` and sends to Slack, Teams, and email from one tenant rule with an optional Service scope. A breaking check returns before a virtual thread sends to every matching enabled rule. Each try writes a log row, with three tries and waits of 1 s and 2 s. Slack and Teams receive one text payload; Contract sends email directly to Resend. Rule changes are audited with no destination value. The settings page replaces the notifications stub with rules, attempts, and a test button. No Kafka topic carries a check result.
-  *Acme test:* n/a: needs a real Slack webhook; an IT covers delivery against a stub server.
-- [x] **5.9 — Trusted OTLP intake.** A gateway OTLP/HTTP endpoint `POST /api/otlp/v1/traces` (so `OTEL_EXPORTER_OTLP_ENDPOINT=<origin>/api/otlp` works), authenticated by `X-Cartogra-Api-Key` with a new scope `spans:write` (ADR-0035, amends ADR-0029). The gateway decodes protobuf or JSON (gzip or none) with hard size limits, rejects a broken request with 400, keeps only the attributes that Topology reads, sets `cartogra.tenant.id` from the key, and produces to Kafka. The gateway is the only writer of the spans topic: the collector loses its Kafka exporter, and `CARTOGRA_TENANT_ID` goes away from compose, Helm, and `values-production.yaml`. The Intake Limit is one token bucket for each tenant, shared by all its keys, from the plan (Free 100/day, Business 50/s, Enterprise 100/s) with an SQL override on `tenants`. The join wait of span halves becomes 24 h. Settings → Connections → OpenTelemetry card: create/revoke `spans:write` keys (hashed, shown once), a copy-paste snippet (endpoint, header, 1% parent-based sampling), and status — last span (`span_intake_stats` in Topology), observed edge count, unknown service names, and the plan limit. The in-cluster Acme pods send through the gateway with `ACME_OTLP_API_KEY`; after the deploy, an admin creates the key and seals it as `acme-otlp` (manual step, `deployment.md` section 13). Depends on 5.5.
-  *Acme test:* ✅ the Acme pods read the key from the Secret file `acme-otlp` (`ACME_OTLP_API_KEY_FILE`) and send through the gateway; `verify` asserts "declared calls observed from spans" (passed on cartogra.dev, 2026-12-02).
+  *Halcyon test:* n/a: needs a real Slack webhook; an IT covers delivery against a stub server.
+- [x] **5.9 — Trusted OTLP intake.** A gateway OTLP/HTTP endpoint `POST /api/otlp/v1/traces` (so `OTEL_EXPORTER_OTLP_ENDPOINT=<origin>/api/otlp` works), authenticated by `X-Cartogra-Api-Key` with a new scope `spans:write` (ADR-0035, amends ADR-0029). The gateway decodes protobuf or JSON (gzip or none) with hard size limits, rejects a broken request with 400, keeps only the attributes that Topology reads, sets `cartogra.tenant.id` from the key, and produces to Kafka. The gateway is the only writer of the spans topic: the collector loses its Kafka exporter, and `CARTOGRA_TENANT_ID` goes away from compose, Helm, and `values-production.yaml`. The Intake Limit is one token bucket for each tenant, shared by all its keys, from the plan (Free 100/day, Business 50/s, Enterprise 100/s) with an SQL override on `tenants`. The join wait of span halves becomes 24 h. Settings → Connections → OpenTelemetry card: create/revoke `spans:write` keys (hashed, shown once), a copy-paste snippet (endpoint, header, 1% parent-based sampling), and status — last span (`span_intake_stats` in Topology), observed edge count, unknown service names, and the plan limit. The in-cluster Halcyon pods send through the gateway with `HALCYON_OTLP_API_KEY`; after the deploy, an admin creates the key and seals it as `halcyon-otlp` (manual step, `deployment.md` section 13). Depends on 5.5.
+  *Halcyon test:* ✅ the Halcyon pods read the key from the Secret file `halcyon-otlp` (`HALCYON_OTLP_API_KEY_FILE`) and send through the gateway; `verify` asserts "declared calls observed from spans" (passed on cartogra.dev, 2026-12-02).
 
 **Demo:** open a PR with a breaking change (a removed path or operation, a removed response field, a type change, a new required request field or parameter, or an enum change in the breaking direction); CI fails with the affected consumers named; Slack shows it. A compatible change passes.
 
@@ -289,17 +289,17 @@ Setup paths (ADR-0034):
 A token that lets Cartogra make the GitHub org webhook is not a path: it needs write access to the org webhooks and saves only one copy-paste.
 
 - [ ] **6.1 — Stable repository identity and SCM removal.** The discovery key changes from the repository path to the provider repository id (GitHub numeric id, Azure DevOps GUID), so a rename updates the same row (ADR-0021 amended). A backfill writes the id to the existing rows at the first sync. A deleted, archived, or deselected repository clears the SCM fields and keeps the owner and the history, as plan 030 does for Kubernetes. After each full sync, ingestion sends the set of present repositories, with the `observedAt` guard of plan 030. A sync with a failed list call sends no set.
-  *Acme test:* ✅ rename one Acme repository: the service id stays the same and the name changes. Archive one repository: its SCM fields clear.
+  *Halcyon test:* ✅ rename one Halcyon repository: the service id stays the same and the name changes. Archive one repository: its SCM fields clear.
 - [ ] **6.2 — Event-driven repository sync.** A push to the default branch syncs only that repository: CODEOWNERS, tech stack, OpenAPI spec (5.8), and last commit. Repository created, renamed, archived, or deleted events add, update, or remove the service. Pull request events and pushes to other branches are ignored. A repeated delivery id is processed once. Each connection keeps its webhook status: the time of the last accepted event, and the time and reason of the last rejected event (no payload). When webhooks are on, the default poll interval is 24 h, and the admin can change it. If no event arrives for 7 days and the poll finds new commits, the connection shows a warning.
-  *Acme test:* 🔎 push a CODEOWNERS change to `main` of one Acme repository: the owner changes in less than 60 s.
+  *Halcyon test:* 🔎 push a CODEOWNERS change to `main` of one Halcyon repository: the owner changes in less than 60 s.
 - [ ] **6.3 — Manual webhook setup.** Settings → SCM Configuration → "Enable webhooks" on a connection. Cartogra makes a strong random secret (Azure DevOps: a Basic-auth user and password), shows it once with the webhook URL, and gives copy-paste steps for a GitHub org webhook or for Azure DevOps service hooks. "Rotate" makes a new secret. The connection card shows the status from 6.2.
-  *Acme test:* 🔎 enable webhooks on the Acme Azure DevOps connection and make the service hooks by hand.
+  *Halcyon test:* 🔎 enable webhooks on the Halcyon Azure DevOps connection and make the service hooks by hand.
 - [ ] **6.4 — Azure DevOps automatic hooks.** An opt-in switch on an Azure DevOps connection. Cartogra makes the service hook subscriptions in each project with the connection credential (PAT or service principal). The poll adds subscriptions for new projects. A secret rotation updates the subscriptions. If the admin turns the switch off or deletes the connection, Cartogra deletes the subscriptions that it made. A missing write right gives a clear error on the connection, not a quiet failure.
-  *Acme test:* 🔎 manual: turn on the switch on the Acme Azure DevOps connection; the subscriptions appear in the project, and they go away when the switch is turned off.
+  *Halcyon test:* 🔎 manual: turn on the switch on the Halcyon Azure DevOps connection; the subscriptions appear in the project, and they go away when the switch is turned off.
 - [ ] **6.5 — GitHub App.** A new auth mode `app` of a GitHub SCM Connection. Reads use installation tokens that expire after 1 hour. cartogra.dev has one public App with one webhook URL; Cartogra maps each installation id to one tenant. The install flow sends a one-time state value tied to the admin session. On return, a GitHub OAuth step checks that the GitHub user can access the installation. One installation links to one tenant only. Installation events: `deleted` and `suspend` disable the connection, `unsuspend` enables it, and a change to the repository selection adds or removes services. A self-hosted Cartogra registers its own App from a manifest; a `/wizard` guides the admin, and the App id, private key, and webhook secret come from config.
-  *Acme test:* ✅ `verifyWebhooks`: with the App installed on the Acme GitHub mirror, the connection has a recent accepted event; without the App it prints SKIP.
+  *Halcyon test:* ✅ `verifyWebhooks`: with the App installed on the Halcyon GitHub mirror, the connection has a recent accepted event; without the App it prints SKIP.
 
-**Demo:** on the Acme GitHub mirror, install the App and edit CODEOWNERS on `main` of one repository. The owner changes in Cartogra in less than 60 s. Rename a repository: the same service shows the new name. Archive a repository: its SCM fields clear.
+**Demo:** on the Halcyon GitHub mirror, install the App and edit CODEOWNERS on `main` of one repository. The owner changes in Cartogra in less than 60 s. Rename a repository: the same service shows the new name. Archive a repository: its SCM fields clear.
 
 **Gate**
 
@@ -307,7 +307,7 @@ A token that lets Cartogra make the GitHub org webhook is not a path: it needs w
 - [ ] A repeated delivery id is processed once.
 - [ ] A forged `installation_id` on the App setup return links no installation.
 - [ ] One installation cannot link to two tenants.
-- [ ] Azure DevOps automatic hooks are made when the switch is turned on and deleted when the connection is deleted (IT against a stub server, plus one manual Acme run).
+- [ ] Azure DevOps automatic hooks are made when the switch is turned on and deleted when the connection is deleted (IT against a stub server, plus one manual Halcyon run).
 - [ ] With webhooks on, the default poll interval is 24 h.
 - [ ] A repository rename keeps the service id; a deleted repository clears the SCM fields.
 - [ ] A push to a branch that is not the default branch starts no sync.
@@ -333,24 +333,24 @@ A token that lets Cartogra make the GitHub org webhook is not a path: it needs w
 **Goal:** explanation on top of evidence. Deliberately after Phases 1–5, because an LLM narrating an empty graph is a demo, not a product.
 
 - [ ] **7.1 — Deterministic findings.** Intelligence service + `analysis_runs`, `anti_pattern_findings`. Circular dependency, god service, orphaned service — each with structured evidence (cycle path, fan-in count, days since last commit). Fixture ITs assert exact findings on known shapes.
-  *Acme test:* ✅ circular (2 cycles), god service (`ledger-service`), orphans (3). ❌ "days since last commit": all repos have one fresh commit; backdate one.
+  *Halcyon test:* ✅ circular (2 cycles), god service (`ledger-service`), orphans (3). ❌ "days since last commit": all repos have one fresh commit; backdate one.
 - [ ] **7.2 — Narrative layer.** Claude client with externalized prompts, Redis cache, per-tenant rate limits, token/latency persisted per request. The model writes prose over 7.1's evidence and never invents a fact. ADR-0031.
-  *Acme test:* 🔎 shares 7.1's findings as input.
+  *Halcyon test:* 🔎 shares 7.1's findings as input.
 - [ ] **7.3 — Findings feed.** `POST /v1/intelligence/analyze`, `GET /findings`, acknowledge/resolve. `intelligence.tsx` replaces its placeholder.
-  *Acme test:* 🔎 shares 7.1's findings as input.
+  *Halcyon test:* 🔎 shares 7.1's findings as input.
 - [ ] **7.4 — NL query, guarded.** Allowlisted views only, read-only role, bound parameters, row limit, statement timeout. `POST /v1/intelligence/query` returns `{answer, data?, generated_sql?, query_id}` + feedback endpoint. Committed eval set under `src/test/resources/nl-eval/` with a stated pass bar.
-  *Acme test:* 🔎 manual queries over the Acme tenant ("which services have no owner?" → 3).
+  *Halcyon test:* 🔎 manual queries over the Halcyon tenant ("which services have no owner?" → 3).
 - [ ] **7.5 — Health score + weekly digest**, persisted as trends, surfaced in the same panel.
-  *Acme test:* 🔎 a score over the Acme tenant; trends need repeated runs.
+  *Halcyon test:* 🔎 a score over the Halcyon tenant; trends need repeated runs.
 - [ ] **7.6 — Endpoint-level consumers** (refines 5.4): match span `url.full` against each contract's servers and paths, so a breaking change names only the consumers that call the changed operation, not every service with an edge.
-  *Acme test:* ❌ spans carry no `url.full`; add it (paths match each repo's `openapi.yaml`).
+  *Halcyon test:* ❌ spans carry no `url.full`; add it (paths match each repo's `openapi.yaml`).
 - [ ] **Candidate — Accept a planned breaking change** (refines 5.5, 5.6). Let a check accept one planned breaking change, for example the removal of a deprecated field with no consumers. Today only `fail-on-breaking: false` lets it pass, and that turns off the whole check.
-  *Acme test:* 🔎 when the story is planned.
+  *Halcyon test:* 🔎 when the story is planned.
 - [ ] **7.7 — `drift.detected` published** (deferred from 3.5), now that Intelligence consumes it. `dependency.{declared,observed,removed}` already ship in 5.4.
-  *Acme test:* n/a: deferred.
+  *Halcyon test:* n/a: deferred.
 
 - [ ] **7.8 — Deployed contract version** (refines 5.4). A consumer does not select a contract version: it calls the version that is deployed. Contract shows which version runs, for example "v3 is published, v2 is deployed, so v3's breaking change has not reached the 12 consumers yet". K8s discovery reads the container image tag of each workload and an optional annotation `cartogra.dev/contract-version`. Without the annotation, contract matches the image tag to the spec `info.version` of a stored version. If nothing matches, the deployed version is "unknown", never a guess. Contract detail shows a "deployed" marker on the timeline, and 5.5's check can tell whether the breaking change compares with the deployed version or with a version that is not deployed. Prerequisite: K8s discovery does not read images today, and there is no deploy history (see the anomaly-detection cut below). This story keeps only the current deployed version, not a history.
-  *Acme test:* ❌ the acme fake-service Deployments use one generic image; add a per-service image tag or the annotation so that `ledger-service` reports a deployed version.
+  *Halcyon test:* ❌ the halcyon fake-service Deployments use one generic image; add a per-service image tag or the annotation so that `ledger-service` reports a deployed version.
 
 **Cut from the old plan, with reasons:** *AI ownership suggestions* assumed `ScmProvider.getCommitHistory` — the interface has `getLastCommit` only, so the prerequisite is a new SCM API and 90 days of commit aggregation; it is not a story until someone builds that. *Anomaly detection* assumed `services.last_deploy_at` history — no such column, no deploy-event ingestion, no history table. Both return as candidates once their data sources exist.
 
@@ -377,7 +377,7 @@ A token that lets Cartogra make the GitHub org webhook is not a path: it needs w
 - Natural language over PostgreSQL with allowlists, bound parameters, row limits and timeouts. (deep dive)
 - Tracking tokens and latency per tenant request. (short post)
 - The trust model users need before they believe an AI finding. (article)
-- NL query demo against the live Acme tenant. (video)
+- NL query demo against the live Halcyon tenant. (video)
 - Endpoint-level consumers: name only the callers of the changed operation (7.6). (short post)
 - v3 is published, v2 is deployed (7.8). (short post)
 
@@ -398,7 +398,7 @@ Triggered by real users, not by a calendar. Before this, Phase 4's single-node k
 
 - [x] **8.9** (done in plan 040) Cartogra emits its own CLIENT spans. Replace the static `RestClient.builder()` calls (topology `RegistryMembershipClient`, contract `RegistryNameClient`, ingestion `RegistryPlanLimitClient`, registry `HttpClientConfig`) with the injected, instrumented `RestClient.Builder`; drop the gateway `AppConfig` builder override; turn on Kafka template/listener observation. IT asserts a CLIENT span with `server.address`.
 
-**Decision (plan 040, 2026-12-03):** no Acme workload and no Acme code. The guest demo is static SQL. Cartogra catalogs itself in a tenant of cartogra.dev: the k8s watch discovers its services, the collector copies its own spans to the OTLP intake, and `seed/cartogra-self/cartogra-self.yaml` declares its dependencies.
+**Decision (plan 040, 2026-12-03):** no Halcyon workload and no Halcyon code. The guest demo is static SQL. Cartogra catalogs itself in a tenant of cartogra.dev: the k8s watch discovers its services, the collector copies its own spans to the OTLP intake, and `seed/cartogra-self/cartogra-self.yaml` declares its dependencies.
 
 **Demo:** kill a pod mid-demo; readiness pulls it, Grafana shows it, nothing user-visible breaks.
 

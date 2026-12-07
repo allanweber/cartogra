@@ -296,7 +296,7 @@ components:
       type: object
       required: [repository, folder, serviceName]
       properties:
-        repository: { type: string, description: "As the SCM gives it, for example `acme/platform`" }
+        repository: { type: string, description: "As the SCM gives it, for example `halcyon/platform`" }
         folder: { type: string, maxLength: 256 }
         serviceName: { type: string, minLength: 1, maxLength: 128 }
         specPath: { type: string, nullable: true, maxLength: 256, description: "Spec file of the row; if null, the sync probes the spec paths inside the folder" }

@@ -90,7 +90,7 @@ kubectl -n cartogra exec valkey-0 -- valkey-cli --scan --pattern 'rate_limit:*' 
 kubectl -n cartogra exec valkey-0 -- valkey-cli del '<key>'
 ```
 
-**Reset the guest demo** (Acme Fintech data corrupted): run `guest-demo.sql` again (deployment.md section 15). It
+**Reset the guest demo** (Halcyon Pay data corrupted): run `guest-demo.sql` again (deployment.md section 15). It
 writes the missing rows again. If it stops with "the guest tenant has other services", get the purge SQL of the guest
 tenant first, and then run the file again.
 

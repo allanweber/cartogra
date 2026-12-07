@@ -8,14 +8,14 @@
 
 ## Context
 
-Phase 4 puts Acme Fintech behind a public URL. The roadmap said "compose on one host; Kubernetes waits for Phase 7" (now Phase 8). But Acme is not portable to compose: its catalog comes from K8s discovery and its observed edges from fake services running as pods. On compose, discovery would be frozen and Acme would need a snapshot.
+Phase 4 puts Halcyon Pay behind a public URL. The roadmap said "compose on one host; Kubernetes waits for Phase 7" (now Phase 8). But Halcyon is not portable to compose: its catalog comes from K8s discovery and its observed edges from fake services running as pods. On compose, discovery would be frozen and Halcyon would need a snapshot.
 
 `.claude/rules/infra.md` mandates `PodDisruptionBudget minAvailable: 2`, an HPA with `minReplicas ≥ 2`, and `maxUnavailable: 0` rolling updates. On one node with one replica per service these are impossible or meaningless.
 
 ## Decision
 
 - The public demo runs on **single-node k3s** on one **ARM** VM (Hetzner CAX21: 4 vCPU, 8GB; resize to CAX31 16GB only if `kubectl top` shows pressure), deployed with the Helm charts from roadmap 8.1, which moves into Phase 4.
-- Acme runs live in the same cluster (namespace `acme`); Cartogra discovers it through a read-only ServiceAccount.
+- Halcyon runs live in the same cluster (namespace `halcyon`); Cartogra discovers it through a read-only ServiceAccount.
 - Postgres, Kafka and Valkey run in-cluster as single-replica StatefulSets.
 - Images are multi-arch (`linux/amd64` + `linux/arm64`) so the demo can run on ARM, which costs about half as much per GB.
 - `values-demo.yaml` sizes for 8GB (≈5GB budget):
@@ -28,7 +28,7 @@ Phase 4 puts Acme Fintech behind a public URL. The roadmap said "compose on one 
   | Postgres | `shared_buffers=128MB`, ~0.3GB |
   | Valkey + collector + frontend | ~0.3GB |
   | Prometheus + Alertmanager (guest abuse alerts, email through Resend SMTP) | 256Mi limit, ~40Mi used in a local test |
-  | 21 Acme Node pods | ~50MB each, ~1GB |
+  | 21 Halcyon Node pods | ~50MB each, ~1GB |
 
   SerialGC is a demo-only choice for low traffic; Phase 8 values keep the default collector.
 - The **demo environment is exempt** from infra.md's HA rules: `values-demo.yaml` sets 1 replica and no PDB/HPA. The charts still support them through values for Phase 8.
@@ -38,7 +38,7 @@ Phase 4 puts Acme Fintech behind a public URL. The roadmap said "compose on one 
 
 ### Positive
 
-- Acme is live: discovery, health, spans and drift all run, rather than a snapshot ageing out.
+- Halcyon is live: discovery, health, spans and drift all run, rather than a snapshot ageing out.
 - Phase 8 starts from working charts instead of writing them cold.
 
 ### Negative / Trade-offs
@@ -47,7 +47,7 @@ Phase 4 puts Acme Fintech behind a public URL. The roadmap said "compose on one 
 - One node: any node failure or upgrade is downtime. Acceptable for a demo; not acceptable for paying tenants (Phase 8).
 - In-cluster Postgres needs its own backup (nightly `pg_dump`); Hetzner's paid backup add-on is not used.
 - CI builds every image for two architectures (`docker buildx`), which is slower.
-- If 8GB proves tight, the next cut before upsizing is Acme on `pause`-image Deployments (discovery still sees 21 services) with one pod emitting spans for all of them (~1GB saved; health then reflects pause containers).
+- If 8GB proves tight, the next cut before upsizing is Halcyon on `pause`-image Deployments (discovery still sees 21 services) with one pod emitting spans for all of them (~1GB saved; health then reflects pause containers).
 
 ### Neutral
 
@@ -57,7 +57,7 @@ Phase 4 puts Acme Fintech behind a public URL. The roadmap said "compose on one 
 
 | Option | Reason rejected |
 |--------|----------------|
-| Compose on one VM + Caddy | No K8s discovery for Acme; demo data becomes a frozen or hybrid snapshot. |
+| Compose on one VM + Caddy | No K8s discovery for Halcyon; demo data becomes a frozen or hybrid snapshot. |
 | Managed Kubernetes | €50–150+/mo for a demo with no users yet. |
 | x86 16GB VM (CPX41-class) | ~2–3× the cost of an ARM 8GB box for the same demo once JVMs are sized. |
 | GraalVM native images | Large memory win, but Spring Boot 4 native compilation is a project of its own. |

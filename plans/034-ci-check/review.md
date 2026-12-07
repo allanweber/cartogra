@@ -8,7 +8,7 @@ Reviewer: an independent plan review on 2026-11-24. The review covers the uncomm
 
 - Blockers: 0
 - Major: 0
-- Minor: 2 (R3-F1: the T30 tests cannot fail in the UTC time zone of CI; R3-F2: the roadmap Acme line for 5.5 is not correct)
+- Minor: 2 (R3-F1: the T30 tests cannot fail in the UTC time zone of CI; R3-F2: the roadmap Halcyon line for 5.5 is not correct)
 
 All the tests that the plan names exist, and they pass in my run. T27 fixes R2-F1, so T22 is now true end to end. T19, AC-10, AC-11 and the k3d verification line are UNVERIFIED (k3d step), by design.
 
@@ -35,7 +35,7 @@ All the tests that the plan names exist, and they pass in my run. T27 fixes R2-F
 | T15 | PASS | vitest "admin creates, sees key once, revokes", "plan limit error shown" pass |
 | T16 | PASS | vitest `audit-format.test.ts` "formats api_key events" passes |
 | T17 | PASS (log) | `frontend/e2e/api-keys.spec.ts:47`, `:80` passed in the orchestrator log `e2e3.log` (13:04:40), after the last frontend change (12:53:32). I did not run the e2e (forbidden) |
-| T18 | PASS | `/home/allan/developer/cartogra/seed/acme-fintech/src/verify.ts:261-302`; vitest "breaking verify runs the CI check and revokes the key" passes (30/30 in the file) |
+| T18 | PASS | `/home/allan/developer/cartogra/seed/halcyon-pay/src/verify.ts:261-302`; vitest "breaking verify runs the CI check and revokes the key" passes (30/30 in the file) |
 | T19 | UNVERIFIED (k3d step) | Step at `/home/allan/developer/cartogra/infra/helm/local-test.sh:448`. Not run, by design. `sh -n` and `bash -n` pass |
 | T20 | PASS | Openapi, architecture and `CONTEXT.md` files updated. `docs/bip/1.48-gateway-auth-rationale.md` stays as it is, by the recorded T31 decision |
 | T21 | PASS | `ApiKeyAuthenticationFilter.java:53` calls `RateLimiter.allowBeforeKeyLookup` before the header check and the lookup; `ApiKeyRateLimitIT` 2/2 pass |
@@ -46,7 +46,7 @@ All the tests that the plan names exist, and they pass in my run. T27 fixes R2-F
 | T26 | PASS | `settings.api-keys.tsx` uses `@tanstack/react-table`; 3 vitest tests pass; e2e as for T17 |
 | T27 | PASS | `/home/allan/developer/cartogra/services/contract/src/main/java/io/cartogra/contract/api/ContractCheckController.java:28` (`@PostMapping({"/check", "/check/"})`), `/home/allan/developer/cartogra/services/contract/src/main/java/io/cartogra/contract/config/SecurityConfig.java:50` (`POST "/check", "/check/"` → `CI_CHECK`). `ContractCheckIT.trailingSlashGivesSameResult` (`ContractCheckIT.java:156-167`) passes: 200 on both paths, equal `data`, and an ADMIN token on `/check/` gets 403. The test goes through the real context path `/api/v1/contracts` (`application.yml:49`) |
 | T28 | PASS | New `/home/allan/developer/cartogra/services/gateway/src/main/java/io/cartogra/gateway/config/RateLimiter.java` owns `bucketKey` (`:54-56`), `retryAfterSeconds` (`:59-61`), `consume`, `allowBeforeKeyLookup` and `write429`. `ApiKeyAuthenticationFilter` takes `RateLimiter`, not `RateLimitFilter` (`:37-43`). `grep "rate_limit:\|Math.ceil"` finds only `RateLimiter.java:55,60`. No filter constructor takes another filter. `ApiKeyRateLimitIT` 2, `ApiKeyAuthIT` 12, `ApiKeyAuthenticationFilterTest` 10, `RateLimitIT` 3, `RateLimitRedisFailureIT` 2, `RateLimitFailClosedOverrideIT` 1, `GuestRateLimitIT` 1 pass. `git diff` shows no removed line in an existing gateway test |
-| T29 | PASS | `seed/acme-fintech/src/api.ts:188,345` (optional `expiresAt`); `verify.ts:254,279` (1 hour); `local-test.sh:458` (`date -u -d '+1 hour'`), `:467` (`key_curl` sends the header through `printf ... \| curl -K -`; `printf` is a shell builtin, so the key is not in a process argument). Vitest "the verify key expires within 1 hour" passes and fails if `expiresAt` is removed (the fake stores `null`). `sh -n` passes |
+| T29 | PASS | `seed/halcyon-pay/src/api.ts:188,345` (optional `expiresAt`); `verify.ts:254,279` (1 hour); `local-test.sh:458` (`date -u -d '+1 hour'`), `:467` (`key_curl` sends the header through `printf ... \| curl -K -`; `printf` is a shell builtin, so the key is not in a process argument). Vitest "the verify key expires within 1 hour" passes and fails if `expiresAt` is removed (the fake stores `null`). `sh -n` passes |
 | T30 | PASS (see R3-F1) | `/home/allan/developer/cartogra/frontend/src/hooks/useApiKeys.ts:24` (`gcTime: 0`); `/home/allan/developer/cartogra/frontend/src/components/ApiKeyCreateDialog.tsx:47` (`endOfLocalDayIso`), `:108` (`min={toLocalDateString(new Date())}`); `/home/allan/developer/cartogra/frontend/src/lib/local-date.ts:6-14`. Vitest "the date input has min today" and "the expiry is the end of the local day" pass in Europe/Amsterdam, UTC and America/Los_Angeles. e2e as for T17 |
 | T31 | PASS (see R3-F2) | `/home/allan/developer/cartogra/docs/roadmap.md:183` ticks 5.5; `/home/allan/developer/cartogra/CONTEXT-MAP.md:16` (CI check [5.5]) and `:84` (API key path to Contract). A grep for "planned / not yet / coming soon" near "API key" finds only `docs/bip/1.48-gateway-auth-rationale.md`, which stays by the recorded decision |
 
@@ -109,7 +109,7 @@ All the tests that the plan names exist, and they pass in my run. T27 fixes R2-F
 | AC-7 | PASS | `ContractCheckIT` (1 row on success, 0 rows on 404, 409, 422, 400) |
 | AC-8 | PASS | `ApiKeyCrudIT`, `AuditKindTest.apiKeyIsHiddenFromGuests` |
 | AC-9 | PASS | `ApiKeyRateLimitIT.keyBucketDoesNotDrainTenantBucket` |
-| AC-10 | UNVERIFIED (k3d step) | Not run, by design. The Acme plan limit on k3d and production stays a manual step (T24 change) |
+| AC-10 | UNVERIFIED (k3d step) | Not run, by design. The Halcyon plan limit on k3d and production stays a manual step (T24 change) |
 | AC-11 | UNVERIFIED (k3d step) | Open by design. The round 2 findings are fixed or refused by recorded user decisions (section 7). R3-F1 and R3-F2 are new minor items |
 
 ### Data model
@@ -127,7 +127,7 @@ All the tests that the plan names exist, and they pass in my run. T27 fixes R2-F
 |---|---|---|
 | `frontend/src/test/routes/placeholder-pages.test.tsx` | The "API keys" row is removed | T14 "Done when" |
 
-`git diff origin/main -- '*/test/*' '*/e2e/*' | grep '^-'` shows only that removal and one changed import line in `seed/acme-fintech/test/fakeApi.ts`. T28 changed no assertion of an existing gateway test.
+`git diff origin/main -- '*/test/*' '*/e2e/*' | grep '^-'` shows only that removal and one changed import line in `seed/halcyon-pay/test/fakeApi.ts`. T28 changed no assertion of an existing gateway test.
 
 ## 3. Findings
 
@@ -137,7 +137,7 @@ All the tests that the plan names exist, and they pass in my run. T27 fixes R2-F
 - Problem: The tests set the clock to 23:30 local time and do not set a time zone. The frontend config sets no `TZ`, and GitHub runners use UTC. In UTC, a UTC implementation (`min = new Date().toISOString().slice(0, 10)` and `expiresAt = day + "T23:59:59.999Z"`) gives the same values as the local implementation, so both tests pass with the bug that T30 fixes. In Europe/Amsterdam the "min today" test also cannot see a UTC `min`. Command output: in `TZ=UTC` and `TZ=Europe/Amsterdam` the UTC date of the test clock is `2026-11-24` (the expected value); in `TZ=UTC` the UTC end of day equals the local end of day (`true`). The production code is correct (`local-date.ts:6-14`).
 - Fix: Run this test file in a fixed zone west of UTC, for example `process.env.TZ = 'America/Los_Angeles'` before the first `Date` use, or a per-file environment setting. Then 23:30 local is the next day in UTC, and both tests fail for a UTC implementation.
 
-### R3-F2 (minor): the roadmap Acme line for 5.5 does not agree with the code
+### R3-F2 (minor): the roadmap Halcyon line for 5.5 does not agree with the code
 
 - Where: `/home/allan/developer/cartogra/docs/roadmap.md:184`.
 - Problem: T31 ticked 5.5, but the line under it says that verify "posts the `--breaking` spec ... and asserts `is_breaking`". The recorded change (2026-11-24, T18/T19) says that verify posts the v1 spec of ledger-service, because the breaking spec is compatible with the v3 baseline (`verify.ts:256-259`). The field is `isBreaking` (Decision 2). Line 183 also still says "service id or slug" and `{is_breaking, ...}` (Decisions 1 and 2 call these wording only). A reader who copies the roadmap gets a wrong test idea.
@@ -175,7 +175,7 @@ No change touches an item of "Out of scope".
 | `TZ=UTC` and `TZ=America/Los_Angeles pnpm exec vitest run src/test/components/ApiKeyCreateDialog.test.tsx` | 2/2 pass in each zone |
 | `TZ=<zone> node -e ...` (UTC date of the test clock; UTC end of day vs local end of day) | UTC: `2026-11-24`, `true`; Europe/Amsterdam: `2026-11-24`, `false`; America/Los_Angeles: `2026-11-25`, `false` (R3-F1) |
 | `pnpm typecheck`, `pnpm lint` (frontend) | No errors |
-| `pnpm exec vitest run test/verify.test.ts`, `pnpm typecheck` (seed/acme-fintech) | 30 tests pass; no type errors |
+| `pnpm exec vitest run test/verify.test.ts`, `pnpm typecheck` (seed/halcyon-pay) | 30 tests pass; no type errors |
 | `sh -n infra/helm/local-test.sh`, `bash -n infra/helm/local-test.sh` | Both pass |
 | `grep` of `build3.log`, `e2e3.log`; `ls -l` of the changed files | Build: BUILD SUCCESSFUL at 13:12:35. Playwright: 9 passed, 1 failed (`guest-demo.spec.ts:73`) at 13:04:40; both api-keys specs passed. Last source change: 12:54:23 |
 | `grep -rniE` for API keys "planned / not yet / coming soon" in docs | Only `docs/bip/1.48-gateway-auth-rationale.md` (kept by the T31 decision) |
@@ -219,7 +219,7 @@ Worst: N1 (documented rule).
 
 ### Spec
 
-Round 2 status: (a)1 `CONTEXT-MAP.md` fixed (T31); (a)2 Acme plan check accepted (T24, manual); (b)1 4-argument `PlanLimits` constructor refused by a recorded decision; (b)2 gateway strips `X-Cartogra-Api-Key` open, harmless; (c)2 T22 end to end fixed (T27, `ContractCheckIT.trailingSlashGivesSameResult`).
+Round 2 status: (a)1 `CONTEXT-MAP.md` fixed (T31); (a)2 Halcyon plan check accepted (T24, manual); (b)1 4-argument `PlanLimits` constructor refused by a recorded decision; (b)2 gateway strips `X-Cartogra-Api-Key` open, harmless; (c)2 T22 end to end fixed (T27, `ContractCheckIT.trailingSlashGivesSameResult`).
 
 T27, T28, T29, T30: done as the plan says.
 

@@ -7,7 +7,7 @@ global:
 
 # Fixed id of the guest tenant, created by infra/k8s/guest-demo.sql (plan 040, BR-11).
 # Referenced below for guest mode (gateway); keep the references in sync.
-x-guestTenantId: &guestTenantId "a0000000-0000-4000-8000-00000000ac3e"
+x-guestTenantId: &guestTenantId "a0000000-0000-4000-8000-00000000ca1c"
 
 x-jvm: &jvm
   replicaCount: 1

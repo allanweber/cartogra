@@ -82,7 +82,7 @@ Plan: [plan.md](./plan.md)
 - [x] AC-11 Contract sends email directly to Resend in Compose and Helm
 - [x] AC-12 `./gradlew build` passes
 - [x] AC-13 `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` passes
-- [x] AC-14 `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes
+- [x] AC-14 `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes
 - [x] AC-15 `cd frontend && pnpm test:e2e` passes with no new spec for this story: 10 tests pass on the local stack
 - [x] AC-16 `/code-review` finds no open correctness finding
 - [x] AC-17 `/security-review` finds no open finding above informational, or the PR records an accepted risk with its compensating control
@@ -90,7 +90,7 @@ Plan: [plan.md](./plan.md)
 ## Verification
 - [x] `./gradlew build` passes
 - [x] `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` passes
-- [x] `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes
+- [x] `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes
 - [x] `cd frontend && pnpm test:e2e` passes: 10 tests pass after the gateway health check on port 8080
 - [x] `helm lint infra/helm/cartogra` passes
 - [x] `/code-review` and `/security-review` are done on the final diff

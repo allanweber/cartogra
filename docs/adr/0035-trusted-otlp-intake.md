@@ -8,7 +8,7 @@
 
 ## Context
 
-ADR-0029 put the tenant of a span in the resource attribute `cartogra.tenant.id`. Nothing authenticates that attribute. The collector reads it from the span, or inserts `CARTOGRA_TENANT_ID`, and writes each span to Kafka without a check. Thus the collector and Kafka cannot be exposed, and an external customer cannot send spans. The production collector stamps one fixed tenant (Acme), which works for one tenant only.
+ADR-0029 put the tenant of a span in the resource attribute `cartogra.tenant.id`. Nothing authenticates that attribute. The collector reads it from the span, or inserts `CARTOGRA_TENANT_ID`, and writes each span to Kafka without a check. Thus the collector and Kafka cannot be exposed, and an external customer cannot send spans. The production collector stamps one fixed tenant (Halcyon), which works for one tenant only.
 
 Roadmap 5.5 added API keys with scopes and the API Key Allowlist of the gateway. Roadmap 5.9 uses them for a trusted intake of customer spans.
 
@@ -46,7 +46,7 @@ Roadmap 5.5 added API keys with scopes and the API Key Allowlist of the gateway.
 
 - The gateway holds the decode risk. The limits of point 5 keep the memory use bounded, but a decode bug in the gateway can affect login and the UI API.
 - The gateway gets a Kafka producer and the protobuf libraries.
-- The Acme samples need a `spans:write` key that an admin creates after the deploy. Until then, Acme sends no spans.
+- The Halcyon samples need a `spans:write` key that an admin creates after the deploy. Until then, Halcyon sends no spans.
 
 ### Neutral
 

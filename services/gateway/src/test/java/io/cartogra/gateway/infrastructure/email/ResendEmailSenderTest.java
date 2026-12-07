@@ -37,7 +37,7 @@ class ResendEmailSenderTest {
 
     @Test
     void tenantNameCannotInjectHtmlOrJsonFields() throws Exception {
-        String hostile = "Acme\\u003ca href=https://evil.example\\u003eClick\\u003c/a\\u003e\", \"subject\": \"pwned";
+        String hostile = "Halcyon\\u003ca href=https://evil.example\\u003eClick\\u003c/a\\u003e\", \"subject\": \"pwned";
 
         sender.sendInvite("victim@example.com", hostile, "tok-123");
 
@@ -47,7 +47,7 @@ class ResendEmailSenderTest {
         assertThat(body.get("subject").stringValue()).isEqualTo("You're invited to join Cartogra");
         String html = body.get("html").stringValue();
         assertThat(html).doesNotContain("evil.example\">").doesNotContain("<a href=https");
-        assertThat(html).contains("&quot;").contains("Acme\\u003ca");
+        assertThat(html).contains("&quot;").contains("Halcyon\\u003ca");
         assertThat(html).contains("<a href=\"https://app.cartogra.dev/accept-invite?token=tok-123\">");
     }
 

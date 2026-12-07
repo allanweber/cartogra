@@ -80,7 +80,7 @@ class ScmConnectionAuditIT {
                     .header("X-Tenant-Id", tenantId.toString())
                     .header(InternalTokens.HEADER, InternalTokens.token("ingestion", tenantId, userId, "ADMIN"))
                     .POST(HttpRequest.BodyPublishers.ofString("""
-                            {"provider":"github","config":"{\\"org\\":\\"acme\\",\\"token\\":\\"ghp_supersecret\\"}"}
+                            {"provider":"github","config":"{\\"org\\":\\"halcyon\\",\\"token\\":\\"ghp_supersecret\\"}"}
                             """))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).isEqualTo(201);

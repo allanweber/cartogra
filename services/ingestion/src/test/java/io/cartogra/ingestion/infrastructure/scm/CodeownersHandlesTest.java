@@ -10,20 +10,20 @@ class CodeownersHandlesTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "@acme/payments|payments",
+            "@halcyon/payments|payments",
             "@payments|payments",
-            "[Acme]\\Payments|Payments",
-            "Acme\\Payments|Payments",
+            "[Halcyon]\\Payments|Payments",
+            "Halcyon\\Payments|Payments",
             "[Platform Team]|Platform Team",
-            "[Acme Corp]\\Platform Team|Platform Team",
-            "  @acme/ledger  |ledger"
+            "[Halcyon Corp]\\Platform Team|Platform Team",
+            "  @halcyon/ledger  |ledger"
     })
     void reducesHandleToTeamName(String handle, String expected) {
         assertThat(CodeownersHandles.teamName(handle)).contains(expected);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"alice@acme.com", "@", "@acme/", "[]", "   "})
+    @ValueSource(strings = {"alice@halcyon.com", "@", "@halcyon/", "[]", "   "})
     void rejectsNonTeamHandles(String handle) {
         assertThat(CodeownersHandles.teamName(handle)).isEmpty();
     }

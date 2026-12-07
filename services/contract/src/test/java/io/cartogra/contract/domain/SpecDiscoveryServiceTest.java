@@ -38,7 +38,7 @@ class SpecDiscoveryServiceTest {
 
     private static final UUID TENANT = UUID.randomUUID();
     private static final UUID SERVICE = UUID.randomUUID();
-    private static final String REPO = "acme/payments";
+    private static final String REPO = "halcyon/payments";
 
     @Mock DiscoveredSpecRepository specRepository;
     @Mock ContractRepository contractRepository;

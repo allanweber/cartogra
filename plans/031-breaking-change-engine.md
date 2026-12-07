@@ -8,7 +8,7 @@ Constraints found:
 - `spec_canonical` is TEXT (sorted compact JSON). `SpecParser` does not resolve `$ref` (`setResolve(false)`), so the engine must resolve local `#/...` refs itself.
 - A shared component schema can be used in a request and in a response. Direction is therefore known only at the use site, not from a pointer.
 - `listLive` (`infrastructure/jdbc/JdbcContractRepository.java:128`) uses a lateral join to the latest version. `countLive` (`LIVE_FROM`, `:47`) has no such join, so the status filter must add it to both queries.
-- The Acme seed specs are bare `200: OK` operations with no schemas. Only `ledger-service` has v2, which adds a `/{id}/history` path.
+- The Halcyon seed specs are bare `200: OK` operations with no schemas. Only `ledger-service` has v2, which adds a `/{id}/history` path.
 
 ## Decisions
 | # | Decision | Why |
@@ -20,7 +20,7 @@ Constraints found:
 | 5 | Rules. Each change has `breaking: true|false`. **Breaking:** `path-removed`, `operation-removed`, `response-field-removed`, `request-field-type-changed`, `response-field-type-changed`, `parameter-type-changed`, `request-field-required-added` (a new required field, or optional → required), `parameter-required-added` (likewise), `request-enum-value-removed`, `parameter-enum-value-removed`, `response-enum-value-added`. **Compatible mirrors:** `path-added`, `operation-added`, `response-field-added`, `request-field-optional-added`, `parameter-optional-added`, `request-field-removed`, `request-field-required-removed`, `parameter-required-removed`, `request-enum-value-added`, `parameter-enum-value-added`, `response-enum-value-removed`. If a version has no rule hits (for example, only description edits), the result is compatible with an empty `changes[]`. | A compatible badge comes with a reason. The rule set has limits and has golden tests. |
 | 6 | API (camelCase, like the existing API): `ContractVersion.breaking: boolean|null` appears in the list `latestVersion`, the versions timeline, and the diff `from`/`to`. The diff response gains `compatibility: {isBreaking, changes[{rule, breaking, direction (request\|response\|operation), method, path, location, message}]}`. `GET /contracts?status=breaking|compatible` filters on the latest version's `is_breaking`. A bad value gives 400 `VALIDATION_ERROR`. `info.version` changes to 0.4.0. | The roadmap's `is_breaking` + `changes[]` concept, in the API's own naming. |
 | 7 | UI: a `CompatibilityBadge` (Breaking = `text-critical` + icon, like `SpofBadge`; Compatible = muted; unchecked = nothing). The list gets a Status column and a `ToggleGroup` All/Breaking/Compatible (from `risks.tsx`) in the URL search (`status`, which resets the page). The timeline shows a badge on each version. The detail page shows a "Compatibility" section above the raw change list, breaking changes first. | Matches the existing severity badge and filter patterns. |
-| 8 | Acme: `load --breaking` rewrites ledger-service's `openapi.yaml`. It removes one existing v1 path and adds a required query parameter to another GET, then publishes it as v3. `verify --breaking` asserts that v3 is breaking with `path-removed` and `parameter-required-added`, that v2 is compatible (`path-added`), and that `?status=breaking` lists ledger. The default runs (the bootstrap Job, prod) do not pass the flag. | It is the only end-to-end engine test in 5.3. In 5.5, the publish changes to a `/check` call. |
+| 8 | Halcyon: `load --breaking` rewrites ledger-service's `openapi.yaml`. It removes one existing v1 path and adds a required query parameter to another GET, then publishes it as v3. `verify --breaking` asserts that v3 is breaking with `path-removed` and `parameter-required-added`, that v2 is compatible (`path-added`), and that `?status=breaking` lists ledger. The default runs (the bootstrap Job, prod) do not pass the flag. | It is the only end-to-end engine test in 5.3. In 5.5, the publish changes to a `/check` call. |
 | 9 | No Kafka changes, no new topic, no change to the audit payload. | No consumer needs them (roadmap rule 4). |
 
 ## Implementation steps
@@ -51,7 +51,7 @@ Constraints found:
 13. `routes/_authenticated/contracts.index.tsx`: zod `status: z.enum(['breaking','compatible']).optional()`, a `ToggleGroup`, and a Status column (`colSpan` 4 in the skeleton and empty rows).
 14. `components/ContractTimeline.tsx`: add a badge on each version. Add `components/ContractCompatibility.tsx`, which shows the rule hits grouped breaking first with method, path, location, and message. Render it in `contracts.$contractId.tsx` above `ContractChangeList`.
 
-**Acme seed: `seed/acme-fintech`**
+**Halcyon seed: `seed/halcyon-pay`**
 15. `src/repos.ts`: `openapiSpec(s, version, {breaking})`. The breaking variant has version = contractVersions+1 and label `1.{n}.0`. It removes one v1 path and adds a required query parameter `currency` to one GET. `writeRepoFiles` writes it when `breaking` is set.
 16. `src/load.ts`: `LoadOptions.breaking` publishes the breaking spec as the next version for ledger-service (the seed service with `contractVersions`). `src/cli.ts`: parse `--breaking` for `load`, `verify`, and `bootstrap`, and update the usage string.
 17. `src/api.ts`: types for `breaking`, `compatibility`, and `listContracts(q, status)`. `src/verify.ts` → `verifyContracts`:
@@ -69,7 +69,7 @@ Constraints found:
     - Each check prints a `pass`/`fail` line.
 
 **Docs**
-19. `docs/roadmap.md`: tick 5.3, and update its *Acme test:* line to ✅ `load --breaking` + `verify --breaking`. `docs/architecture/data-model.md`: add the `is_breaking` column.
+19. `docs/roadmap.md`: tick 5.3, and update its *Halcyon test:* line to ✅ `load --breaking` + `verify --breaking`. `docs/architecture/data-model.md`: add the `is_breaking` column.
 
 ## Acceptance criteria
 - [ ] Each rule in decision 5 has a golden case. Each case gives the expected `rule`, `breaking`, `direction`, `method`, `path`, and `location`. Each request rule has a response twin of the same edit with the opposite verdict where one applies (field removed, field required added, enum value added, enum value removed).
@@ -79,7 +79,7 @@ Constraints found:
 - [ ] `GET /contracts?status=breaking|compatible` filters on the latest version and pages correctly (`total` matches). An invalid `status` → 400 `VALIDATION_ERROR` with a traceId. Tenant isolation is kept.
 - [ ] `GET /versions/{v}/diff` returns `compatibility` for every version, old ones included. The response validates against `contract.openapi.yaml` 0.4.0.
 - [ ] The list shows a Status column with the badge and the All/Breaking/Compatible toggle (in the URL, it resets the page). The timeline shows a badge on each version. The detail page shows the Compatibility section, breaking changes first.
-- [ ] `pnpm acme load --breaking && pnpm acme verify --breaking` passes locally. The default `verify` still passes.
+- [ ] `pnpm halcyon load --breaking && pnpm halcyon verify --breaking` passes locally. The default `verify` still passes.
 - [ ] The k3d step "Check 5.3 breaking-change engine" passes in `build/local-test-report.html`.
 
 ## Tests
@@ -96,15 +96,15 @@ Constraints found:
 - **E2E:** extend `frontend/e2e/contracts.spec.ts` (or add a second test in it):
   - Post a v1 and a v2 with a path removed.
   - Assert the Breaking badge in the list, that the Breaking toggle keeps the row and Compatible hides it, and that the detail page shows `path-removed`.
-- **Acme:** seed `pnpm test` for the `--breaking` spec generation and the `verify` checks against `fakeApi`.
+- **Halcyon:** seed `pnpm test` for the `--breaking` spec generation and the `verify` checks against `fakeApi`.
 - **k3d:** step 18.
 
 ## Verification
 - `./gradlew build --continue`
 - `cd frontend && pnpm test && pnpm lint && pnpm exec playwright test e2e/contracts.spec.ts` (check the target DB first: the e2e proxy is hardcoded to :8080)
-- `cd seed/acme-fintech && pnpm test && pnpm typecheck`
+- `cd seed/halcyon-pay && pnpm test && pnpm typecheck`
 - `.claude/skills/task-eval/k3d-run.sh` (it calls `infra/helm/local-test.sh --e2e`). Then open `build/local-test-report.html` and confirm the 5.3 step.
-- Local app: `pnpm acme load --breaking && pnpm acme verify --breaking`. Then open `/contracts`, toggle Breaking, open ledger-service v3, and confirm the Compatibility section.
+- Local app: `pnpm halcyon load --breaking && pnpm halcyon verify --breaking`. Then open `/contracts`, toggle Breaking, open ledger-service v3, and confirm the Compatibility section.
 
 ## Out of scope
 - `oneOf`/`anyOf` branch matching, a removed response status code or media type, a response field that changes from required to optional, a removed request body, and `format`/`nullable`/constraint changes (min/max/pattern).

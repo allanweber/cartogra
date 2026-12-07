@@ -58,8 +58,8 @@ class MonorepoServiceControllerIT {
 
     private static final String ROWS = """
             {"services":[
-              {"repository":"acme/platform","folder":"services/registry","serviceName":"registry","specPath":"docs/api/registry.openapi.yaml"},
-              {"repository":"acme/platform","folder":"frontend","serviceName":"web","specPath":null}]}
+              {"repository":"halcyon/platform","folder":"services/registry","serviceName":"registry","specPath":"docs/api/registry.openapi.yaml"},
+              {"repository":"halcyon/platform","folder":"frontend","serviceName":"web","specPath":null}]}
             """;
 
     @Test
@@ -83,14 +83,14 @@ class MonorepoServiceControllerIT {
             JsonNode services = objectMapper.readTree(send("GET", tenantId, userId, "VIEWER", null).body())
                     .get("data").get("services");
             assertThat(services.size()).isEqualTo(2);
-            assertThat(services.get(0).get("repository").stringValue()).isEqualTo("acme/platform");
+            assertThat(services.get(0).get("repository").stringValue()).isEqualTo("halcyon/platform");
             assertThat(services.get(0).get("folder").stringValue()).isEqualTo("services/registry");
             assertThat(services.get(0).get("serviceName").stringValue()).isEqualTo("registry");
             assertThat(services.get(0).get("specPath").stringValue()).isEqualTo("docs/api/registry.openapi.yaml");
             assertThat(services.get(1).get("specPath").isNull()).isTrue();
 
             JsonNode replaced = objectMapper.readTree(send("PUT", tenantId, userId, "ADMIN",
-                    "{\"services\":[{\"repository\":\"acme/platform\",\"folder\":\"frontend\","
+                    "{\"services\":[{\"repository\":\"halcyon/platform\",\"folder\":\"frontend\","
                             + "\"serviceName\":\"web\"}]}").body()).get("data").get("services");
             assertThat(replaced.size()).isEqualTo(1);
             assertThat(objectMapper.readTree(send("GET", tenantId, userId, "VIEWER", null).body())
@@ -114,8 +114,8 @@ class MonorepoServiceControllerIT {
 
         HttpResponse<String> invalid = send("PUT", tenantId, userId, "ADMIN", """
                 {"services":[
-                  {"repository":"acme/platform","folder":"a","serviceName":"registry"},
-                  {"repository":"acme/platform","folder":"../b","serviceName":"Registry"}]}
+                  {"repository":"halcyon/platform","folder":"a","serviceName":"registry"},
+                  {"repository":"halcyon/platform","folder":"../b","serviceName":"Registry"}]}
                 """);
         assertThat(invalid.statusCode()).isEqualTo(400);
         JsonNode error = objectMapper.readTree(invalid.body()).get("error");

@@ -35,7 +35,7 @@ All the tests that the plan names exist, and they pass in my run. The code agree
 | T15 | PASS | `ApiKeyCreateDialog.tsx`, `ApiKeyRevealDialog.tsx`, `useApiKeys.ts`; vitest "admin creates, sees key once, revokes" and "plan limit error shown" pass |
 | T16 | PASS | `frontend/src/lib/audit-format.ts:12,36`; vitest "formats api_key events" passes |
 | T17 | UNVERIFIED | `frontend/e2e/api-keys.spec.ts` exists and agrees with S-20 and the changed S-21. I did not run it: nothing listens on port 8080, and the dev stack is the user's to start. The only evidence is the claim "e2e 10/10" in `ship-log.md` |
-| T18 | PASS | `seed/acme-fintech/src/api.ts`, `src/verify.ts:252-293`; vitest `verify.test.ts` "breaking verify runs the CI check and revokes the key" and "revokes the key when the check fails" pass (28/28) |
+| T18 | PASS | `seed/halcyon-pay/src/api.ts`, `src/verify.ts:252-293`; vitest `verify.test.ts` "breaking verify runs the CI check and revokes the key" and "revokes the key when the check fails" pass (28/28) |
 | T19 | UNVERIFIED (intended) | The step exists at `infra/helm/local-test.sh:448-488`. It was not run (the k3d run is a separate step). I ran its `node` body builder alone, and it gives a valid `{service, spec}` body |
 | T20 | PASS with a gap (F-3) | The docs, openapi files and CONTEXT files are updated. `services/contract/CONTEXT.md:3` still says "CI checks ... planned" |
 
@@ -98,7 +98,7 @@ All the tests that the plan names exist, and they pass in my run. The code agree
 | AC-7 | PASS | `ContractCheckIT.breakingByName`, `.neverCreatesVersion`, and the 0-row asserts in `.notFound*`, `.ambiguousName`, `.noBaseline`, `.invalidSpec` |
 | AC-8 | PASS | `ApiKeyCrudIT` (create and revoke events, no secret), `AuditKindTest.apiKeyIsHiddenFromGuests` |
 | AC-9 | PASS (weak test, F-2) | `RateLimitFilter.java:94-96`, `ApiKeyRateLimitIT` |
-| AC-10 | UNVERIFIED (intended) | k3d not run. The tenant plan of Acme on k3d and production has no evidence (plan Notes: "Check the plan of the acme tenant on k3d and prod before T18 is complete") |
+| AC-10 | UNVERIFIED (intended) | k3d not run. The tenant plan of Halcyon on k3d and production has no evidence (plan Notes: "Check the plan of the halcyon tenant on k3d and prod before T18 is complete") |
 | AC-11 | UNVERIFIED | Open. This review and the code review are the input for it |
 
 ### Data model
@@ -138,11 +138,11 @@ All the other changes to existing test files only add tests.
 - Problem: T20 "Done when" says that no doc says the feature is planned. Line 87 of the same file says that `/check` is live.
 - Fix: Move "CI checks (5.5)" to the "Live" list of line 3.
 
-### F-4 (minor): a failed key create stops the whole Acme verify
+### F-4 (minor): a failed key create stops the whole Halcyon verify
 
-- Where: `seed/acme-fintech/src/verify.ts:274`.
-- Problem: `api.createApiKey` is outside the `try`. If the create fails (for example 402 when the Acme plan has no free key slot), `verify` rejects. The report then has no named failed check, and the later checks (graph, risk) do not run. The plan Notes ask to check the plan limit of Acme, and there is no evidence of this check.
-- Fix: Put the create in the `try`, and `add` a failed "CI check key created" item with the error. Record the Acme plan (`max_api_keys`) on k3d and production in the plan before AC-10.
+- Where: `seed/halcyon-pay/src/verify.ts:274`.
+- Problem: `api.createApiKey` is outside the `try`. If the create fails (for example 402 when the Halcyon plan has no free key slot), `verify` rejects. The report then has no named failed check, and the later checks (graph, risk) do not run. The plan Notes ask to check the plan limit of Halcyon, and there is no evidence of this check.
+- Fix: Put the create in the `try`, and `add` a failed "CI check key created" item with the error. Record the Halcyon plan (`max_api_keys`) on k3d and production in the plan before AC-10.
 
 ### F-5 (minor): the expiry date is the end of the day in UTC, not in the local time zone
 
@@ -181,8 +181,8 @@ No change touches an item of "Out of scope".
 | `./gradlew build` | BUILD SUCCESSFUL. The test tasks came FROM-CACHE or UP-TO-DATE, so a run with the same inputs passed before |
 | `pnpm exec vitest run src/test/routes/settings.api-keys.test.tsx src/test/lib/audit-format.test.ts src/test/routes/placeholder-pages.test.tsx` (frontend) | 3 files, 13 tests pass |
 | `pnpm typecheck` and `pnpm lint` (frontend) | No errors |
-| `pnpm exec vitest run test/verify.test.ts` and `pnpm typecheck` (seed/acme-fintech) | 28 tests pass; no type errors |
-| `node --input-type=module -e "<body builder of the T19 step>"` (seed/acme-fintech, Node v24.19.0) | Gives `{"service":"LEDGER-SERVICE","spec":"openapi: \"3.0.3\" ..."}` |
+| `pnpm exec vitest run test/verify.test.ts` and `pnpm typecheck` (seed/halcyon-pay) | 28 tests pass; no type errors |
+| `node --input-type=module -e "<body builder of the T19 step>"` (seed/halcyon-pay, Node v24.19.0) | Gives `{"service":"LEDGER-SERVICE","spec":"openapi: \"3.0.3\" ..."}` |
 | `ss -ltnp \| grep ':8080 '` | Nothing listens. Thus the e2e spec was not run |
 
 I did not run `infra/helm/local-test.sh`, start containers outside Testcontainers, or call cartogra.dev.
@@ -229,7 +229,7 @@ The diff covers nearly all of the spec (T1–T20, S-1 to S-21) and follows each 
 
 **(a) Missing or partial**
 1. T20 lists `CONTEXT-MAP.md`, but the diff does not change it. Minor: the file has no "planned" note (line 30 already says "API Key").
-2. Note line 471: "Check the plan of the acme tenant on k3d and prod before T18 is complete." No evidence of this check. Confirm by hand; not on prod without approval.
+2. Note line 471: "Check the plan of the halcyon tenant on k3d and prod before T18 is complete." No evidence of this check. Confirm by hand; not on prod without approval.
 
 **(b) Scope creep (none from `## Out of scope`)**
 1. `services/registry/src/main/java/io/cartogra/registry/domain/PlanLimits.java:6-8`: a new 4-argument constructor defaults `maxApiKeys = UNLIMITED`. The spec asked only to "add `maxApiKeys` to `PlanLimits`". If production code calls it, the limit check stops silently. Remove it and update `TeamServiceTest` and `ServiceServiceTest`.

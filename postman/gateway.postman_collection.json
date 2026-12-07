@@ -1380,7 +1380,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"name\": \"smoke-test-service\",\n  \"description\": \"Created by Postman smoke test\",\n  \"repositoryUrl\": \"https://github.com/acme/smoke-test-service\"\n}",
+									"raw": "{\n  \"name\": \"smoke-test-service\",\n  \"description\": \"Created by Postman smoke test\",\n  \"repositoryUrl\": \"https://github.com/halcyon/smoke-test-service\"\n}",
 									"options": {
 										"raw": {
 											"language": "json"
@@ -1523,7 +1523,7 @@
 								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n  \"name\": \"updated-service-name\",\n  \"description\": \"Updated description\",\n  \"repositoryUrl\": \"https://github.com/acme/updated-service\"\n}",
+									"raw": "{\n  \"name\": \"updated-service-name\",\n  \"description\": \"Updated description\",\n  \"repositoryUrl\": \"https://github.com/halcyon/updated-service\"\n}",
 									"options": {
 										"raw": {
 											"language": "json"
@@ -2353,7 +2353,7 @@
 									"script": {
 										"type": "text/javascript",
 										"exec": [
-											"const body = JSON.stringify({ ref: 'refs/heads/main', repository: { full_name: 'acme/payments' } });",
+											"const body = JSON.stringify({ ref: 'refs/heads/main', repository: { full_name: 'halcyon/payments' } });",
 											"pm.variables.set('webhookBody', body);",
 											"const secret = pm.environment.get('webhookSecret');",
 											"const sig = 'sha256=' + CryptoJS.HmacSHA256(body, secret).toString(CryptoJS.enc.Hex);",

@@ -33,7 +33,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"provider\": \"github\",\n  \"config\": \"{\\\"token\\\":\\\"ghp_xxx\\\",\\\"org\\\":\\\"acme\\\"}\",\n  \"syncScheduler\": true,\n  \"pollIntervalMinutes\": 15,\n  \"webhookEnabled\": true\n}",
+							"raw": "{\n  \"provider\": \"github\",\n  \"config\": \"{\\\"token\\\":\\\"ghp_xxx\\\",\\\"org\\\":\\\"halcyon\\\"}\",\n  \"syncScheduler\": true,\n  \"pollIntervalMinutes\": 15,\n  \"webhookEnabled\": true\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -265,7 +265,7 @@
 								"type": "text/javascript",
 								"exec": [
 									"// Sign a fixed body so the HMAC matches the bytes sent.",
-									"const body = JSON.stringify({ ref: 'refs/heads/main', repository: { full_name: 'acme/payments' } });",
+									"const body = JSON.stringify({ ref: 'refs/heads/main', repository: { full_name: 'halcyon/payments' } });",
 									"pm.variables.set('webhookBody', body);",
 									"const secret = pm.environment.get('webhookSecret');",
 									"const sig = 'sha256=' + CryptoJS.HmacSHA256(body, secret).toString(CryptoJS.enc.Hex);",

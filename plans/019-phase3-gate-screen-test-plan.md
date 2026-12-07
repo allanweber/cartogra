@@ -1,19 +1,19 @@
-# Phase 3 — Acme screen test plan
+# Phase 3 — Halcyon screen test plan
 
-Manual pass over every screen Phase 3 created or changed, on the Acme Fintech tenant. Complements `pnpm acme verify`
+Manual pass over every screen Phase 3 created or changed, on the Halcyon Pay tenant. Complements `pnpm halcyon verify`
 (API-level) and the e2e specs (`frontend/e2e/drift.spec.ts`, `unresolved-span-services.spec.ts`): this plan checks what
 a person sees. Tick each box; note the trace id of any error.
 
 ## 0. Setup
 
-- [ ] Stack up per `seed/acme-fintech/README.md` §0–4 (gateway :8080, registry, topology, ingestion, collector, kind cluster, 21 pods Running).
+- [ ] Stack up per `seed/halcyon-pay/README.md` §0–4 (gateway :8080, registry, topology, ingestion, collector, kind cluster, 21 pods Running).
 - [ ] Topology started with a short drift window: `TOPOLOGY_DRIFT_SWEEP_INTERVAL=PT15S TOPOLOGY_DRIFT_MISSING_AFTER=PT2M`.
-- [ ] `cd seed/acme-fintech && pnpm acme load` (second run reports 0 created).
+- [ ] `cd seed/halcyon-pay && pnpm halcyon load` (second run reports 0 created).
 - [ ] Start from an untouched tenant. A previous pass leaves state behind that `load` doesn't undo, and §1, §4 and §6 expect none of it:
   - `stripe-gateway` must **not** be in the catalog (6.3 registers it). If it is, delete it via the API (the UI has no delete): open it in the catalog, take the id from `/catalog/<id>`, then in the logged-in browser console run `fetch('/api/v1/registry/services/<id>', { method: 'DELETE' })`.
   - The 3 undeclared drifts must be open, not accepted, removed or dismissed (§4 resolves them).
-- [ ] Wait ~60 s for spans, then `pnpm acme drift on`.
-- [ ] Frontend `cd frontend && pnpm dev` → `http://localhost:3006`, log in as `acme@mail.com`.
+- [ ] Wait ~60 s for spans, then `pnpm halcyon drift on`.
+- [ ] Frontend `cd frontend && pnpm dev` → `http://localhost:3006`, log in as `halcyon@mail.com`.
 - [ ] Check desktop (≥1280 px) **and** mobile (390 px, DevTools device mode) for every section below.
 
 ## 1. Graph — edge modes (`/graph`)

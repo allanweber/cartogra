@@ -2,7 +2,7 @@
 
 The only running environment is **production** (cartogra.dev): one Hetzner ARM VM with single-node k3s
 ([ADR-0032](../adr/0032-production-on-single-node-k3s.md)). This runbook builds it from nothing and doubles as the
-rebuild procedure (section 11). Chart: `infra/helm/cartogra` (the product). The guest demo ("Acme Fintech") is static
+rebuild procedure (section 11). Chart: `infra/helm/cartogra` (the product). The guest demo ("Halcyon Pay") is static
 data that `infra/k8s/guest-demo.sql` writes (section 15). Cartogra also catalogs itself in a tenant of cartogra.dev
 (section 16).
 
@@ -89,7 +89,7 @@ ID to restore the file.
 the domain's DNS zone (Cloudflare for `cartogra.dev`), wait for **Verified**. Then API Keys → create one with **Sending access**, limited to that domain. This is
 `RESEND_API_KEY`. The gateway sends its email from `noreply@cartogra.dev`.
 
-**Guest demo.** The guest tenant "Acme Fintech" holds only fabricated data (ADR-0019 §9). It has no user, and
+**Guest demo.** The guest tenant "Halcyon Pay" holds only fabricated data (ADR-0019 §9). It has no user, and
 nobody signs in to it. `infra/k8s/guest-demo.sql` writes it, and the workflow `guest-demo.yml` runs that file each day
 (section 15).
 
@@ -187,8 +187,8 @@ kind: ClusterIssuer
 metadata:
   name: letsencrypt-prod
 spec:
-  acme:
-    server: https://acme-v02.api.letsencrypt.org/directory
+  halcyon:
+    server: https://halcyon-v02.api.letsencrypt.org/directory
     email: <you>@<domain>
     privateKeySecretRef:
       name: letsencrypt-prod
@@ -400,7 +400,7 @@ kubectl -n cartogra run np-check --rm -i --restart=Never --image=curlimages/curl
          curl -sm3 -o /dev/null -w "ingestion %{http_code}\n" http://ingestion:8085/ || echo "ingestion blocked"'
 ```
 
-In a browser, `https://cartogra.dev/demo` lands on the dashboard, the graph shows the 21 Acme services with their
+In a browser, `https://cartogra.dev/demo` lands on the dashboard, the graph shows the 21 Halcyon services with their
 edges, and the write buttons are disabled.
 
 Alert email (once per host): in Grafana Cloud, open Alerting → Contact points → `cg-email`, and click Test.
@@ -569,7 +569,7 @@ The dev collector loads the same `redaction.yml`. Do these steps on your machine
        "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "redaction-check"}}]},
        "scopeLogs": [{"logRecords": [{
          "timeUnixNano": "'"$(date +%s)"'000000000",
-         "body": {"stringValue": "sync failed for acme/ledger-service, user a@b.com '"$MARKER"'"},
+         "body": {"stringValue": "sync failed for halcyon/ledger-service, user a@b.com '"$MARKER"'"},
          "attributes": [{"key": "user.id", "value": {"stringValue": "3f1c2a9e-7b4d-4e8a-9c61-0d2f5b8e1a47"}}]
        }]}]
      }]
@@ -579,7 +579,7 @@ The dev collector loads the same `redaction.yml`. Do these steps on your machine
    ```bash
    docker exec cartogra-loki wget -qO- "http://localhost:3100/loki/api/v1/query_range?since=10m&query=$(jq -rn --arg m "$MARKER" '"{service_name=\"redaction-check\"} |= \"" + $m + "\"" | @uri')" | jq '.data.result'
    ```
-4. Make sure that the output has `user [email]`, `acme/ledger-service`, and the user ID `3f1c2a9e-7b4d-4e8a-9c61-0d2f5b8e1a47`.
+4. Make sure that the output has `user [email]`, `halcyon/ledger-service`, and the user ID `3f1c2a9e-7b4d-4e8a-9c61-0d2f5b8e1a47`.
 5. Make sure that the output does not have `a@b.com`.
 6. Stop the two containers:
    ```bash
@@ -683,7 +683,7 @@ replaces the same objects and makes no new ones.
 
 ## 15. Guest demo
 
-The guest demo is the tenant "Acme Fintech" (id `a0000000-0000-4000-8000-00000000ac3e`, the `GUEST_TENANT_ID` of the
+The guest demo is the tenant "Halcyon Pay" (id `a0000000-0000-4000-8000-00000000ca1c`, the `GUEST_TENANT_ID` of the
 gateway). It has static data and no user. `infra/k8s/guest-demo.sql` writes it into the schemas `registry`,
 `topology`, and `contract`. The file is idempotent. Each run sets the "last seen" time of the observed edges to now,
 so that the drift sweep (missing-after 7 days) shows only the planned "missing" edge `loyalty-service → fx-service`.
@@ -846,12 +846,12 @@ sign-up.
 25. Open the graph. In some minutes, it shows observed edges between Cartogra's services. A declared edge with no
     observed edge after 7 days shows as "missing" drift. That is a real difference between the table and the code.
 
-## 17. Remove Acme (one time, plan 040)
+## 17. Remove Halcyon (one time, plan 040)
 
 Do these steps one time, in this order. After that, delete this section.
 
-Do not purge the Acme tenant before the deploy of plan 040. The old gateway has the `BOOTSTRAP_*` variables, and each
-restart of it creates the Acme tenant and its admin again.
+Do not purge the Halcyon tenant before the deploy of plan 040. The old gateway has the `BOOTSTRAP_*` variables, and each
+restart of it creates the Halcyon tenant and its admin again.
 
 Before the merge:
 
@@ -869,24 +869,24 @@ The merge and the deploy:
 
 After the deploy:
 
-5. Remove the Acme release and its namespaces:
+5. Remove the Halcyon release and its namespaces:
    ```bash
-   helm -n acme-system uninstall acme; kubectl delete namespace acme-fintech acme-system --ignore-not-found
+   helm -n halcyon-system uninstall halcyon; kubectl delete namespace halcyon-pay halcyon-system --ignore-not-found
    ```
 6. Remove the old CI role. `cluster-setup.yaml` does not have it now, so `kubectl apply` does not remove it:
    ```bash
    kubectl delete clusterrolebinding ci-deployer --ignore-not-found && kubectl delete clusterrole ci-deployer --ignore-not-found
    ```
-7. Purge the old Acme tenant (`a0000000-0000-4000-8000-00000000ac3e`) with the SQL that you get in the chat. This
+7. Purge the old Halcyon tenant (`a0000000-0000-4000-8000-00000000ca1c`) with the SQL that you get in the chat. This
    runbook keeps no purge SQL.
 8. Delete the Valkey keys of that tenant:
    ```bash
-   kubectl -n cartogra exec valkey-0 -- sh -c 'valkey-cli --scan --pattern "tenant:a0000000-0000-4000-8000-00000000ac3e:*" | xargs -r valkey-cli del'
+   kubectl -n cartogra exec valkey-0 -- sh -c 'valkey-cli --scan --pattern "tenant:a0000000-0000-4000-8000-00000000ca1c:*" | xargs -r valkey-cli del'
    ```
 9. Run `guest-demo.yml` one time (section 15). Make sure that it is green.
 10. Do section 16, steps 7 to 17 (teams, cluster, repository, contracts, owners, and dependencies) and steps 22 to
     25 (the CI key and the check). The monorepo services need the code of plan 040.
-11. Delete the 21 Azure DevOps repos of the old Acme seed by hand: `api-gateway`, `auth-service`,
+11. Delete the 21 Azure DevOps repos of the old Halcyon seed by hand: `api-gateway`, `auth-service`,
     `billing-service`, `card-service`, `fraud-service`, `fx-service`, `kyc-service`, `ledger-db`, `ledger-service`,
     `legacy-batch`, `limits-service`, `loyalty-service`, `notification-service`, `onboarding-service`,
     `payments-service`, `reporting-service`, `rewards-calculator`, `statements-service`, `transfer-service`,

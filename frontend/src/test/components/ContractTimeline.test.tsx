@@ -22,7 +22,7 @@ const DISCOVERED: ContractVersion = {
   versionNumber: 2,
   label: '1.1.0',
   source: 'discovery',
-  repositoryFullName: 'acme/ledger',
+  repositoryFullName: 'halcyon/ledger',
   filePath: 'api/openapi.yaml',
 }
 
@@ -31,7 +31,7 @@ describe('ContractTimeline', () => {
     render(<ContractTimeline versions={[DISCOVERED, MANUAL]} selected={2} onSelect={vi.fn()} />)
 
     const items = within(screen.getByRole('list', { name: 'Version timeline' })).getAllByRole('listitem')
-    expect(within(items[0]).getByText('acme/ledger')).not.toHaveClass('truncate')
+    expect(within(items[0]).getByText('halcyon/ledger')).not.toHaveClass('truncate')
     expect(within(items[0]).getByText('api/openapi.yaml')).not.toHaveClass('truncate')
     expect(within(items[0]).getByLabelText('Discovered from')).toBeInTheDocument()
     expect(within(items[1]).queryByLabelText('Discovered from')).not.toBeInTheDocument()

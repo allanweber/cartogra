@@ -69,7 +69,7 @@ Facts found:
     - `services/ingestion/CONTEXT.md` (lines 34, 80, 99).
     - `services/registry/CONTEXT.md`.
     - `CONTEXT-MAP.md`.
-    - `seed/acme-fintech/README.md`.
+    - `seed/halcyon-pay/README.md`.
     - `.claude/rules/backend.md`: the example `cartogra.ingestion.service.discovered` becomes a `.changed` example.
     - The note in ADR-0021: K8s identity, with the removal through a snapshot.
 11. **Grep gate**: `grep -rn "ingestion\.service\.discovered" --exclude-dir={node_modules,bip,plans}` → no results.
@@ -126,4 +126,4 @@ Facts found:
 - `ClusterService` catches a Kafka failure when it sends the empty snapshot. A Kafka failure must not stop a cluster delete or update. The failure is logged, and the services keep the old cluster name.
 - `frontend/src/lib/audit-format.ts`: new label for `discovery_removed` ("removed from the cluster"). Without it, the audit feed shows the raw action name.
 - `ClusterRepositoryIT.count_excludesOtherTenants` used two clusters named "prod" in one tenant. V006 rejects this, so the test now uses two names.
-- `infra/helm/acme/values.yaml`: the k3d run failed because the Acme pods got `OOMKilled` at 48Mi. `main` fixed this in #232 (64Mi), and the merge took that version.
+- `infra/helm/halcyon/values.yaml`: the k3d run failed because the Halcyon pods got `OOMKilled` at 48Mi. `main` fixed this in #232 (64Mi), and the merge took that version.

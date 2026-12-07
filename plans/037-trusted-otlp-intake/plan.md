@@ -8,7 +8,7 @@ Issue #193, `[5.9] Trusted OTLP intake`, is open in `allanweber/cartogra`. The u
 Use `feat/5.9-trusted-otlp-intake`. This follows the repo strategy `feat/<story>-<name>`.
 
 ## Problem
-Today the tenant on a span is not authenticated (ADR-0029). The collector reads `cartogra.tenant.id` from the span, or inserts `CARTOGRA_TENANT_ID`, and writes each span to Kafka without a check. The collector and Kafka are not exposed, so an external customer cannot send spans at all. The OpenTelemetry card in Settings → Connections is an inactive placeholder. The production collector stamps one fixed tenant (Acme), which works for one tenant only.
+Today the tenant on a span is not authenticated (ADR-0029). The collector reads `cartogra.tenant.id` from the span, or inserts `CARTOGRA_TENANT_ID`, and writes each span to Kafka without a check. The collector and Kafka are not exposed, so an external customer cannot send spans at all. The OpenTelemetry card in Settings → Connections is an inactive placeholder. The production collector stamps one fixed tenant (Halcyon), which works for one tenant only.
 
 ## Solution
 A customer creates a `spans:write` API key in Settings → Connections → OpenTelemetry. Then the customer points a standard OTel SDK (or their own collector) at `https://cartogra.dev/api/otlp`, with the key in `X-Cartogra-Api-Key`. The gateway does all the work in one place:
@@ -19,7 +19,7 @@ A customer creates a `spans:write` API key in Settings → Connections → OpenT
 4. It keeps only the attributes that Topology reads, and sets the tenant of the key on each resource.
 5. It produces the result to the Kafka topic `cartogra.observability.spans`, and returns 200 after the Kafka ack.
 
-The collector leaves the span path. It keeps only Cartogra's own telemetry, and it has no Kafka exporter. The gateway is the only writer of the spans topic. The Acme samples send through the gateway with a key, as a customer does. The card shows the endpoint, a copy-paste snippet, the last span time, the observed edge count, the unknown service names, and the limit of the plan.
+The collector leaves the span path. It keeps only Cartogra's own telemetry, and it has no Kafka exporter. The gateway is the only writer of the spans topic. The Halcyon samples send through the gateway with a key, as a customer does. The card shows the endpoint, a copy-paste snippet, the last span time, the observed edge count, the unknown service names, and the limit of the plan.
 
 ## User stories
 1. As an admin, I want to create a `spans:write` key on the OpenTelemetry card, so that my services can send spans.
@@ -43,7 +43,7 @@ The collector leaves the span path. It keeps only Cartogra's own telemetry, and 
 19. As the operator, I want all keys of a tenant to share one limit, so that more keys do not give more capacity.
 20. As the operator, I want the gateway to be the only writer of the spans topic, so that no span reaches Topology without a key check.
 21. As the operator, I want limits on the body size, the decompressed size, the span count, and the parallel requests, so that the intake cannot stop login and the UI API with an OOM.
-22. As the operator, I want the Acme samples to send through the gateway with a key, so that the production setup uses the customer path.
+22. As the operator, I want the Halcyon samples to send through the gateway with a key, so that the production setup uses the customer path.
 23. As a platform engineer, I want the two halves of one call to join when they arrive hours apart, so that services that send a few times a day still give edges.
 24. As a developer, I want the e2e tests to send spans through the gateway, so that the tests prove the real path.
 
@@ -73,7 +73,7 @@ The collector leaves the span path. It keeps only Cartogra's own telemetry, and 
 - **BR-15**: The tenant response (`GET /api/auth/tenant`) gives the effective Intake Limit as `plan.otlpRequestsPerDay` and `plan.otlpBurst`, with the tenant override applied.
 - **BR-16**: The OpenTelemetry card is active. It lists the `spans:write` keys (name, prefix, created, last used). An ADMIN can create a key with a name and a fixed `spans:write` scope, and can revoke a key. A new key shows one time with a snippet: `OTEL_EXPORTER_OTLP_ENDPOINT=<origin>/api/otlp`, `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, `OTEL_EXPORTER_OTLP_HEADERS=X-Cartogra-Api-Key=<key>`, `OTEL_TRACES_SAMPLER=parentbased_traceidratio`, and `OTEL_TRACES_SAMPLER_ARG=0.01`. The card shows the status of BR-13 and the limit of BR-15, as "100/day" or "50/s".
 - **BR-17**: No config stamps a tenant from the environment. `CARTOGRA_TENANT_ID`, `resource/tenant`, `filter/no-self`, and `kafka/spans` go away from compose, Helm, and `values-production.yaml`.
-- **BR-18**: The Acme samples send to the gateway (`/api/otlp`) with `ACME_OTLP_API_KEY`. Without the key, a pod starts, sends no spans, and logs one warning.
+- **BR-18**: The Halcyon samples send to the gateway (`/api/otlp`) with `HALCYON_OTLP_API_KEY`. Without the key, a pod starts, sends no spans, and logs one warning.
 - **BR-19**: ADR-0035 records the trusted intake and amends ADR-0029. The roadmap, the runbooks, the Helm README, the CONTEXT files, and the OpenAPI documents describe the new path.
 
 ## Scenarios
@@ -233,12 +233,12 @@ Then the observed edge appears in the e2e tenant and the card shows the last spa
 And after the admin revokes e2e-otel, the next post gets 401
 ```
 
-### S-22: Acme samples send through the gateway (BR-18)
+### S-22: Halcyon samples send through the gateway (BR-18)
 ```gherkin
-Given ACME_OTLP_API_KEY is set
-When an Acme pod starts tracing
-Then the exporter posts to <ACME_OTLP_ENDPOINT>/v1/traces with X-Cartogra-Api-Key
-And when ACME_OTLP_API_KEY is empty, the pod starts, makes no exporter, and logs one warning
+Given HALCYON_OTLP_API_KEY is set
+When an Halcyon pod starts tracing
+Then the exporter posts to <HALCYON_OTLP_ENDPOINT>/v1/traces with X-Cartogra-Api-Key
+And when HALCYON_OTLP_API_KEY is empty, the pod starts, makes no exporter, and logs one warning
 ```
 
 ### S-23: The docs describe the trusted path (BR-19)
@@ -306,7 +306,7 @@ The topic and its consumer do not change. The value is OTLP/JSON with only these
 15. **Status fields:** last span, observed edge count, unresolved name count, and the plan limit. There is no quarantine count. A batch of a tenant with no graph node is quarantined (`TENANT_UNKNOWN`), but it still sets `last_span_at` first (T36), and the card tells the user to register a service. Only `last_span_at` is stored. The counts are queries on existing tables.
 16. **Topology keeps its tenant checks** (`requireAttributedTenant`) as a second guard. The quarantine metrics stay.
 17. **Keys:** many `spans:write` keys for each tenant (plan `max_api_keys`). The name is a label and does not bind the key to a service.
-18. **Acme samples:** they send to `http://gateway.cartogra.svc.cluster.local:8080/api/otlp` with `ACME_OTLP_API_KEY` from a Secret in the namespace of the Acme pods, `optional: true`. An admin creates the key in the UI after the deploy. The samples can be recreated, so this needs no other design.
+18. **Halcyon samples:** they send to `http://gateway.cartogra.svc.cluster.local:8080/api/otlp` with `HALCYON_OTLP_API_KEY` from a Secret in the namespace of the Halcyon pods, `optional: true`. An admin creates the key in the UI after the deploy. The samples can be recreated, so this needs no other design.
 19. **ApiKeyCreateDialog** gets a `fixedScope` prop. The card opens it with `spans:write`. The API keys page also offers the `spans:write` scope.
 20. **ADR-0035** "Trusted OTLP intake in the gateway" amends ADR-0029 point 2 and its "spoofable until 5.9" consequence.
 
@@ -486,23 +486,23 @@ The topic and its consumer do not change. The value is OTLP/JSON with only these
 - Test: Check `docker compose -f infra/docker-compose/docker-compose.dev.yml config -q` and the same for `docker-compose.yml`, and `! rg -n 'kafka|CARTOGRA_TENANT_ID|no-self' infra/docker-compose/otel-collector.yml`. The check starts no container.
 - Done when: Both configs are valid and the search has no match.
 
-### T19: Send Acme spans with an API key
+### T19: Send Halcyon spans with an API key
 - Implements: BR-18, S-22
-- Module: `seed/acme-fintech`
-- Files: `seed/acme-fintech/app/tracing.ts`, `seed/acme-fintech/app/server.ts`, `seed/acme-fintech/test/tracing.test.ts`
+- Module: `seed/halcyon-pay`
+- Files: `seed/halcyon-pay/app/tracing.ts`, `seed/halcyon-pay/app/server.ts`, `seed/halcyon-pay/test/tracing.test.ts`
 - Depends on: none
-- Change: Read `ACME_OTLP_API_KEY`. When it is set, the exporter sends `X-Cartogra-Api-Key`. When it is empty, make no exporter and log one warning. Remove the `cartogra.tenant.id` resource attribute.
+- Change: Read `HALCYON_OTLP_API_KEY`. When it is set, the exporter sends `X-Cartogra-Api-Key`. When it is empty, make no exporter and log one warning. Remove the `cartogra.tenant.id` resource attribute.
 - Test: `tracing.test.ts › sends the API key header and skips the exporter without a key` (unit)
-- Done when: The test passes and `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes.
+- Done when: The test passes and `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes.
 
-### T20: Point the Acme chart at the gateway
+### T20: Point the Halcyon chart at the gateway
 - Implements: BR-18, S-22
 - Module: `infra/helm`
-- Files: `infra/helm/acme/values.yaml`, `infra/helm/acme/templates/services.yaml`
+- Files: `infra/helm/halcyon/values.yaml`, `infra/helm/halcyon/templates/services.yaml`
 - Depends on: T19
-- Change: `otlpEndpoint: http://gateway.cartogra.svc.cluster.local:8080/api/otlp`. Add `ACME_OTLP_API_KEY` from a Secret in the namespace of the Acme pods (value `otlpKeySecretName`, key `ACME_OTLP_API_KEY`), `optional: true`.
-- Test: Check `helm lint infra/helm/acme --set image.tag=x` and `helm template infra/helm/acme --set image.tag=x | rg ACME_OTLP_API_KEY`.
-- Done when: Lint passes and each Acme Deployment has the optional Secret reference.
+- Change: `otlpEndpoint: http://gateway.cartogra.svc.cluster.local:8080/api/otlp`. Add `HALCYON_OTLP_API_KEY` from a Secret in the namespace of the Halcyon pods (value `otlpKeySecretName`, key `HALCYON_OTLP_API_KEY`), `optional: true`.
+- Test: Check `helm lint infra/helm/halcyon --set image.tag=x` and `helm template infra/helm/halcyon --set image.tag=x | rg HALCYON_OTLP_API_KEY`.
+- Done when: Lint passes and each Halcyon Deployment has the optional Secret reference.
 
 ### T21: Let the create dialog fix the scope
 - Implements: BR-10, BR-11, BR-16, S-19
@@ -581,7 +581,7 @@ The topic and its consumer do not change. The value is OTLP/JSON with only these
 - Module: `docs`
 - Files: `services/gateway/CONTEXT.md`, `services/topology/CONTEXT.md`, `CONTEXT-MAP.md`, `docs/roadmap.md`, `docs/runbooks/local-development.md`, `docs/runbooks/deployment.md`
 - Depends on: T10, T18
-- Change: Gateway context: the allowlist line adds `spans:write`, and the rate limit line adds the Intake Limit. The terms "OTLP Intake" and "Intake Limit" are already there. Topology context: the gateway writes the spans topic, the 24 h TTL, `span_intake_stats`, and the status endpoint. Context map: the path customer → gateway → Kafka → Topology. Roadmap 5.9: the path `/api/otlp/v1/traces`, the Intake Limit for each tenant, the status fields, and the Acme key step. Local runbook: create a key, then send to `localhost:8080/api/otlp`. Remove `CARTOGRA_TENANT_ID` and the "unauthenticated" limitation. Deployment runbook: the manual `ACME_OTLP_API_KEY` step, the override SQL, and the collector without Kafka.
+- Change: Gateway context: the allowlist line adds `spans:write`, and the rate limit line adds the Intake Limit. The terms "OTLP Intake" and "Intake Limit" are already there. Topology context: the gateway writes the spans topic, the 24 h TTL, `span_intake_stats`, and the status endpoint. Context map: the path customer → gateway → Kafka → Topology. Roadmap 5.9: the path `/api/otlp/v1/traces`, the Intake Limit for each tenant, the status fields, and the Halcyon key step. Local runbook: create a key, then send to `localhost:8080/api/otlp`. Remove `CARTOGRA_TENANT_ID` and the "unauthenticated" limitation. Deployment runbook: the manual `HALCYON_OTLP_API_KEY` step, the override SQL, and the collector without Kafka.
 - Test: Check `rg -q 'spans:write' services/gateway/CONTEXT.md && rg -q '24 h' services/topology/CONTEXT.md && ! rg -n 'CARTOGRA_TENANT_ID' docs/runbooks && rg -q '/api/otlp/v1/traces' docs/roadmap.md`.
 - Done when: The check passes.
 
@@ -673,10 +673,10 @@ The topic and its consumer do not change. The value is OTLP/JSON with only these
 - Depends on: T30, T36
 - Change:
   - ADR-0029:23: the TTL is 24 h, not 5 min.
-  - Roadmap 5.9: remove the `ACME_OTLP_HEADERS` step; the Acme key is read from the Secret file.
+  - Roadmap 5.9: remove the `HALCYON_OTLP_HEADERS` step; the Halcyon key is read from the Secret file.
   - ADR-0035: the gateway limit is 512 MiB, not 768 MiB. Decision 7: the gateway decodes protobuf by hand with `CodedInputStream` and drops non-allowlisted attributes during the decode; `opentelemetry-proto` is a test dependency only. Add the Kafka NetworkPolicy as defense in depth (not the trust model) and `-XX:+ExitOnOutOfMemoryError` for all JVMs. Add the 408 of a stalled body (T30) and the hint of T36.
   - Gateway CONTEXT.md: a machine endpoint (the OTLP intake) takes the `ApiKey` principal, not `Actor`, because it needs the tenant and the Intake Limit of the key.
-- Test: Check `! rg -n 'TTL 5 min' docs/adr/0029-observed-edges-from-otel-spans.md && ! rg -n 'ACME_OTLP_HEADERS' docs/roadmap.md && ! rg -n '768 MiB' docs/adr/0035-trusted-otlp-intake.md && rg -q 'NetworkPolicy' docs/adr/0035-trusted-otlp-intake.md && rg -q 'ApiKey' services/gateway/CONTEXT.md`.
+- Test: Check `! rg -n 'TTL 5 min' docs/adr/0029-observed-edges-from-otel-spans.md && ! rg -n 'HALCYON_OTLP_HEADERS' docs/roadmap.md && ! rg -n '768 MiB' docs/adr/0035-trusted-otlp-intake.md && rg -q 'NetworkPolicy' docs/adr/0035-trusted-otlp-intake.md && rg -q 'ApiKey' services/gateway/CONTEXT.md`.
 - Done when: The check passes.
 
 ## Acceptance criteria
@@ -692,13 +692,13 @@ The topic and its consumer do not change. The value is OTLP/JSON with only these
 - [ ] AC-10 Topology reads the record of the gateway without a parser change (golden file test).
 - [ ] AC-11 The OpenTelemetry card creates, shows one time, lists, and revokes `spans:write` keys, and shows the snippet, the status, and the limit.
 - [ ] AC-12 The default join wait is 24 h.
-- [ ] AC-13 Acme samples send through the gateway with `ACME_OTLP_API_KEY`, and start without it.
+- [ ] AC-13 Halcyon samples send through the gateway with `HALCYON_OTLP_API_KEY`, and start without it.
 - [ ] AC-14 ADR-0035, the roadmap, the runbooks, the CONTEXT files, and the OpenAPI documents describe the trusted path.
 - [ ] AC-15 `./gradlew build` passes.
 - [ ] AC-16 `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` passes.
-- [ ] AC-17 `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes.
+- [ ] AC-17 `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes.
 - [ ] AC-18 `cd frontend && pnpm test:e2e` passes, with `otel-intake.spec.ts` and the changed `demo-flow.spec.ts`.
-- [ ] AC-19 `helm lint infra/helm/cartogra` and `helm lint infra/helm/acme --set image.tag=x` pass.
+- [ ] AC-19 `helm lint infra/helm/cartogra` and `helm lint infra/helm/halcyon --set image.tag=x` pass.
 - [ ] AC-20 `/code-review` finds no open correctness finding.
 - [ ] AC-21 `/security-review` finds no open finding above informational, or the PR records an accepted risk with its compensating control.
 
@@ -710,11 +710,11 @@ The topic and its consumer do not change. The value is OTLP/JSON with only these
 - Per-plan limits for the other routes. The unused `rate_limit_replenish` and `rate_limit_burst` plan columns stay unused.
 - Kafka ACLs and SASL. Kafka is not exposed.
 - The perf span producer of `infra/` (a load tool that writes the topic directly). It is not a sender of customer data.
-- Automatic creation of the Acme key.
+- Automatic creation of the Halcyon key.
 - Build-in-public content.
 
 ## Notes
-- **Manual production step (the user does it, after merge, not the agent):** after the deploy, create a `spans:write` key for Acme in the UI and put it as `ACME_OTLP_API_KEY` in the Secret of the Acme pods. Until then, Acme sends no spans and the observed edges of Acme get old. Do not run anything against cartogra.dev or the production cluster.
+- **Manual production step (the user does it, after merge, not the agent):** after the deploy, create a `spans:write` key for Halcyon in the UI and put it as `HALCYON_OTLP_API_KEY` in the Secret of the Halcyon pods. Until then, Halcyon sends no spans and the observed edges of Halcyon get old. Do not run anything against cartogra.dev or the production cluster.
 - Deploy the gateway before or with the collector change. If the collector change goes first, no spans reach Kafka until the gateway is live. That is acceptable for a short time.
 - Use the newest release of `opentelemetry-proto` that has Java classes, and use the `protobuf-java` version that it needs. Check that Trivy finds no HIGH or CRITICAL CVE in them.
 - OTLP/JSON: `traceId` and `spanId` are hex strings, not base64. `kind` can be a number or the enum name (`SPAN_KIND_CLIENT`). Both forms must decode. `intValue` can be a string.
@@ -727,7 +727,7 @@ The topic and its consumer do not change. The value is OTLP/JSON with only these
 ## Changes during execution
 - 2026-11-30: The design changed before any code was kept. The gateway decodes, validates, minimises, and produces to Kafka. The collector leaves the span path. Reason: the user rejected the collector as a writer to Kafka. Not-allowed attributes are dropped, and broken requests are rejected (user decision).
 - 2026-11-30: The T17 search now covers the `collector:` block of `values-production.yaml` only. Reason: the `kafka:` block of the Kafka broker must stay, so a search of the full file always matches.
-- 2026-11-30: T20 mounts the optional Secret `acme-otlp` as a volume, and the pod reads the key from `ACME_OTLP_API_KEY_FILE`. `ACME_OTLP_API_KEY` as an env var still works locally. Reason: `.claude/rules/infra.md` forbids Secrets as env vars.
+- 2026-11-30: T20 mounts the optional Secret `halcyon-otlp` as a volume, and the pod reads the key from `HALCYON_OTLP_API_KEY_FILE`. `HALCYON_OTLP_API_KEY` as an env var still works locally. Reason: `.claude/rules/infra.md` forbids Secrets as env vars.
 - 2026-11-30: `OtelIntakeStatus` reloads the status on each open and every 10 s while open (`staleTime: 0`). Reason: the global `staleTime` of 5 minutes showed "No spans yet" after the first span; the e2e test found it.
 - 2026-12-01: The gateway decodes protobuf by hand with `CodedInputStream`, and streams JSON with Jackson tokens. It keeps only the allowlisted attributes during the decode and counts each attribute (`gateway.otlp.max-attributes`). `opentelemetry-proto` is a test dependency only, and no `OtlpJsonRequest` record model exists. `LimitedInputStream` bounds the bytes in place of `setSizeLimit`. Reason: the library decode kept all attributes in the heap, and a body of 8 KiB used 208 MiB (review round 1, F-1). User decision: keep the hand decoder.
 - 2026-12-01: A Kafka failure throws `OtlpIntakeException.unavailable(...)`, not `ServiceUnavailableException`. The result is the same: 503 with `Retry-After: 5`. Reason: one exception type carries all intake faults.
@@ -736,7 +736,7 @@ The topic and its consumer do not change. The value is OTLP/JSON with only these
 - 2026-12-01: `-XX:+ExitOnOutOfMemoryError` is in the shared `x-jvm` javaOpts, for all JVM services. Reason: a JVM after an OOM restarts and does not stay alive in a broken state. User decision: keep it for all JVMs.
 - 2026-12-01: The OTLP controller and service take the `ApiKey` principal, not `Actor`. Reason: the intake needs the tenant and the Intake Limit of the key, and `Actor` does not carry them. User decision: accept as an exception, recorded in the gateway CONTEXT.md (T39).
 - 2026-12-01: Decision 15 changed. A batch of a tenant with no graph node sets `last_span_at` before the quarantine, and the card shows a hint (T36). Reason: a new customer saw "No spans yet" after a 200 (review F-2). User decision.
-- 2026-12-01: AC-19 uses `helm lint infra/helm/acme --set image.tag=x`. Reason: the Acme chart requires `image.tag`, also on `main`. User decision: change the command, keep the required tag.
+- 2026-12-01: AC-19 uses `helm lint infra/helm/halcyon --set image.tag=x`. Reason: the Halcyon chart requires `image.tag`, also on `main`. User decision: change the command, keep the required tag.
 - 2026-12-01: T30 to T39 added from review round 2 (`review.md`). The user requires each item to be PASS before the story moves on.
 - 2026-12-01: T30 uses the Tomcat `connection-timeout` of 10 s for the whole gateway (`GATEWAY_SOCKET_READ_TIMEOUT`), because Tomcat cannot set it for one path. After the timeout, Tomcat dispatches to `/error`, and the login rule gave 401. Fix: permit the ERROR dispatch, and add a gateway `ErrorController` that writes the standard envelope. User decision.
 - 2026-12-01: Review round 3 fixes. M-1: `server.tomcat.keep-alive-timeout: ${GATEWAY_KEEP_ALIVE_TIMEOUT:120s}`, because without it Tomcat uses the 10 s read timeout as the keep-alive time, and Traefik keeps idle connections for 90 s (502 risk). `KeepAliveIT` proves it. M-2: `kafkaFailureGives503WithRetryAfter` checks `SERVICE_UNAVAILABLE`. M-3: OTLP/JSON with content after the top object gives 400 `OTLP_MALFORMED`. User decision.

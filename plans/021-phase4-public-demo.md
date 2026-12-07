@@ -13,7 +13,7 @@ Order: app code first (testable on compose) → charts → deploy → ops → ga
 - [x] 3. Dashboard on real data (#126)
 - [x] 4. Guest mode + signup off (#128, signup part of #129)
 - [x] 5. Helm charts (#148)
-- [x] 6. Deploy pipeline + in-cluster Acme (#129, code)
+- [x] 6. Deploy pipeline + in-cluster Halcyon (#129, code)
 - [x] 7. Ops — public host (#129)
 - [x] 8. Gate (#130)
 
@@ -21,7 +21,7 @@ Order: app code first (testable on compose) → charts → deploy → ops → ga
 
 As written (compose collector; `demo-flow` observed-edge step always runs, `E2E_OBSERVED` gate removed). Plus a demo collector config without Tempo/Loki/Prometheus exporters, consumed by the Helm chart. Collector is never exposed via ingress.
 
-Done when: `pnpm acme verify` observed-edge check passes against compose.
+Done when: `pnpm halcyon verify` observed-edge check passes against compose.
 
 ## 2. Audit trail (#125)
 
@@ -63,38 +63,38 @@ ADR-0019 → Accepted + amended (no ADR-0030 for this).
 - HA (replicas, PDB, HPA) via values; `values-demo.yaml` sets replicas 1, PDB/HPA off — ADR-0030.
 - Secrets mounted as volumes from Sealed Secrets.
 - **Cleanup** (charts replace them): port probes/resources/securityContext from `infra/k8s/base` into the charts, then delete `infra/k8s/base`, `infra/k8s/overlays`, `infra/k8s/infra/otel-collector`, `infra/k8s/infra/namespace.yml`, and `infra/k8s/cluster/` (personal kubeadm lab, not deploy code). Keep `infra/k8s/infra/helm/*` (monitoring values) for 7.6. Repoint `docs/runbooks/quickstart.md` §53 to the charts.
-- Multi-arch images (`linux/amd64,linux/arm64`) via `docker buildx` in CI, Acme fake-service image included.
+- Multi-arch images (`linux/amd64,linux/arm64`) via `docker buildx` in CI, Halcyon fake-service image included.
 - `values-demo.yaml` sized for 8GB per ADR-0030: JVMs 512Mi limit, `-XX:MaxRAMPercentage=75 -XX:+UseSerialGC -Xss512k`; Kafka `-Xmx384m`; Postgres `shared_buffers=128MB`.
-- `values-demo.yaml` sets gateway `GUEST_TENANT_ID` = the Acme tenant's fixed UUID (step 6 bootstrap) and `SIGNUP_ENABLED=false` (step 4 defaults: guest off, signup on).
-- `values-demo.yaml` sets topology `TOPOLOGY_DRIFT_MISSING_AFTER=PT1H` (default `P7D` would hide the seeded `loyalty-service → fx-service` missing drift for a week after install). Only safe with continuous in-cluster Acme traffic (step 6) — bursty traffic + short window makes missing drift flap and floods audit/Timeline (seen in dev 2026-11-03 with `PT2M`).
+- `values-demo.yaml` sets gateway `GUEST_TENANT_ID` = the Halcyon tenant's fixed UUID (step 6 bootstrap) and `SIGNUP_ENABLED=false` (step 4 defaults: guest off, signup on).
+- `values-demo.yaml` sets topology `TOPOLOGY_DRIFT_MISSING_AFTER=PT1H` (default `P7D` would hide the seeded `loyalty-service → fx-service` missing drift for a week after install). Only safe with continuous in-cluster Halcyon traffic (step 6) — bursty traffic + short window makes missing drift flap and floods audit/Timeline (seen in dev 2026-11-03 with `PT2M`).
 
-Charts: `infra/helm/cartogra` (umbrella + subcharts, `charts/common` library). Demo collector config lives in the collector chart (`files/otel-collector.yml`) and compose mounts it. Acme tenant fixed UUID `a0000000-0000-4000-8000-00000000ac3e` (values-demo; step 6 bootstrap must create it). CI: `helm.yml` (lint + render prod/demo), `images.yml` (amd64+arm64, no push until step 6).
+Charts: `infra/helm/cartogra` (umbrella + subcharts, `charts/common` library). Demo collector config lives in the collector chart (`files/otel-collector.yml`) and compose mounts it. Halcyon tenant fixed UUID `a0000000-0000-4000-8000-00000000ca1c` (values-demo; step 6 bootstrap must create it). CI: `helm.yml` (lint + render prod/demo), `images.yml` (amd64+arm64, no push until step 6).
 
 Done when: `helm lint` + `helm template` clean; umbrella installs on local k3d.
 
-## 6. Deploy pipeline + in-cluster Acme (#129, code)
+## 6. Deploy pipeline + in-cluster Halcyon (#129, code)
 
 - CI: main pushes SHA-tagged images to GHCR; `workflow_dispatch` job runs `helm upgrade` with a kubeconfig secret.
-- Acme live in-cluster: fake services as pods in namespace `acme-fintech`; the gateway tenant bootstrap creates the Acme tenant (fixed UUID); a Helm post-install bootstrap Job registers the in-cluster cluster with a read-only ServiceAccount token, connects the GitHub mirror, runs `acme load`.
+- Halcyon live in-cluster: fake services as pods in namespace `halcyon-pay`; the gateway tenant bootstrap creates the Halcyon tenant (fixed UUID); a Helm post-install bootstrap Job registers the in-cluster cluster with a read-only ServiceAccount token, connects the GitHub mirror, runs `halcyon load`.
 - Nightly `pg_dump` CronJob to object storage.
 - Rewrite `docs/runbooks/incident-response.md` for the demo host and add the in-cluster ServiceAccount case to `docs/runbooks/kubernetes-cluster-config.md`.
 - Rewrite `docs/runbooks/deployment.md`: VM → k3s → sealed-secrets key restore → helm install → bootstrap Job → verify.
 
 Decisions (2026-11-03):
 
-- Acme tenant: generic gateway startup bootstrap `app.bootstrap.tenant` (`BOOTSTRAP_*` env, off by default; first tenant + verified admin when signup is off). No demo code in the product: only `values-demo.yaml` sets Acme's ID, name, business plan. No SQL from the Job, no new endpoint.
+- Halcyon tenant: generic gateway startup bootstrap `app.bootstrap.tenant` (`BOOTSTRAP_*` env, off by default; first tenant + verified admin when signup is off). No demo code in the product: only `values-demo.yaml` sets Halcyon's ID, name, business plan. No SQL from the Job, no new endpoint.
 - Cluster registration: chart creates a read-only ServiceAccount (get/list/watch services, endpoints, namespaces) + token Secret; the Job registers `https://kubernetes.default.svc` with that token and CA via the normal API (`MANUAL` source, no kubeconfig). No `IN_CLUSTER` source.
-- Acme: separate chart `infra/helm/acme` (namespace `acme-fintech`, same as the seed and discovery `externalId`s), services from `files/services.json` generated by `pnpm acme manifests --helm` (a seed test checks sync); post-install/upgrade hook Job registers cluster + SCM, runs `acme load`.
+- Halcyon: separate chart `infra/helm/halcyon` (namespace `halcyon-pay`, same as the seed and discovery `externalId`s), services from `files/services.json` generated by `pnpm halcyon manifests --helm` (a seed test checks sync); post-install/upgrade hook Job registers cluster + SCM, runs `halcyon load`.
 - Team permissions: frontend aligned with backend — any writer (MEMBER, TEAM_OWNER) creates teams; writers who are team members manage them (ADR-0025). `GET /api/auth/admin/users` opened to MEMBER for the add-member picker.
 - Backups: `pg_dump` CronJob to Hetzner Object Storage (S3 API; endpoint/bucket values), keys in SealedSecret, 7-day lifecycle.
 
-Status (2026-11-03, k3d): both charts install; bootstrap Job registers the cluster via the reader token, discovery finds 21 services, `acme load` gives 5 teams / 18 owned / 43 declared / 2 cycles; 42 observed edges from live spans; guest read 200, write 403; second upgrade re-runs the Job with no duplicates; backup dump OK (upload untested without real S3). GHCR push + `deploy.yml` untested until merged to main. 17h soak (2026-11-04): 0 Acme pod restarts, one drift record total (the seed's intentional never-called `loyalty-service -> fx-service`), no repeats, so no flapping. `AdminUsersAccessIT` covers the MEMBER/TEAM_OWNER opening of `GET /api/auth/admin/users`. Kafka startup race fixed: clients use a ClusterIP `kafka` Service (name resolves before the broker is Ready), headless `kafka-headless` governs the StatefulSet; JVM services started with Kafka down 3 min had 0 restarts and all consumer groups rejoined.
+Status (2026-11-03, k3d): both charts install; bootstrap Job registers the cluster via the reader token, discovery finds 21 services, `halcyon load` gives 5 teams / 18 owned / 43 declared / 2 cycles; 42 observed edges from live spans; guest read 200, write 403; second upgrade re-runs the Job with no duplicates; backup dump OK (upload untested without real S3). GHCR push + `deploy.yml` untested until merged to main. 17h soak (2026-11-04): 0 Halcyon pod restarts, one drift record total (the seed's intentional never-called `loyalty-service -> fx-service`), no repeats, so no flapping. `AdminUsersAccessIT` covers the MEMBER/TEAM_OWNER opening of `GET /api/auth/admin/users`. Kafka startup race fixed: clients use a ClusterIP `kafka` Service (name resolves before the broker is Ready), headless `kafka-headless` governs the StatefulSet; JVM services started with Kafka down 3 min had 0 restarts and all consumer groups rejoined.
 
 Abuse alerting (decided 2026-11-04, in-cluster option): `charts/alerting` (off by default, on in `values-demo.yaml`) runs Prometheus + Alertmanager in one pod. Collector exposes metrics on 8889, Prometheus keeps only `cartogra_*`, Alertmanager emails through Resend SMTP on port 587 with the existing `RESEND_API_KEY`. k3d: 75 rate-limited mints fired `GuestMintsRateLimited`, Alertmanager reached Resend, which rejected the placeholder key (535); pod used 40Mi with 15 series. Real delivery is checked in step 7.
 
 Guest second key (2026-11-04): guest mode needs `tenants.public_sandbox` as well as `GUEST_TENANT_ID` (ADR-0019 §10). Set only when bootstrap creates the tenant, so an existing tenant cannot be flagged by config. `/api/auth/features` reads it per request with no cache: an indexed lookup behind the auth rate limit.
 
-Done when: chart + bootstrap Job run on local k3d and Acme is discovered; Acme fake services generate traffic continuously (no gaps > `missing-after`), so drift does not flap.
+Done when: chart + bootstrap Job run on local k3d and Halcyon is discovered; Halcyon fake services generate traffic continuously (no gaps > `missing-after`), so drift does not flap.
 
 ## 7. Ops — public host (#129)
 
@@ -104,7 +104,7 @@ Done when: chart + bootstrap Job run on local k3d and Acme is discovered; Acme f
 - Allow lists: `registry` ← gateway, ingestion, topology (both call it via `REGISTRY_URI`); `topology` ← gateway; `ingestion` ← gateway. Gateway and frontend stay open (Ingress controller reaches them).
 - Kubelet probes are not subject to NetworkPolicy; OTel export is outbound — no rules needed.
 - k3s enforces NetworkPolicy out of the box (kube-router); note in `deployment.md` that a CNI without enforcement silently ignores it.
-- Verify on the host: `kubectl run curl --rm -it --image=curlimages/curl -- curl -m 3 http://ingestion:8085/actuator/health` from a non-gateway pod times out; the app (login, `/demo`, discovery, Acme bootstrap) still works end to end.
+- Verify on the host: `kubectl run curl --rm -it --image=curlimages/curl -- curl -m 3 http://ingestion:8085/actuator/health` from a non-gateway pod times out; the app (login, `/demo`, discovery, Halcyon bootstrap) still works end to end.
 - Out of scope: Postgres/Valkey/Kafka policies (password-protected; revisit in #151).
 - **Done (code):** template + allow lists, chart README, `deployment.md` (k3s note + verify command), `local-test.sh` step "Check NetworkPolicy". k3d run green; removing the ingestion policy makes the probe pod reach ingestion (check is not vacuous). Host verify left for 7b.
 
@@ -112,10 +112,10 @@ Done when: chart + bootstrap Job run on local k3d and Acme is discovered; Acme f
 
 - Hetzner **CAX21 (ARM, 4 vCPU, 8GB)**, resize to CAX31 only on measured pressure; single-node k3s, Traefik (bundled) + cert-manager Let's Encrypt on `cartogra.dev`.
 - Sealed Secrets controller, restored key on a rebuild; encrypted `SealedSecret`s committed.
-- GitHub mirror: `pnpm acme repos --provider github` pushes the 21 repos to a public org; demo syncs with a read-only public-repos token.
+- GitHub mirror: `pnpm halcyon repos --provider github` pushes the 21 repos to a public org; demo syncs with a read-only public-repos token.
 - `infra/k8s/cluster-setup.yaml` (namespaces, CI `deployer` ServiceAccount; admin kubeconfig never in CI), `KUBECONFIG` CI secret, `ALERT_EMAIL` variable; first `helm install`; send the test alert (`deployment.md` section 8).
 - External uptime check on `/api/auth/features` through ingress (actuator is not routed).
-- **Done (2026-11-10):** sections 1–8 of `deployment.md` run through `infra/k8s/demo-host-wizard.sh`, from `docs/phase-4-plan` (`--ref`, before the step 8 merge). `cartogra.dev` serves `/demo`, TLS Ready, 21 Acme pods, test alert email, S3 backup and green UptimeRobot keyword monitor confirmed at the wizard's gates. NetworkPolicy probe on the host: gateway 200, ingestion blocked. Deviations folded back into the runbook:
+- **Done (2026-11-10):** sections 1–8 of `deployment.md` run through `infra/k8s/demo-host-wizard.sh`, from `docs/phase-4-plan` (`--ref`, before the step 8 merge). `cartogra.dev` serves `/demo`, TLS Ready, 21 Halcyon pods, test alert email, S3 backup and green UptimeRobot keyword monitor confirmed at the wizard's gates. NetworkPolicy probe on the host: gateway 200, ingestion blocked. Deviations folded back into the runbook:
   - CAX21 out of stock, so the wizard retries across fsn1/nbg1/hel1.
   - Cloudflare DNS must be "DNS only".
   - Branch deploys via `--ref`.

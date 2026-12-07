@@ -27,7 +27,7 @@ Leftover found: `services/topology/src/main/java/io/cartogra/topology/config/Kaf
 
 ## Tests
 - Unit/integration: none new. Existing topology ITs cover context load + DLQ publishing.
-- E2E: n/a (no user-facing change). Acme: n/a.
+- E2E: n/a (no user-facing change). Halcyon: n/a.
 
 ## Verification
 - `./gradlew :services:topology:build` (incl. ITs) then `./gradlew build`.

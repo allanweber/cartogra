@@ -22,7 +22,7 @@ An admin creates a tenant API key with scope `ci:check` on Settings → API Keys
 12. As a CI pipeline, I want my own rate-limit bucket, so that a burst of checks does not block the browser users, and they do not block me.
 13. As a security reviewer, I want a key to reach only the endpoints of its scope, so that a leaked CI key cannot read the catalog.
 14. As an auditor, I want key create and revoke in the audit timeline, so that I know who made each key.
-15. As the Acme verify script, I want to create a temporary key, run the breaking check, and revoke the key, so that the k3d suite and prod verify the full flow.
+15. As the Halcyon verify script, I want to create a temporary key, run the breaking check, and revoke the key, so that the k3d suite and prod verify the full flow.
 
 ## Business rules
 - **BR-1**: Only ADMIN creates and revokes keys. All tenant roles (including guests) can list the keys. Guests cannot write (the existing guest write deny applies).
@@ -251,7 +251,7 @@ Index: `(tenant_id, service_id, created_at DESC)`. RLS: `ENABLE` + `FORCE` + the
 12. **Audit**: a new `AuditKind.API_KEY("api_key", Set.of())`, so it is hidden from guests. The frontend shows it in the "access" group as "API key".
 13. **New error codes** in `ErrorCodes`: `API_KEY_NOT_FOUND`, `SERVICE_NOT_FOUND` (if it is not there yet), `SERVICE_AMBIGUOUS`, `BASELINE_NOT_FOUND`.
 14. **UI**: the page replaces the stub and drops `underDevelopment`. It has a table, a create dialog (name, scope checkboxes with only `ci:check`, optional date), a show-once dialog with a copy button, and a revoke confirm. Buttons show for ADMIN only (`permissions.ts`).
-15. **Acme verify `--breaking`**: it logs in as the admin, creates a temporary `ci:check` key, posts the breaking spec of ledger-service by name, and checks `isBreaking` and the consumer names. It revokes the key in a `finally` block.
+15. **Halcyon verify `--breaking`**: it logs in as the admin, creates a temporary `ci:check` key, posts the breaking spec of ledger-service by name, and checks `isBreaking` and the consumer names. It revokes the key in a `finally` block.
 
 ## Test seams
 - **Registry**: Testcontainers IT over HTTP with internal tokens, as in `TeamCrudIT` and `api/WriteAuthorizationIT`.
@@ -259,7 +259,7 @@ Index: `(tenant_id, service_id, created_at DESC)`. RLS: `ENABLE` + `FORCE` + the
 - **Contract**: `AbstractContractIT` plus `ContractHttp`, with a signed internal token that has the role `CI_CHECK`. Seed a contract, versions, `services` rows and `inbound_edges` rows.
 - **shared/common, shared/web**: plain unit tests.
 - **Frontend**: Vitest with mocked `api.ts`. Playwright in `frontend/e2e/api-keys.spec.ts`.
-- **Acme**: `seed/acme-fintech/test/verify.test.ts` with the fake API.
+- **Halcyon**: `seed/halcyon-pay/test/verify.test.ts` with the fake API.
 - **k3d**: a new step in `infra/helm/local-test.sh`.
 
 ## Tasks
@@ -416,10 +416,10 @@ Index: `(tenant_id, service_id, created_at DESC)`. RLS: `ENABLE` + `FORCE` + the
 - Test: e2e `api-keys.spec.ts`
 - Done when: both specs pass against the local stack.
 
-### T18: Acme verify runs the CI check
+### T18: Halcyon verify runs the CI check
 - Implements: S-13 (end to end), BR-6
-- Module: `seed/acme-fintech`
-- Files: `seed/acme-fintech/src/api.ts`, `seed/acme-fintech/src/verify.ts`, `seed/acme-fintech/test/verify.test.ts`
+- Module: `seed/halcyon-pay`
+- Files: `seed/halcyon-pay/src/api.ts`, `seed/halcyon-pay/src/verify.ts`, `seed/halcyon-pay/test/verify.test.ts`
 - Depends on: T7, T9, T12
 - Change: add `createApiKey`, `revokeApiKey` and `checkContract` (the last one sends `X-Cartogra-Api-Key` and no JWT). Each verify creates a key, checks ledger-service by name with the v1 spec, asserts `isBreaking` (`path-removed` of the history path) and the 12 consumer names, and revokes the key in `finally`.
 - Test: unit `verify.test.ts` "breaking verify runs the CI check and revokes the key"
@@ -430,7 +430,7 @@ Index: `(tenant_id, service_id, created_at DESC)`. RLS: `ENABLE` + `FORCE` + the
 - Module: `infra/helm`
 - Files: `infra/helm/local-test.sh`
 - Depends on: T18
-- Change: a step "Check 5.5 CI check". As the acme admin with curl: create a key; assert a JWT-only check gets 403; assert that the key on `GET /api/v1/registry/services` gets 401; run the breaking check and assert `isBreaking`; revoke the key and assert 401. Each assert has pass/fail in the report.
+- Change: a step "Check 5.5 CI check". As the halcyon admin with curl: create a key; assert a JWT-only check gets 403; assert that the key on `GET /api/v1/registry/services` gets 401; run the breaking check and assert `isBreaking`; revoke the key and assert 401. Each assert has pass/fail in the report.
 - Test: `infra/helm/local-test.sh` step passes
 - Done when: the HTML report shows the step green.
 
@@ -472,10 +472,10 @@ Index: `(tenant_id, service_id, created_at DESC)`. RLS: `ENABLE` + `FORCE` + the
 
 ### T24: Verify reports a failed key create (fix F-4)
 - Implements: review F-4, Spec (a)2
-- Module: `seed/acme-fintech`
-- Files: `seed/acme-fintech/src/verify.ts`, `seed/acme-fintech/test/verify.test.ts`
+- Module: `seed/halcyon-pay`
+- Files: `seed/halcyon-pay/src/verify.ts`, `seed/halcyon-pay/test/verify.test.ts`
 - Depends on: T18
-- Change: a failed `createApiKey` gives one failed check with the error text, and verify continues. The check of the Acme plan on k3d and prod stays a manual step for the user.
+- Change: a failed `createApiKey` gives one failed check with the error text, and verify continues. The check of the Halcyon plan on k3d and prod stays a manual step for the user.
 - Test: unit `verify.test.ts` "a failed key create is one failed check"
 - Done when: the test passes.
 
@@ -517,8 +517,8 @@ Index: `(tenant_id, service_id, created_at DESC)`. RLS: `ENABLE` + `FORCE` + the
 
 ### T29: Script keys expire after 1 hour (fix audit F3)
 - Implements: round 2 audit F3
-- Module: `seed/acme-fintech`, `infra`
-- Files: `seed/acme-fintech/src/api.ts`, `seed/acme-fintech/src/verify.ts`, `seed/acme-fintech/test/fakeApi.ts`, `seed/acme-fintech/test/verify.test.ts`, `infra/helm/local-test.sh`
+- Module: `seed/halcyon-pay`, `infra`
+- Files: `seed/halcyon-pay/src/api.ts`, `seed/halcyon-pay/src/verify.ts`, `seed/halcyon-pay/test/fakeApi.ts`, `seed/halcyon-pay/test/verify.test.ts`, `infra/helm/local-test.sh`
 - Depends on: T18, T19
 - Change: `createApiKey` takes an optional `expiresAt`. Verify and `local-test.sh` create the key with `expiresAt` 1 hour from now. `local-test.sh` sends the key header to curl through a config on stdin (`-K -`), not in the command arguments.
 - Test: unit `verify.test.ts` "the verify key expires within 1 hour"; `sh -n infra/helm/local-test.sh`. Do not run `local-test.sh`.
@@ -552,7 +552,7 @@ Index: `(tenant_id, service_id, created_at DESC)`. RLS: `ENABLE` + `FORCE` + the
 - [ ] AC-7: A completed check writes one `contract_checks` row and no version. Failed checks (404, 409, 422, 400) write no row.
 - [ ] AC-8: Key create and revoke are in the audit feed for members and are hidden from guests. No payload has the key or the hash.
 - [ ] AC-9: A key has its own rate-limit bucket.
-- [ ] AC-10: `pnpm acme verify --breaking` passes with the CI check, on k3d.
+- [ ] AC-10: `pnpm halcyon verify --breaking` passes with the CI check, on k3d.
 - [ ] AC-11: `/code-review` and `/security-review` findings are fixed or answered.
 
 ## Out of scope
@@ -567,7 +567,7 @@ Index: `(tenant_id, service_id, created_at DESC)`. RLS: `ENABLE` + `FORCE` + the
 - The gateway shares the registry schema and has no Flyway. Its ITs use `test-schema.sql`, so T8 must add `api_keys` there.
 - In the contract projection, `services.name` can be null for old tombstone rows. Name matching skips null names.
 - `SpecParser` and `ContractService` already canonicalize and hash specs. Reuse them; do not parse a second time.
-- The Acme tenant plan must allow 1 more active key while verify runs. Check the plan of the acme tenant on k3d and prod before T18 is complete.
+- The Halcyon tenant plan must allow 1 more active key while verify runs. Check the plan of the halcyon tenant on k3d and prod before T18 is complete.
 - An ADR for "API keys: allowlist in the gateway, SHA-256, owned by registry" is offered, not planned.
 
 ## Changes during execution

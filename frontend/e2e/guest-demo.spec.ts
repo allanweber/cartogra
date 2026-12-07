@@ -29,7 +29,7 @@ async function seedDemoTenant(upstream: string, downstream: string) {
   try {
     await client.query(
       `INSERT INTO registry.tenants (tenant_id, name, slug, plan_id)
-       SELECT $1::uuid, 'Acme (demo)', 'acme-demo-e2e', (SELECT id FROM registry.billing_plans WHERE slug = 'business')
+       SELECT $1::uuid, 'Halcyon (demo)', 'halcyon-demo-e2e', (SELECT id FROM registry.billing_plans WHERE slug = 'business')
        WHERE NOT EXISTS (SELECT 1 FROM registry.tenants WHERE tenant_id = $1::uuid)`,
       [demoTenantId],
     )

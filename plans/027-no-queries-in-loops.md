@@ -69,7 +69,7 @@ Registry OpenAPI gets the new body fields.
 ## Verification
 - `./gradlew build --continue`
 - `cd frontend && pnpm test && pnpm lint`, team e2e
-- Local k3d: `pnpm acme verify`
+- Local k3d: `pnpm halcyon verify`
 
 ## Order
 1 → 4 → 5.

@@ -12,13 +12,13 @@ class MonorepoServiceTest {
 
     @Test
     void theExternalIdIsTheRepositoryAndTheFolder() {
-        assertThat(new MonorepoService("acme/platform", "services/registry", "registry", null).externalId())
-                .isEqualTo("acme/platform#services/registry");
+        assertThat(new MonorepoService("halcyon/platform", "services/registry", "registry", null).externalId())
+                .isEqualTo("halcyon/platform#services/registry");
     }
 
     @Test
     void aRowWithASpecFileProbesOnlyThatFile() {
-        var row = new MonorepoService("acme/platform", "services/registry", "registry",
+        var row = new MonorepoService("halcyon/platform", "services/registry", "registry",
                 "docs/api/registry.openapi.yaml");
 
         assertThat(row.specProbeOrder(PROBE_ORDER)).containsExactly("docs/api/registry.openapi.yaml");
@@ -26,7 +26,7 @@ class MonorepoServiceTest {
 
     @Test
     void aRowWithoutASpecFileProbesTheTenantOrderInsideTheFolder() {
-        var row = new MonorepoService("acme/platform", "services/registry", "registry", null);
+        var row = new MonorepoService("halcyon/platform", "services/registry", "registry", null);
 
         assertThat(row.specProbeOrder(PROBE_ORDER)).containsExactly(
                 "services/registry/custom/spec.yaml", "services/registry/openapi.yaml",

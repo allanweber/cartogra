@@ -1,7 +1,7 @@
 name: Guest demo
 
 # Runs infra/k8s/guest-demo.sql on the production database each day (plan 040, BR-16). The SQL is idempotent: it
-# writes the static "Acme Fintech" guest demo and sets the "last seen" time of its observed edges to now, so that
+# writes the static "Halcyon Pay" guest demo and sets the "last seen" time of its observed edges to now, so that
 # the drift sweep (missing-after P7D) shows no false "missing" drift. It writes only rows of the guest tenant.
 # Needs the `production` environment: secret KUBECONFIG (the deployer ServiceAccount of infra/k8s/cluster-setup.yaml,
 # which can exec into the pods of the namespace cartogra).

@@ -10,7 +10,7 @@ Plan: [plan.md](./plan.md)
 - [ ] T6 CI job and release workflow: `actionlint` clean and the `github-action` CI job passes
 - [x] T7 Workflow snippet function: test `workflow-snippet.test.ts` passes
 - [x] T8 Snippet in the show-once dialog: tests `ApiKeyRevealDialog.test.tsx` and e2e `api-keys.spec.ts` pass
-- [x] T9 Workflow in the Acme GitHub mirror: test `repos.test.ts` "writes the Cartogra check workflow only for GitHub repos" passes
+- [x] T9 Workflow in the Halcyon GitHub mirror: test `repos.test.ts` "writes the Cartogra check workflow only for GitHub repos" passes
 - [x] T11 ADR-0033 and docs: the links resolve
 
 ## Scenarios
@@ -63,13 +63,13 @@ Plan: [plan.md](./plan.md)
 - [x] AC-6 Retry on 429 and 5xx, 3 tries
 - [x] AC-7 The tag release updates the Marketplace repo, tags, and Release
 - [x] AC-8 The dialog shows the snippet for a ci:check key
-- [x] AC-9 The Acme GitHub mirror repos have the workflow
+- [x] AC-9 The Halcyon GitHub mirror repos have the workflow
 - [x] AC-11 A mirror pull request that removes a response field fails (manual)
 
 ## Verification
 - [x] `cd ci-extensions/github-action && node --test` passes
 - [x] `./gradlew build` passes
 - [x] `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` passes
-- [x] `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes
+- [x] `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes
 - [x] `cd frontend && pnpm test:e2e` passes
 - [ ] `actionlint .github/workflows/ci.yml .github/workflows/action-release.yml` passes

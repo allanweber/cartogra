@@ -8,11 +8,11 @@
 
 ## Context
 
-ADR-0013 defers guest demo access to Phase 5. Phase 5 task 5.4 says "Enforce guest read-only mode for the Acme tenant and sandbox isolation for authenticated demo users" but does not specify the enforcement mechanism. Three viable shapes:
+ADR-0013 defers guest demo access to Phase 5. Phase 5 task 5.4 says "Enforce guest read-only mode for the Halcyon tenant and sandbox isolation for authenticated demo users" but does not specify the enforcement mechanism. Three viable shapes:
 
 | Mechanism | Description | Cost |
 |-----------|-------------|------|
-| **(a) Special JWT role** | Gateway issues a short-lived JWT with `roles=["guest"]` and `tid=<acme-tenant-id>`. All existing `@PreAuthorize` checks on mutating endpoints require `member` or `admin`, so guest tokens are read-only by virtue of failing every write authorisation. | Zero new auth code path. Requires one audit pass to confirm every write across backend services is guarded. |
+| **(a) Special JWT role** | Gateway issues a short-lived JWT with `roles=["guest"]` and `tid=<halcyon-tenant-id>`. All existing `@PreAuthorize` checks on mutating endpoints require `member` or `admin`, so guest tokens are read-only by virtue of failing every write authorisation. | Zero new auth code path. Requires one audit pass to confirm every write across backend services is guarded. |
 | **(b) Anonymous path with header injection** | Gateway accepts unauthenticated requests for a curated set of public read routes, injects synthetic `X-Tenant-Id` + `X-Roles: guest`. | New unauthenticated branch in gateway security config; one wrong route exposes write surface. |
 | **(c) Per-route ACL** | A new `route_acls` table; gateway consults it per request. | New table + caching + admin UI. Heavy for a guest-mode-only feature. |
 
@@ -26,9 +26,9 @@ The audit identified this as **dead-end 12** in the phase 1–5 review.
 
 Implementation shape:
 
-1. **Gateway** issues a guest JWT with payload `{ "sub": "guest-<random-uuid>", "tid": "<acme-tenant-id>", "roles": ["guest"], "exp": <now + 60 min> }`. The endpoint that mints it (`POST /auth/guest`) is rate-limited stricter than other `/auth/*` endpoints and requires no credentials.
+1. **Gateway** issues a guest JWT with payload `{ "sub": "guest-<random-uuid>", "tid": "<halcyon-tenant-id>", "roles": ["guest"], "exp": <now + 60 min> }`. The endpoint that mints it (`POST /auth/guest`) is rate-limited stricter than other `/auth/*` endpoints and requires no credentials.
 2. **Backend services** (registry, topology, contract, intelligence) extend their existing `@EnableMethodSecurity` configuration so every mutating use case carries `@PreAuthorize("hasAnyRole('MEMBER','ADMIN')")`. Read-only endpoints either carry `hasAnyRole('VIEWER','MEMBER','ADMIN','GUEST')` or have no explicit role check (already covered by the JWT-required gateway filter).
-3. **Acme tenant data isolation**: the guest JWT carries `tid=<acme-tenant-id>` and the existing tenant-injection filter (task 1.23) already strips client-supplied `X-Tenant-Id`. Tenant boundary enforcement is therefore reused; nothing new.
+3. **Halcyon tenant data isolation**: the guest JWT carries `tid=<halcyon-tenant-id>` and the existing tenant-injection filter (task 1.23) already strips client-supplied `X-Tenant-Id`. Tenant boundary enforcement is therefore reused; nothing new.
 4. **Sandbox isolation** for authenticated demo users (the second half of 5.4) is a separate concern handled by a per-tenant sandbox flag on `tenants` table or a dedicated demo-tenant pool — outside the scope of this ADR.
 
 Rationale:
@@ -42,7 +42,7 @@ The 5.4 acceptance criteria therefore become:
 - `POST /auth/guest` mints a guest JWT (gateway).
 - Every mutating endpoint in registry, topology, contract, intelligence carries `@PreAuthorize` requiring at least `MEMBER`.
 - A guest token cannot write — proven by an integration test that mints a guest JWT and asserts 403 on every documented write path.
-- A guest token can read Acme tenant data — proven by a happy-path Playwright test (task 5.20).
+- A guest token can read Halcyon tenant data — proven by a happy-path Playwright test (task 5.20).
 
 ---
 
@@ -73,7 +73,7 @@ Delivered in Phase 4, not Phase 5. Changes to the shape above:
 ### Negative / Trade-offs
 
 - Requires a code audit across all backend services confirming every write is guarded. This is real work, but it is work that should have been done anyway per CLAUDE.md's RBAC rule. The audit is folded into task 5.4's done-definition.
-- Guest tokens are bearer tokens — if leaked, an attacker can read Acme tenant data until expiry. Acceptable: Acme demo tenant is by definition public-curated data.
+- Guest tokens are bearer tokens — if leaked, an attacker can read Halcyon tenant data until expiry. Acceptable: Halcyon demo tenant is by definition public-curated data.
 
 ### Neutral
 

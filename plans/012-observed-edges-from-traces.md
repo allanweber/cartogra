@@ -31,7 +31,7 @@ Phase 3 aims to stop the catalog relying on manual upkeep. 3.1 turns OTel spans 
 | D9 | Unknown names | Upsert `unresolved_span_services` (one row per tenant + lower(name): first/last seen, seen_count). Only `service.name` and `peer.service` names are recorded; never `server.address` hosts/IPs | review later, no noise |
 | D10 | Freshness | New `dependencies.last_seen_at` (null for declared); update only if more than 1 min old | 3.3 drift needs it |
 | D11 | Impact calcs | Blast radius / SPOF / cycles keep counting observed edges; no code change, documented in ADR | matches reality |
-| D12 | Roadmap reshuffle | 4.3 Acme seed → **3.2**; 3.2/3.3/3.4 → 3.3/3.4/3.5; Phase 4 renumbers (4.4→4.3 …). New §2 DoD rule: "every feature that needs data extends the Acme seed and says so in its roadmap item". New 3.2 replaces `seed/graph-perf-seed.sql` and sends its observed-edge spans through the collector. Issues retitled | seed usable for the rest of the roadmap |
+| D12 | Roadmap reshuffle | 4.3 Halcyon seed → **3.2**; 3.2/3.3/3.4 → 3.3/3.4/3.5; Phase 4 renumbers (4.4→4.3 …). New §2 DoD rule: "every feature that needs data extends the Halcyon seed and says so in its roadmap item". New 3.2 replaces `seed/graph-perf-seed.sql` and sends its observed-edge spans through the collector. Issues retitled | seed usable for the rest of the roadmap |
 | D13 | Manual feed | No throwaway script in 3.1; the new 3.2 seed covers it | |
 
 ## Implementation steps
@@ -39,7 +39,7 @@ Phase 3 aims to stop the catalog relying on manual upkeep. 3.1 turns OTel spans 
 ### Step 0 — Housekeeping (before code)
 1. ~~Save plan to `plans/` + make it a rule (skill, CLAUDE.md, memory).~~ Done 2026-10-07.
 2. **Edit `docs/roadmap.md`:**
-   - Phase 3 list: new 3.2 = Acme Fintech seed. Its text is moved from 4.3 and extended with: replaces `seed/graph-perf-seed.sql`; observed edges/drift fed via collector spans.
+   - Phase 3 list: new 3.2 = Halcyon Pay seed. Its text is moved from 4.3 and extended with: replaces `seed/graph-perf-seed.sql`; observed edges/drift fed via collector spans.
    - Renumber the rest of Phase 3 and all of Phase 4, plus cross-references (e.g. "3.3 orphan risk", "2.5" refs stay).
    - 3.1 text: ADR-0028 → ADR-0029. Guest-mode item: ADR-0029 → ADR-0030.
    - §2 DoD: add the seed rule.
@@ -52,7 +52,7 @@ Phase 3 aims to stop the catalog relying on manual upkeep. 3.1 turns OTel spans 
    - **Phase 5:** new **5.9 — Trusted OTLP intake.** A gateway OTLP/HTTP endpoint `POST /v1/otlp/traces`, authenticated by `X-Cartogra-Api-Key` with a new scope `spans:write`. The gateway overwrites `cartogra.tenant.id` from the key and forwards to the collector. Once it exists, the collector stops accepting unauthenticated external traffic. Depends on 5.5. Appended rather than inserted, so 5.6–5.8 keep their numbers.
    - Update `docs/architecture/topology-performance.md:37`'s reference to the old seed file only if 3.2 has landed (no; leave it and note in 3.2).
 3. **GitHub issues** (`gh issue edit`):
-   - #127 → title `[3.2] Acme Fintech seed`, body updated, label `phase-4`→`phase-3`.
+   - #127 → title `[3.2] Halcyon Pay seed`, body updated, label `phase-4`→`phase-3`.
    - #121 → `[3.3] Drift detection`; #122 → `[3.4] …`; #123 → `[3.5] …`.
    - Phase 4: #128 → `[4.3] Guest read-only mode`; #129 stays `[4.5]`, body notes it depends on 4.4.
    - **Create** (labels `user-story` + phase + service): `[3.6] Unresolved span services` (phase-3, topology, frontend), `[3.7] Messaging and DB observed edges` (phase-3, topology), `[7.9] Cartogra emits its own CLIENT spans` (phase-7), `[4.4] Collector in the deployable compose` (phase-4), `[5.9] Trusted OTLP intake` (phase-5, gateway). Each body follows the existing issue template (roadmap §, text, DoD checklist).
@@ -175,6 +175,6 @@ Phase 3 aims to stop the catalog relying on manual upkeep. 3.1 turns OTel spans 
 - Messaging and DB edges → **3.7**.
 - Drift detection → **3.3**; UI/API for `unresolved_span_services` → **3.6**.
 - Authenticated OTLP intake / trusted tenant stamping → **5.9**.
-- Continuous traffic generator + Acme seed → **3.2**.
+- Continuous traffic generator + Halcyon seed → **3.2**.
 - Collector in `docker-compose.yml` → **4.4**.
 - Commits / PR only when you say so.

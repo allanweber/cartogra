@@ -76,7 +76,7 @@ Wrapped in the shared `EventEnvelope` with `eventType = "spec.discovered"`, `ent
 > - **Versions** that discovery stores have `source = discovery` and link to their `discovered_specs` row. The
 >   actor of the audit is the system actor.
 
-> **Amended 2026-11-11.** The original key `(tenant_id, file_path, content_sha256)` collided across repositories that keep the spec at the same path (every Acme repo has `openapi.yaml`), and the payload carried no way to map a file to a service. Added `repository_full_name` to the key and `service_id` to the payload (roadmap 5.8).
+> **Amended 2026-11-11.** The original key `(tenant_id, file_path, content_sha256)` collided across repositories that keep the spec at the same path (every Halcyon repo has `openapi.yaml`), and the payload carried no way to map a file to a service. Added `repository_full_name` to the key and `service_id` to the payload (roadmap 5.8).
 
 Rationale:
 

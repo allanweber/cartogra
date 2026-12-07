@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 class SpecDiscovererTest {
 
     private static final ScmRepository REPO =
-            new ScmRepository("1", "payments", "acme/payments", "main", false, null, null);
+            new ScmRepository("1", "payments", "halcyon/payments", "main", false, null, null);
     private static final ScmConnectionConfig CONFIG =
             new ScmConnectionConfig(UUID.randomUUID(), UUID.randomUUID(), "github", Map.of());
     private static final List<String> ORDER = List.of("custom/openapi.yaml", "openapi.yaml", "openapi.json");
@@ -46,18 +46,18 @@ class SpecDiscovererTest {
 
     @Test
     void givesTheFirstHitInProbeOrderAndStopsProbing() {
-        when(provider.getFileContents(CONFIG, "acme/payments", "openapi.yaml")).thenReturn(Optional.of("openapi: 3.0.0"));
+        when(provider.getFileContents(CONFIG, "halcyon/payments", "openapi.yaml")).thenReturn(Optional.of("openapi: 3.0.0"));
 
         Optional<SpecFile> spec = discoverer.discover(provider, CONFIG, REPO, ORDER);
 
         assertThat(spec).contains(new SpecFile("openapi.yaml", "openapi: 3.0.0"));
-        verify(provider, never()).getFileContents(CONFIG, "acme/payments", "openapi.json");
+        verify(provider, never()).getFileContents(CONFIG, "halcyon/payments", "openapi.json");
     }
 
     @Test
     void aCustomPathWinsOverADefault() {
-        when(provider.getFileContents(CONFIG, "acme/payments", "custom/openapi.yaml")).thenReturn(Optional.of("custom"));
-        lenient().when(provider.getFileContents(CONFIG, "acme/payments", "openapi.yaml")).thenReturn(Optional.of("default"));
+        when(provider.getFileContents(CONFIG, "halcyon/payments", "custom/openapi.yaml")).thenReturn(Optional.of("custom"));
+        lenient().when(provider.getFileContents(CONFIG, "halcyon/payments", "openapi.yaml")).thenReturn(Optional.of("default"));
 
         assertThat(discoverer.discover(provider, CONFIG, REPO, ORDER)).map(SpecFile::filePath)
                 .contains("custom/openapi.yaml");
@@ -71,7 +71,7 @@ class SpecDiscovererTest {
 
     @Test
     void aBlankFileIsSkippedAndCounted() {
-        when(provider.getFileContents(CONFIG, "acme/payments", "openapi.yaml")).thenReturn(Optional.of("  \n"));
+        when(provider.getFileContents(CONFIG, "halcyon/payments", "openapi.yaml")).thenReturn(Optional.of("  \n"));
 
         assertThat(discoverer.discover(provider, CONFIG, REPO, ORDER)).isEmpty();
         assertThat(meters.counter(SpecDiscoverer.SKIPPED_COUNTER, "reason", "empty").count()).isEqualTo(1.0);
@@ -80,7 +80,7 @@ class SpecDiscovererTest {
     @Test
     void aFileOverTheSizeCapIsSkippedAndCounted() {
         String big = "a".repeat(SpecDiscoverer.MAX_SPEC_BYTES + 1);
-        when(provider.getFileContents(CONFIG, "acme/payments", "openapi.yaml")).thenReturn(Optional.of(big));
+        when(provider.getFileContents(CONFIG, "halcyon/payments", "openapi.yaml")).thenReturn(Optional.of(big));
 
         assertThat(discoverer.discover(provider, CONFIG, REPO, ORDER)).isEmpty();
         assertThat(meters.counter(SpecDiscoverer.SKIPPED_COUNTER, "reason", "too_large").count()).isEqualTo(1.0);
@@ -89,16 +89,16 @@ class SpecDiscovererTest {
     @Test
     void aFileAtTheSizeCapIsAccepted() {
         String max = "a".repeat(SpecDiscoverer.MAX_SPEC_BYTES);
-        when(provider.getFileContents(CONFIG, "acme/payments", "openapi.yaml")).thenReturn(Optional.of(max));
+        when(provider.getFileContents(CONFIG, "halcyon/payments", "openapi.yaml")).thenReturn(Optional.of(max));
 
         assertThat(discoverer.discover(provider, CONFIG, REPO, ORDER)).isPresent();
     }
 
     @Test
     void aFetchErrorIsTheSameAsNoFile() {
-        when(provider.getFileContents(CONFIG, "acme/payments", "custom/openapi.yaml"))
+        when(provider.getFileContents(CONFIG, "halcyon/payments", "custom/openapi.yaml"))
                 .thenThrow(new RuntimeException("boom"));
-        when(provider.getFileContents(eq(CONFIG), eq("acme/payments"), eq("openapi.yaml")))
+        when(provider.getFileContents(eq(CONFIG), eq("halcyon/payments"), eq("openapi.yaml")))
                 .thenReturn(Optional.of("openapi: 3.0.0"));
 
         assertThat(discoverer.discover(provider, CONFIG, REPO, ORDER)).map(SpecFile::filePath).contains("openapi.yaml");

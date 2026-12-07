@@ -11,7 +11,7 @@ Facts that were found:
 - `topology.dependencies`: one row per `(tenant, source, target, dependency_type, protocol)` live, `id` random UUID, soft delete by `deleted_at`. Declared and observed are separate rows.
 - Edge writes: `DependencyService.create/update/delete/declareObservedPair/removeDeclaredPair`, `ObservedDependencyService.upsertEdges` (insert, or a refresh throttled to 1 min), and the `GraphNodeService.handleDeleted` cascade. No expiry job.
 - Contract has no inbox table. Its idempotency comes from upserts (`JdbcServiceProjectionRepository`).
-- Acme: 43 declared edges, 12 http edges into `ledger-service`.
+- Halcyon: 43 declared edges, 12 http edges into `ledger-service`.
 - A 5.3 worktree is open. It also edits `local-test.sh` and the contract UI, so expect merge conflicts.
 
 ## Decisions
@@ -69,7 +69,7 @@ Facts that were found:
 21. `src/routes/_authenticated/contracts.$contractId.tsx`: render `<ContractConsumers>` below the Versions card in the left column.
 
 ### seed, k3d, docs
-22. `seed/acme-fintech/src/verify.ts`: add a `verifyConsumers` check (the `ledger-service` contract lists 12 consumers) and call it from `verify()`.
+22. `seed/halcyon-pay/src/verify.ts`: add a `verifyConsumers` check (the `ledger-service` contract lists 12 consumers) and call it from `verify()`.
 23. `infra/helm/local-test.sh`: add `step "Check 5.4 contract consumers"` (see Tests).
 24. Docs:
     - `docs/architecture/kafka-topics.md`: the topic is live, and fix the stale `ServiceDeletedConsumer` name and the "Topology 0 topics" entry.
@@ -87,7 +87,7 @@ Facts that were found:
 - [ ] `GET /v1/contracts/{id}/consumers` lists each consumer service one time, with merged types and protocols. It includes http and grpc edges and leaves out kafka/db-only consumers, deleted services, and self edges. It returns 404 for a contract that is not live and gives a paged envelope that matches the OpenAPI file.
 - [ ] One tenant's edges never show in another tenant's consumers (RLS + query).
 - [ ] The contract detail page shows the Consumers card with count, links, badges, empty state, loading skeleton, and an error alert with the traceId.
-- [ ] Acme: the `ledger-service` contract lists 12 consumers.
+- [ ] Halcyon: the `ledger-service` contract lists 12 consumers.
 - [ ] The docs and the roadmap are updated as listed in step 24.
 
 ## Tests

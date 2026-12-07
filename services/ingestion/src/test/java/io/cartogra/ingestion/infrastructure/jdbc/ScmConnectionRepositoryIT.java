@@ -88,7 +88,7 @@ class ScmConnectionRepositoryIT {
         String plaintextWebhookSecret = "whsec_also-very-secret";
         ScmConnectionRequest req = new ScmConnectionRequest(
                 "github",
-                "{\"org\":\"acme\",\"token\":\"%s\",\"webhookSecret\":\"%s\"}"
+                "{\"org\":\"halcyon\",\"token\":\"%s\",\"webhookSecret\":\"%s\"}"
                         .formatted(plaintextToken, plaintextWebhookSecret),
                 null, null, true);
 
@@ -101,7 +101,7 @@ class ScmConnectionRepositoryIT {
         assertThat(rawConfig).doesNotContain(plaintextToken);
         assertThat(rawConfig).doesNotContain(plaintextWebhookSecret);
         // Non-secret keys stay in plaintext (JSONB::text renders with a space after the colon).
-        assertThat(rawConfig).contains("\"org\": \"acme\"");
+        assertThat(rawConfig).contains("\"org\": \"halcyon\"");
     }
 
     @Test
@@ -110,11 +110,11 @@ class ScmConnectionRepositoryIT {
         lenient().when(planLimitClient.fetchLimits(tenantId)).thenReturn(Optional.empty());
 
         ScmConnection created = service.create(tenantId, Actor.ANONYMOUS, new ScmConnectionRequest(
-                "github", "{\"org\":\"acme\",\"token\":\"ghp_original\"}", null, null, null));
+                "github", "{\"org\":\"halcyon\",\"token\":\"ghp_original\"}", null, null, null));
 
         String rotatedToken = "ghp_rotated-value-67890";
         service.update(tenantId, Actor.ANONYMOUS, created.id(), new ScmConnectionRequest(
-                null, "{\"org\":\"acme\",\"token\":\"%s\"}".formatted(rotatedToken), null, null, null));
+                null, "{\"org\":\"halcyon\",\"token\":\"%s\"}".formatted(rotatedToken), null, null, null));
 
         String rawConfig = jdbc.queryForObject(
                 "SELECT config::text FROM scm_connections WHERE id = :id",

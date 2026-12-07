@@ -506,7 +506,7 @@ No new Playwright spec. A browser cannot intercept a backend-to-provider call. C
 - [ ] AC-11: Contract sends email directly to Resend in Compose and Helm.
 - [ ] AC-12: `./gradlew build` passes.
 - [ ] AC-13: `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` passes.
-- [ ] AC-14: `cd seed/acme-fintech && pnpm typecheck && pnpm test` passes.
+- [ ] AC-14: `cd seed/halcyon-pay && pnpm typecheck && pnpm test` passes.
 - [ ] AC-15: `cd frontend && pnpm test:e2e` passes with no new spec for this story.
 - [ ] AC-16: `/code-review` finds no open correctness finding.
 - [ ] AC-17: `/security-review` finds no open finding above informational, or the PR records an accepted risk with its compensating control.
@@ -520,7 +520,7 @@ No new Playwright spec. A browser cannot intercept a backend-to-provider call. C
 - No test from unsaved form values.
 - No history beyond the latest 50 attempts.
 - No changes to the in-app NotificationBell risk notifications.
-- No changes to the Acme seed. The issue marks its Acme test as n/a.
+- No changes to the Halcyon seed. The issue marks its Halcyon test as n/a.
 
 ## Notes
 - `services/contract/CONTEXT.md` already has the resolved terms `Notification Rule` and `Delivery Attempt`.
