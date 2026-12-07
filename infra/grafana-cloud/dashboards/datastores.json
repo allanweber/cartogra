@@ -176,7 +176,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (topic) (kafka_partition_current_offset_ratio - kafka_partition_oldest_offset_ratio) * on (topic) group_right (group by (topic, group) (kafka_consumer_group_lag_sum_ratio) or label_replace(group by (topic) (kafka_topic_partitions) unless on (topic) kafka_consumer_group_lag_sum_ratio, \"group\", \"(none)\", \"\", \"\"))",
+          "expr": "sum by (topic) (kafka_partition_current_offset_ratio - kafka_partition_oldest_offset_ratio) * on (topic) group_right () (group by (topic, group) (kafka_consumer_group_lag_sum_ratio) or label_replace(group by (topic) (kafka_topic_partitions) unless on (topic) kafka_consumer_group_lag_sum_ratio, \"group\", \"(none)\", \"\", \"\"))",
           "instant": true,
           "range": false,
           "format": "table",
@@ -187,7 +187,7 @@
         },
         {
           "refId": "B",
-          "expr": "max by (topic) (kafka_topic_partitions) * on (topic) group_right (group by (topic, group) (kafka_consumer_group_lag_sum_ratio) or label_replace(group by (topic) (kafka_topic_partitions) unless on (topic) kafka_consumer_group_lag_sum_ratio, \"group\", \"(none)\", \"\", \"\"))",
+          "expr": "max by (topic) (kafka_topic_partitions) * on (topic) group_right () (group by (topic, group) (kafka_consumer_group_lag_sum_ratio) or label_replace(group by (topic) (kafka_topic_partitions) unless on (topic) kafka_consumer_group_lag_sum_ratio, \"group\", \"(none)\", \"\", \"\"))",
           "instant": true,
           "range": false,
           "format": "table",
@@ -198,7 +198,7 @@
         },
         {
           "refId": "C",
-          "expr": "(max by (group) (kafka_consumer_group_members) * on (group) group_right group by (topic, group) (kafka_consumer_group_lag_sum_ratio))",
+          "expr": "(max by (group) (kafka_consumer_group_members) * on (group) group_right () group by (topic, group) (kafka_consumer_group_lag_sum_ratio))",
           "instant": true,
           "range": false,
           "format": "table",
@@ -231,7 +231,7 @@
         },
         {
           "refId": "F",
-          "expr": "((max by (group) (kafka_consumer_group_members) * on (group) group_right group by (topic, group) (kafka_consumer_group_lag_sum_ratio)) == 0) * 0 + 2 or (sum by (topic, group) (kafka_consumer_group_lag_sum_ratio) > 1000 and sum by (topic, group) (delta(kafka_consumer_group_lag_sum_ratio[15m])) > 0) * 0 + 1 or sum by (topic, group) (kafka_consumer_group_lag_sum_ratio) * 0 or label_replace(group by (topic) (kafka_topic_partitions) unless on (topic) kafka_consumer_group_lag_sum_ratio, \"group\", \"(none)\", \"\", \"\") * 0 + 3",
+          "expr": "((max by (group) (kafka_consumer_group_members) * on (group) group_right () group by (topic, group) (kafka_consumer_group_lag_sum_ratio)) == 0) * 0 + 2 or (sum by (topic, group) (kafka_consumer_group_lag_sum_ratio) > 1000 and sum by (topic, group) (delta(kafka_consumer_group_lag_sum_ratio[15m])) > 0) * 0 + 1 or sum by (topic, group) (kafka_consumer_group_lag_sum_ratio) * 0 or label_replace(group by (topic) (kafka_topic_partitions) unless on (topic) kafka_consumer_group_lag_sum_ratio, \"group\", \"(none)\", \"\", \"\") * 0 + 3",
           "instant": true,
           "range": false,
           "format": "table",
