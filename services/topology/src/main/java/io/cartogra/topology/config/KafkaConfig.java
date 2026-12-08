@@ -24,6 +24,8 @@ import java.util.Map;
 @Configuration
 public class KafkaConfig {
 
+    private static final String OTEL_SPAN_WORKER_ID = "otelSpanWorker";
+
     /**
      * Dedicated string-valued producer for dead-letter publishing — see registry's
      * KafkaConfig for the full rationale (raw JSON republish, not re-encoded).
@@ -53,7 +55,14 @@ public class KafkaConfig {
     }
 
     @Bean
-    public ContainerCustomizer<Object, Object, ConcurrentMessageListenerContainer<Object, Object>> listenerObservationCustomizer() {
-        return DestinationNameListenerObservationConvention.customizer();
+    public ContainerCustomizer<Object, Object, ConcurrentMessageListenerContainer<Object, Object>> listenerObservationCustomizer(
+            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers) {
+        var destinationNames = DestinationNameListenerObservationConvention.customizer(bootstrapServers);
+        return container -> {
+            destinationNames.configure(container);
+            if (OTEL_SPAN_WORKER_ID.equals(container.getListenerId())) {
+                container.getContainerProperties().setObservationEnabled(false);
+            }
+        };
     }
 }

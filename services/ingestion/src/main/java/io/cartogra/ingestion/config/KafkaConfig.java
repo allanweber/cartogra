@@ -43,7 +43,8 @@ public class KafkaConfig {
     }
 
     @Bean
-    public ContainerCustomizer<Object, Object, ConcurrentMessageListenerContainer<Object, Object>> listenerObservationCustomizer() {
-        return DestinationNameListenerObservationConvention.customizer();
+    public ContainerCustomizer<Object, Object, ConcurrentMessageListenerContainer<Object, Object>> listenerObservationCustomizer(
+            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers) {
+        return DestinationNameListenerObservationConvention.customizer(bootstrapServers);
     }
 }
