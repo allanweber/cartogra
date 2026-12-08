@@ -9,6 +9,7 @@ import io.cartogra.topology.domain.exception.UnattributedSpanBatchException.Quar
 import io.cartogra.topology.infrastructure.kafka.DependencyEventPublisher;
 import io.cartogra.topology.infrastructure.scheduled.DependencyGraphViewRefreshScheduler;
 import io.cartogra.topology.repository.DependencyRepository;
+import io.cartogra.topology.repository.EdgePair;
 import io.cartogra.topology.repository.GraphNodeRepository;
 import io.cartogra.topology.repository.MessagingEndpoint;
 import io.cartogra.topology.repository.ObservedUpsert;
@@ -28,6 +29,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -149,6 +151,7 @@ public class ObservedDependencyService {
         flushPending(tenantId, pendingClients, pendingServers, now);
         joinMessaging(tenantId, messagingEndpoints, names, edges, now);
         upsertEdges(tenantId, edges, now);
+        retireKafkaTwins(tenantId, edges);
         unresolvedSpanServiceService.record(tenantId, unknownNames, now);
     }
 
@@ -277,10 +280,44 @@ public class ObservedDependencyService {
                         continue;
                     }
                     count("cartogra.spans.messaging_matched");
-                    addEdge(edges, sourceId, targetId, DependencyProtocol.KAFKA);
+                    addEdge(edges, sourceId, targetId, DependencyProtocol.TOPIC);
                 }
             }
         }
+    }
+
+    /**
+     * A topic edge replaces the observed kafka edge of the same pair, which the topic join made before plan 042.
+     * Declared edges do not change. This is a temporary cleanup: remove it when no tenant has such an edge
+     * (roadmap item 8.12).
+     */
+    private void retireKafkaTwins(UUID tenantId, Set<EdgeKey> edges) {
+        List<EdgePair> topicPairs = edges.stream()
+                .filter(edge -> edge.protocol() == DependencyProtocol.TOPIC)
+                .map(edge -> new EdgePair(edge.source(), edge.target()))
+                .toList();
+        if (topicPairs.isEmpty()) {
+            return;
+        }
+        List<Dependency> removed =
+                dependencyRepository.softDeleteObservedPairs(tenantId, topicPairs, DependencyProtocol.KAFKA);
+        if (removed.isEmpty()) {
+            return;
+        }
+        eventPublisher.removed(removed);
+        removed.forEach(edge -> auditObserved(tenantId, edge.sourceServiceId(), edge.targetServiceId(),
+                edge.protocol(), "removed", Map.of("replacedBy", DependencyProtocol.TOPIC.toDbValue())));
+        graphViewRefreshScheduler.markDirty();
+    }
+
+    /** The entity id comes from the pair and the protocol, so each observed edge keeps one audit history. */
+    private void auditObserved(UUID tenantId, UUID sourceId, UUID targetId, DependencyProtocol protocol,
+                               String action, Map<String, Object> extra) {
+        Map<String, Object> details = new LinkedHashMap<>(extra);
+        details.put("protocol", protocol.toDbValue());
+        auditRecorder.record(tenantId, AuditKind.DEPENDENCY,
+                UuidV5.fromNames(tenantId.toString(), sourceId.toString(), targetId.toString(), protocol.toDbValue()),
+                action, Actor.SYSTEM, sourceId, targetId, details);
     }
 
     private void matchedFallback(Set<EdgeKey> edges, @Nullable UUID sourceId, @Nullable UUID targetId,
@@ -338,11 +375,7 @@ public class ObservedDependencyService {
             UpsertOutcome outcome = upsert.outcome();
             if (outcome == UpsertOutcome.INSERTED && upsert.edge() != null) {
                 eventPublisher.live(upsert.edge());
-                auditRecorder.record(tenantId, AuditKind.DEPENDENCY,
-                        UuidV5.fromNames(tenantId.toString(), edge.source().toString(), edge.target().toString(),
-                                edge.protocol().toDbValue()),
-                        "observed", Actor.SYSTEM, edge.source(), edge.target(),
-                        Map.of("protocol", edge.protocol().toDbValue()));
+                auditObserved(tenantId, edge.source(), edge.target(), edge.protocol(), "observed", Map.of());
             }
             if (outcome != UpsertOutcome.UNCHANGED) {
                 touched = true;

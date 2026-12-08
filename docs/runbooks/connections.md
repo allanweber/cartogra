@@ -356,7 +356,7 @@ Cartogra makes an observed edge from these spans (ADR-0029, plan 041):
 | `http` / `grpc` | CLIENT | `server.address`, or `peer.service` |
 | `db` | CLIENT | `db.system`, then `peer.service`, `server.address`, or `db.namespace` |
 | `kafka` to the broker | PRODUCER or CONSUMER | `messaging.system = kafka`, `server.address` |
-| `kafka` producer to consumer | PRODUCER and CONSUMER | `messaging.system = kafka`, `messaging.destination.name` |
+| `topic` producer to consumer | PRODUCER and CONSUMER | `messaging.system = kafka`, `messaging.destination.name` |
 
 The name of the service that sends the span is `service.name`. It must be the name of a service in the catalog.
 

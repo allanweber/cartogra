@@ -15,6 +15,7 @@ import { zoom, zoomIdentity, type D3ZoomEvent, type ZoomBehavior } from 'd3-zoom
 import { useEffect, useMemo, useRef } from 'react'
 
 import { useReducedMotion } from '#/hooks/useReducedMotion'
+import { edgeStyle } from '#/lib/edge-styles'
 import { normalizeHealth } from '#/lib/registry-types'
 
 import type { DriftType, Graph, GraphEdge, GraphNode } from '#/lib/topology-types'
@@ -24,6 +25,42 @@ export interface SimNode extends SimulationNodeDatum, GraphNode {}
 interface SimLink extends SimulationLinkDatum<SimNode> {
   protocol: GraphEdge['protocol']
   metadata: GraphEdge['metadata']
+  offset: number
+}
+
+const PARALLEL_EDGE_GAP = 6
+
+// Edges between the same two services (either direction) get separate lanes, so a topic edge
+// and a direct edge of the same pair do not draw on top of each other.
+export function laneOffsets(edges: Pick<GraphEdge, 'source' | 'target'>[]): number[] {
+  const pairOf = (edge: Pick<GraphEdge, 'source' | 'target'>) =>
+    edge.source < edge.target ? `${edge.source}|${edge.target}` : `${edge.target}|${edge.source}`
+  const counts = new Map<string, number>()
+  edges.forEach((edge) => counts.set(pairOf(edge), (counts.get(pairOf(edge)) ?? 0) + 1))
+  const seen = new Map<string, number>()
+  return edges.map((edge) => {
+    const pair = pairOf(edge)
+    const index = seen.get(pair) ?? 0
+    seen.set(pair, index + 1)
+    return (index - ((counts.get(pair) ?? 1) - 1) / 2) * PARALLEL_EDGE_GAP
+  })
+}
+
+// Moves a line sideways by its offset. The side comes from the ordered pair of ids, so an edge
+// a→b and an edge b→a move in opposite screen directions only when their offsets differ.
+function laneShift(link: SimLink): { dx: number; dy: number } {
+  if (link.offset === 0) return { dx: 0, dy: 0 }
+  const source = link.source as SimNode
+  const target = link.target as SimNode
+  const [from, to] = source.serviceId < target.serviceId ? [source, target] : [target, source]
+  const vx = (to.x ?? 0) - (from.x ?? 0)
+  const vy = (to.y ?? 0) - (from.y ?? 0)
+  const length = Math.hypot(vx, vy) || 1
+  return { dx: (-vy / length) * link.offset, dy: (vx / length) * link.offset }
+}
+
+function linkKey(source: string, target: string, protocol: GraphEdge['protocol']): string {
+  return `${source}>${target}>${protocol}`
 }
 
 const healthColor = scaleOrdinal<string, string>()
@@ -139,11 +176,6 @@ export function isSpof(serviceId: string, spofServiceIds: Set<string> | null): b
   return spofServiceIds?.has(serviceId) ?? false
 }
 
-const DRIFT_STROKE: Record<DriftType, string> = {
-  UNDECLARED: 'var(--warning)',
-  MISSING: 'var(--info)',
-}
-
 export function DependencyGraph({
   graph,
   selectedServiceId,
@@ -190,7 +222,7 @@ export function DependencyGraph({
   const structureKey = useMemo(() => {
     const nodeIds = graph.nodes.map((node) => node.serviceId).sort().join(',')
     const edgeIds = graph.edges
-      .map((edge) => `${edge.source}>${edge.target}`)
+      .map((edge) => linkKey(edge.source, edge.target, edge.protocol))
       .sort()
       .join(',')
     return `${nodeIds}|${edgeIds}`
@@ -265,9 +297,15 @@ export function DependencyGraph({
 
     const nodes: SimNode[] = graph.nodes.map((node) => ({ ...node }))
     const nodesById = new Map(nodes.map((node) => [node.serviceId, node]))
-    const links: SimLink[] = graph.edges
-      .filter((edge) => nodesById.has(edge.source) && nodesById.has(edge.target))
-      .map((edge) => ({ source: edge.source, target: edge.target, protocol: edge.protocol, metadata: edge.metadata }))
+    const drawable = graph.edges.filter((edge) => nodesById.has(edge.source) && nodesById.has(edge.target))
+    const offsets = laneOffsets(drawable)
+    const links: SimLink[] = drawable.map((edge, index) => ({
+      source: edge.source,
+      target: edge.target,
+      protocol: edge.protocol,
+      metadata: edge.metadata,
+      offset: offsets[index],
+    }))
 
     const svg = select(svgEl)
     svg.selectAll('*').remove()
@@ -404,12 +442,15 @@ export function DependencyGraph({
     zoomBehaviorRef.current = zoomBehavior
 
     function renderTick() {
-      linkSelection
-        .selectAll<SVGLineElement, SimLink>('line')
-        .attr('x1', (link) => (link.source as SimNode).x ?? 0)
-        .attr('y1', (link) => (link.source as SimNode).y ?? 0)
-        .attr('x2', (link) => (link.target as SimNode).x ?? 0)
-        .attr('y2', (link) => (link.target as SimNode).y ?? 0)
+      linkSelection.each(function (link) {
+        const { dx, dy } = laneShift(link)
+        select(this)
+          .selectAll<SVGLineElement, SimLink>('line')
+          .attr('x1', ((link.source as SimNode).x ?? 0) + dx)
+          .attr('y1', ((link.source as SimNode).y ?? 0) + dy)
+          .attr('x2', ((link.target as SimNode).x ?? 0) + dx)
+          .attr('y2', ((link.target as SimNode).y ?? 0) + dy)
+      })
       nodeSelection.attr('transform', (node) => `translate(${node.x ?? 0},${node.y ?? 0})`)
     }
 
@@ -500,11 +541,10 @@ export function DependencyGraph({
     })
     applyNodeAppearance(nodeSelection)
 
-    const latestEdgeByKey = new Map(graph.edges.map((edge) => [`${edge.source}>${edge.target}`, edge]))
+    const latestEdgeByKey = new Map(graph.edges.map((edge) => [linkKey(edge.source, edge.target, edge.protocol), edge]))
     svg.selectAll<SVGGElement, SimLink>('.graph-link').each(function (link) {
-      const latest = latestEdgeByKey.get(`${endpointId(link.source)}>${endpointId(link.target)}`)
+      const latest = latestEdgeByKey.get(linkKey(endpointId(link.source), endpointId(link.target), link.protocol))
       if (!latest) return
-      link.protocol = latest.protocol
       link.metadata = latest.metadata
     })
     svg
@@ -574,9 +614,10 @@ export function DependencyGraph({
         const key = `${endpointId(link.source)}>${endpointId(link.target)}`
         const drift = driftEdges?.get(key)
         const emphasised = key === highlightedDriftKey
+        const style = edgeStyle(link.protocol, drift)
         select(this)
-          .attr('stroke', drift ? DRIFT_STROKE[drift] : 'var(--border)')
-          .attr('stroke-dasharray', drift === 'MISSING' ? '6 4' : null)
+          .attr('stroke', style.stroke)
+          .attr('stroke-dasharray', style.dash)
           .attr('stroke-width', emphasised ? 4 : drift ? 2.5 : 1.5)
       })
   }, [driftEdges, highlightedDriftKey, graph])

@@ -244,6 +244,21 @@ class DriftControllerIT {
     }
 
     @Test
+    void observedTopicEdgeSatisfiesADeclaredKafkaEdgeOlderThanTheGrace() {
+        UUID tenant = UUID.randomUUID();
+        UUID registry = node(tenant, "registry");
+        UUID topology = node(tenant, "topology");
+        edge(tenant, registry, topology, DependencyType.DECLARED, DependencyProtocol.KAFKA,
+                Instant.now().minus(java.time.Duration.ofDays(8)));
+        edge(tenant, registry, topology, DependencyType.OBSERVED, DependencyProtocol.TOPIC, Instant.now());
+
+        driftService.sweep(tenant, Instant.now());
+
+        assertThat(activeDrift(tenant, registry, topology, DriftType.MISSING)).isEmpty();
+        assertThat(driftRepository.findAllActive(tenant)).isEmpty();
+    }
+
+    @Test
     void dismissedDriftIsNotRaisedAgainBySubsequentSweeps() throws Exception {
         UUID tenant = UUID.randomUUID();
         UUID driftId = seedUndeclared(tenant, node(tenant, "a"), node(tenant, "b"));

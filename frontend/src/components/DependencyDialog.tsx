@@ -13,11 +13,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#
 import { Textarea } from '#/components/ui/textarea'
 import { useDebounce } from '#/hooks/useDebounce'
 import { ApiError, apiFetch } from '#/lib/api'
+import { PROTOCOL_LABEL } from '#/lib/edge-styles'
 
 import type { PageResult, RegistryService } from '#/lib/registry-types'
 import type { DependencyDirectionEntry, DependencyProtocol, DependencyResponse } from '#/lib/topology-types'
 
-const PROTOCOLS: DependencyProtocol[] = ['HTTP', 'GRPC', 'KAFKA', 'DB']
+const PROTOCOLS: DependencyProtocol[] = ['HTTP', 'GRPC', 'KAFKA', 'DB', 'TOPIC']
 
 interface DependencyDialogProps {
   serviceId: string
@@ -255,7 +256,7 @@ export function DependencyDialog({ serviceId, open, onOpenChange, edit }: Depend
                 <SelectContent>
                   {PROTOCOLS.map((value) => (
                     <SelectItem key={value} value={value}>
-                      {value}
+                      {PROTOCOL_LABEL[value]}
                     </SelectItem>
                   ))}
                 </SelectContent>

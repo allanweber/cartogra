@@ -140,6 +140,19 @@ class DependencyEventConsumerIT extends AbstractContractIT {
     }
 
     @Test
+    void anObservedTopicEdgeDoesNotAddItsSourceToTheConsumers() {
+        UUID http1 = UUID.randomUUID();
+        UUID topicOnly = UUID.randomUUID();
+        send("dependency.observed", edge(http1, producer, "observed", "http"));
+        send("dependency.observed", edge(topicOnly, producer, "observed", "topic"));
+        sendMarker();
+
+        JsonNode page = consumers();
+        assertThat(page.get("total").asInt()).isEqualTo(1);
+        assertThat(page.get("items").get(0).get("serviceId").stringValue()).isEqualTo(http1.toString());
+    }
+
+    @Test
     void anotherTenantsEdgesNeverShow() {
         UUID otherTenant = UUID.randomUUID();
         InboundEdge edge = edge(UUID.randomUUID(), producer, "declared", "http");

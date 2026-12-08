@@ -292,14 +292,68 @@ class OtelSpanWorkerIT {
 
         send("messaging-endpoint.json", messagingVars("checkout", 4, "orders.paid", "kafka"));
         Awaitility.await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(300))
-                .until(() -> edgeExists(checkout, payments, DependencyProtocol.KAFKA));
+                .until(() -> edgeExists(checkout, payments, DependencyProtocol.TOPIC));
 
         send("messaging-endpoint.json", messagingVars("notifications", 5, "orders.paid", "kafka"));
         Awaitility.await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(300))
-                .until(() -> edgeExists(checkout, notifications, DependencyProtocol.KAFKA));
+                .until(() -> edgeExists(checkout, notifications, DependencyProtocol.TOPIC));
 
-        assertThat(edgeExists(payments, notifications, DependencyProtocol.KAFKA)).isFalse();
+        assertThat(edgeExists(payments, notifications, DependencyProtocol.TOPIC)).isFalse();
+        assertThat(edgeExists(checkout, payments, DependencyProtocol.KAFKA)).isFalse();
+        assertThat(edgeExists(checkout, notifications, DependencyProtocol.KAFKA)).isFalse();
         assertThat(count("pending_span_links")).isEqualTo(3);
+    }
+
+    private void seedObserved(UUID source, UUID target, DependencyType type, DependencyProtocol protocol) {
+        java.time.Instant now = java.time.Instant.now();
+        dependencyRepository.save(new io.cartogra.topology.domain.Dependency(UUID.randomUUID(), tenant, source,
+                target, type, protocol, null, now, now, null));
+    }
+
+    private long removedEvents() {
+        Long n = jdbc.queryForObject("""
+                SELECT count(*) FROM outbox WHERE tenant_id = :t AND payload LIKE '%"dependency.removed"%'
+                """, new MapSqlParameterSource("t", tenant), Long.class);
+        return n == null ? 0 : n;
+    }
+
+    private boolean deleted(UUID source, UUID target, String type, String protocol) {
+        Long n = jdbc.queryForObject("""
+                SELECT count(*) FROM dependencies WHERE tenant_id = :t AND source_service_id = :s
+                  AND target_service_id = :d AND dependency_type = :type AND protocol = :p AND deleted_at IS NOT NULL
+                """, new MapSqlParameterSource("t", tenant).addValue("s", source).addValue("d", target)
+                .addValue("type", type).addValue("p", protocol), Long.class);
+        return n != null && n > 0;
+    }
+
+    @Test
+    void topicJoinRemovesTheOldObservedKafkaTwinOnceAndKeepsOtherEdges() throws Exception {
+        UUID gateway = addNode("gateway");
+        UUID registry = addNode("registry");
+        UUID kafka = addNode("kafka");
+        seedObserved(gateway, registry, DependencyType.OBSERVED, DependencyProtocol.KAFKA);
+        seedObserved(gateway, kafka, DependencyType.OBSERVED, DependencyProtocol.KAFKA);
+        seedObserved(gateway, registry, DependencyType.DECLARED, DependencyProtocol.KAFKA);
+
+        send("messaging-endpoint.json", messagingVars("gateway", 4, "cartogra.platform.audit.recorded", "kafka"));
+        send("messaging-endpoint.json", messagingVars("registry", 5, "cartogra.platform.audit.recorded", "kafka"));
+        Awaitility.await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(300))
+                .until(() -> edgeExists(gateway, registry, DependencyProtocol.TOPIC));
+
+        assertThat(deleted(gateway, registry, "observed", "kafka")).isTrue();
+        assertThat(removedEvents()).isEqualTo(1);
+        assertThat(edgeExists(gateway, kafka, DependencyProtocol.KAFKA)).isTrue();
+        assertThat(deleted(gateway, kafka, "observed", "kafka")).isFalse();
+        assertThat(deleted(gateway, registry, "declared", "kafka")).isFalse();
+        assertThat(dependencyRepository.findByEdgeIdentity(tenant, gateway, registry, DependencyType.DECLARED,
+                DependencyProtocol.KAFKA)).isPresent();
+
+        send("messaging-endpoint.json", messagingVars("gateway", 4, "cartogra.platform.audit.recorded", "kafka"));
+        send("messaging-endpoint.json", messagingVars("registry", 5, "cartogra.platform.audit.recorded", "kafka"));
+        send("client-peer-service.json", vars(newId(16), newId(8), "checkout", "payments"));
+        awaitEdge(checkout, payments);
+
+        assertThat(removedEvents()).isEqualTo(1);
     }
 
     @Test

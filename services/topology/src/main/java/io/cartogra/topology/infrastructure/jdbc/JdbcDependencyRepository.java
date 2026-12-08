@@ -5,6 +5,7 @@ import io.cartogra.topology.domain.DependencyProtocol;
 import io.cartogra.topology.domain.DependencyType;
 import io.cartogra.topology.repository.DependencyFilter;
 import io.cartogra.topology.repository.DependencyRepository;
+import io.cartogra.topology.repository.EdgePair;
 import io.cartogra.topology.repository.EdgePairStat;
 import io.cartogra.topology.repository.ObservedUpsert;
 import io.cartogra.topology.repository.UpsertOutcome;
@@ -17,6 +18,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -295,6 +297,27 @@ public class JdbcDependencyRepository implements DependencyRepository {
                 .addValue("tenantId", tenantId)
                 .addValue("sourceServiceId", sourceServiceId)
                 .addValue("targetServiceId", targetServiceId), DEPENDENCY_MAPPER);
+    }
+
+    @Override
+    public List<Dependency> softDeleteObservedPairs(UUID tenantId, Collection<EdgePair> pairs,
+            DependencyProtocol protocol) {
+        if (pairs.isEmpty()) {
+            return List.of();
+        }
+        String sql = """
+                UPDATE dependencies d SET deleted_at = now(), updated_at = now()
+                FROM unnest(CAST(:sources AS uuid[]), CAST(:targets AS uuid[])) AS p(source_id, target_id)
+                WHERE d.tenant_id = :tenantId AND d.source_service_id = p.source_id
+                  AND d.target_service_id = p.target_id AND d.dependency_type = 'observed'
+                  AND d.protocol = :protocol AND d.deleted_at IS NULL
+                RETURNING d.*
+                """;
+        return jdbc.query(sql, new MapSqlParameterSource()
+                .addValue("tenantId", tenantId)
+                .addValue("sources", pairs.stream().map(EdgePair::sourceServiceId).toArray(UUID[]::new))
+                .addValue("targets", pairs.stream().map(EdgePair::targetServiceId).toArray(UUID[]::new))
+                .addValue("protocol", protocol.toDbValue()), DEPENDENCY_MAPPER);
     }
 
     private static final RowMapper<Dependency> DEPENDENCY_MAPPER = (rs, _) -> mapDependency(rs);
