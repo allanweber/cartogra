@@ -7,8 +7,8 @@ import { z } from 'zod'
 import { AppLayout } from '#/components/AppLayout'
 import { CycleBadge } from '#/components/CycleBadge'
 import { DependencyGraph } from '#/components/DependencyGraph'
-import { DriftLegend } from '#/components/DriftLegend'
 import { DriftTab, driftKey } from '#/components/DriftTab'
+import { GraphLegend } from '#/components/GraphLegend'
 import { InspectorPanel } from '#/components/InspectorPanel'
 import { SpofBadge } from '#/components/SpofBadge'
 import { UnresolvedSpanServices } from '#/components/UnresolvedSpanServices'
@@ -302,7 +302,9 @@ function GraphPage() {
           </SelectContent>
         </Select>
 
-        {driftEdges.size > 0 && <DriftLegend />}
+        {graph && graph.edges.length > 0 && (
+          <GraphLegend hasTopic={graph.edges.some((e) => e.protocol === 'TOPIC')} hasDrift={driftEdges.size > 0} />
+        )}
 
         <CycleBadge cycles={cycles} nodesById={badgeNodesById} truncated={cyclesData?.truncated} />
         <SpofBadge

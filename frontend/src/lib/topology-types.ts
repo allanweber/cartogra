@@ -2,7 +2,7 @@ import type { PageResult, ServiceHealthStatus, ServiceTierValue } from '#/lib/re
 
 export type DependencyType = 'DECLARED' | 'OBSERVED'
 export type EdgeMode = DependencyType | 'ALL' | 'DRIFT'
-export type DependencyProtocol = 'HTTP' | 'GRPC' | 'KAFKA' | 'DB'
+export type DependencyProtocol = 'HTTP' | 'GRPC' | 'KAFKA' | 'DB' | 'TOPIC'
 
 export interface GraphNode {
   serviceId: string

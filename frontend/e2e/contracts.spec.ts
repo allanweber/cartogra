@@ -124,7 +124,11 @@ test('a breaking version shows its badge, its filter and its rule hits', async (
 
 // Edges are declared through the gateway; topology's outbox relay and contract's projection then put the consumer
 // on the contract page. Each step polls, because the event path is asynchronous (relay tick + Kafka).
+// The relay runs every 30 s (TOPOLOGY_OUTBOX_RELAY_INTERVAL), so each wait must be longer than one tick.
+const RELAY_WAIT = 45_000
+
 test('contract consumers follow topology edges', async ({ page }) => {
+  test.setTimeout(150_000)
   const producerName = uniqueName('producer')
   const consumerName = uniqueName('consumer')
 
@@ -158,7 +162,7 @@ test('contract consumers follow topology edges', async ({ page }) => {
     await page.goto(`/contracts/${contractId}`)
     await page.getByRole('button', { name: 'Skip setup' }).click({ timeout: 5_000 })
     await expect(consumers.getByRole('link', { name: new RegExp(consumerName) })).toBeVisible({ timeout: 2_000 })
-  }).toPass({ timeout: 30_000 })
+  }).toPass({ timeout: RELAY_WAIT })
   await expect(consumers.getByText('declared')).toBeVisible()
   await expect(consumers.getByText('http')).toBeVisible()
 
@@ -172,5 +176,5 @@ test('contract consumers follow topology edges', async ({ page }) => {
     await page.goto(`/contracts/${contractId}`)
     await page.getByRole('button', { name: 'Skip setup' }).click({ timeout: 5_000 })
     await expect(page.getByText('No services depend on this one.')).toBeVisible({ timeout: 2_000 })
-  }).toPass({ timeout: 30_000 })
+  }).toPass({ timeout: RELAY_WAIT })
 })
