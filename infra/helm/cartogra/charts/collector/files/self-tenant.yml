@@ -1,6 +1,6 @@
 # Self-tenant copy (plan 040, BR-3, BR-4). The chart loads this file only when selfTenant.enabled is true,
 # after the other config files. It adds one traces pipeline. The other pipelines do not change, so the
-# Grafana Cloud pipeline still gets all spans.
+# Grafana Cloud pipeline still gets all spans, except the DB spans (plan 041, BR-11).
 # Cartogra's own spans go to the OTLP intake of the gateway, into the Cartogra tenant. The observed edges of
 # Cartogra then come from its real calls.
 # The key is the file cartogra-spans-key of the Secret collector (scope spans:write). It is not an environment variable.
