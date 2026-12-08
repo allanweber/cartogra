@@ -809,20 +809,24 @@ sign-up.
     | `topology` | `registry` | HTTP | `RegistryMembershipClient` |
     | `contract` | `registry` | HTTP | `RegistryNameClient` |
     | `ingestion` | `registry` | HTTP | `RegistryPlanLimitClient` |
-    | `gateway` | `topology` | Kafka | `cartogra.observability.spans` |
-    | `registry` | `topology` | Kafka | `cartogra.registry.service.changed` |
-    | `registry` | `contract` | Kafka | `cartogra.registry.service.changed` |
-    | `ingestion` | `registry` | Kafka | `cartogra.ingestion.service.changed`, `cartogra.ingestion.ownership.resolved` |
-    | `ingestion` | `contract` | Kafka | `cartogra.ingestion.spec.discovered` |
-    | `topology` | `contract` | Kafka | `cartogra.topology.dependency.changed` (outbox) |
-    | `topology` | `registry` | Kafka | `cartogra.platform.audit.recorded` |
-    | `contract` | `registry` | Kafka | `cartogra.platform.audit.recorded` |
+    | `gateway` | `topology` | Topic (async) | `cartogra.observability.spans` |
+    | `registry` | `topology` | Topic (async) | `cartogra.registry.service.changed` |
+    | `registry` | `contract` | Topic (async) | `cartogra.registry.service.changed` |
+    | `ingestion` | `registry` | Topic (async) | `cartogra.ingestion.service.changed`, `cartogra.ingestion.ownership.resolved` |
+    | `ingestion` | `contract` | Topic (async) | `cartogra.ingestion.spec.discovered` |
+    | `topology` | `contract` | Topic (async) | `cartogra.topology.dependency.changed` (outbox) |
+    | `topology` | `registry` | Topic (async) | `cartogra.platform.audit.recorded` |
+    | `contract` | `registry` | Topic (async) | `cartogra.platform.audit.recorded` |
     | `gateway` | `postgres` | DB | schema `gateway` |
     | `registry` | `postgres` | DB | schema `registry` |
     | `topology` | `postgres` | DB | schema `topology` |
     | `contract` | `postgres` | DB | schema `contract` |
     | `ingestion` | `postgres` | DB | schema `ingestion` |
     | `gateway` | `valkey` | DB | rate limits and sessions |
+
+    A Kafka topic edge uses the protocol "Topic (async)", not "Kafka". It is not in the blast radius, SPOF, or cycles,
+    because the producer does not fail when the consumer stops (plan 042). If a declared topic edge still has the protocol
+    "Kafka", remove it and add it again with "Topic (async)".
 
     If the code adds or removes a call, change this table and the declared dependency in the same change.
 
