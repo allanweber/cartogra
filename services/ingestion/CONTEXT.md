@@ -40,7 +40,7 @@ Ingestion is Cartogra's bridge between the external world (SCM providers, Kubern
 ## Core Responsibilities
 
 1. **SCM sync** — on receiving a Sync Command, start a Sync Job, list repositories via the appropriate Provider, detect tech stack, emit `service.discovered` per repo, emit `ownership.resolved` per CODEOWNERS result
-2. **Kubernetes watch** — continuously watch namespaces labeled `cartogra.io/tenant-id=<UUID>`; the label only opts in, and must equal the tenant that owns the cluster (mismatch → skipped). The tenant written is always the cluster's; emit `service.discovered` on Service ADD/MODIFY and `service.removed` on DELETE; derive health from Endpoints; after each full resync emit `service.resynced` with the set of present Services (no set when a list call fails)
+2. **Kubernetes watch** — continuously watch namespaces labeled `cartogra.io/tenant-id=<UUID>`; the label only opts in, and must equal the tenant that owns the cluster (mismatch → skipped). The tenant written is always the cluster's; emit `service.discovered` on Service ADD/MODIFY and `service.removed` on DELETE; derive health from Endpoints; skip headless Services (`spec.clusterIP: None`, for example `kafka-headless`): they are DNS names of a StatefulSet, not services, so the resync leaves them out of the present set and the next resync removes them (plan 041); after each full resync emit `service.resynced` with the set of present Services (no set when a list call fails)
 3. **Sync Job tracking** — persist lifecycle state; idempotency guard (drop command if a RUNNING job exists for the same connection)
 4. **Stale job reaper** — periodic task that marks RUNNING jobs older than 30 min as FAILED
 5. **Result notification** — emit `sync.completed` after every job (success or failure)
