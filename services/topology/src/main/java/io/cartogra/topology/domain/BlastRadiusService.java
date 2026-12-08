@@ -102,6 +102,9 @@ public class BlastRadiusService {
 
         Map<UUID, Set<BlastRadiusConnection>> via = new HashMap<>();
         for (GraphEdge edge : graphViewRepository.findByServiceIds(tenantId, new HashSet<>(depthById.keySet()), null)) {
+            if (!edge.protocol().propagatesFailure()) {
+                continue;
+            }
             UUID from = direction == BlastRadiusDirection.UPSTREAM ? edge.sourceServiceId() : edge.targetServiceId();
             UUID to = direction == BlastRadiusDirection.UPSTREAM ? edge.targetServiceId() : edge.sourceServiceId();
             Integer fromDepth = depthById.get(from);

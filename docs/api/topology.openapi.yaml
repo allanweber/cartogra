@@ -586,7 +586,7 @@ components:
 
     DependencyProtocol:
       type: string
-      enum: [HTTP, GRPC, KAFKA, DB]
+      enum: [HTTP, GRPC, KAFKA, DB, TOPIC]
 
     # ── Dependency ────────────────────────────────────────────────────────────
 

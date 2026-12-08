@@ -212,6 +212,21 @@ class DependencyControllerIT {
     }
 
     @Test
+    void postDependency_topicProtocol_returns201WithTopicProtocol() throws Exception {
+        UUID tenantId = UUID.randomUUID();
+        UUID source = seedNode(tenantId);
+        UUID target = seedNode(tenantId);
+        String body = """
+                {"sourceServiceId":"%s","targetServiceId":"%s","protocol":"TOPIC"}
+                """.formatted(source, target);
+
+        HttpResponse<String> resp = send("POST", "", tenantId, UUID.randomUUID(), "ADMIN", body);
+
+        assertThat(resp.statusCode()).isEqualTo(201);
+        assertThat(objectMapper.readTree(resp.body()).get("data").get("protocol").stringValue()).isEqualTo("TOPIC");
+    }
+
+    @Test
     void postDependency_plainMemberWireMockGrants_returns201() throws Exception {
         UUID tenantId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();

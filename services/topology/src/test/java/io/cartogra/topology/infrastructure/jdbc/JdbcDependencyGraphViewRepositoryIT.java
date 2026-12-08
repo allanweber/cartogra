@@ -343,4 +343,53 @@ class JdbcDependencyGraphViewRepositoryIT extends AbstractTopologyIT {
 
         assertThat(graphViewRepository.findFanIn(tenantId, 1, 10)).isEmpty();
     }
+
+    @Test
+    void blastRadiusSkipsTopicEdgesInBothDirections() {
+        UUID tenantId = UUID.randomUUID();
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        saveDependency(tenantId, a, b, DependencyType.OBSERVED, DependencyProtocol.TOPIC);
+        saveDependency(tenantId, c, a, DependencyType.OBSERVED, DependencyProtocol.TOPIC);
+        graphViewRepository.refresh();
+
+        assertThat(graphViewRepository.findBlastRadius(tenantId, a, BlastRadiusDirection.UPSTREAM, 6)).isEmpty();
+        assertThat(graphViewRepository.findBlastRadius(tenantId, a, BlastRadiusDirection.DOWNSTREAM, 6)).isEmpty();
+        assertThat(graphViewRepository.findBlastRadius(tenantId, b, BlastRadiusDirection.DOWNSTREAM, 6)).isEmpty();
+    }
+
+    @Test
+    void blastRadiusStillFollowsOtherProtocolsNextToATopicEdge() {
+        UUID tenantId = UUID.randomUUID();
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        saveDependency(tenantId, a, b, DependencyType.OBSERVED, DependencyProtocol.TOPIC);
+        saveDependency(tenantId, a, c, DependencyType.OBSERVED, DependencyProtocol.HTTP);
+        graphViewRepository.refresh();
+
+        assertThat(graphViewRepository.findBlastRadius(tenantId, a, BlastRadiusDirection.UPSTREAM, 6))
+                .extracting(BlastRadiusRow::serviceId).containsExactly(c);
+    }
+
+    @Test
+    void fanInAndCyclesSkipTopicEdges() {
+        UUID tenantId = UUID.randomUUID();
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        saveDependency(tenantId, a, b, DependencyType.OBSERVED, DependencyProtocol.TOPIC);
+        saveDependency(tenantId, b, a, DependencyType.OBSERVED, DependencyProtocol.TOPIC);
+        saveDependency(tenantId, a, target, DependencyType.OBSERVED, DependencyProtocol.TOPIC);
+        saveDependency(tenantId, b, target, DependencyType.OBSERVED, DependencyProtocol.TOPIC);
+        saveDependency(tenantId, c, target, DependencyType.OBSERVED, DependencyProtocol.HTTP);
+        graphViewRepository.refresh();
+
+        assertThat(graphViewRepository.findCycles(tenantId, null, 8, 100)).isEmpty();
+        assertThat(graphViewRepository.findFanIn(tenantId, 2, 10)).isEmpty();
+        assertThat(graphViewRepository.findFanIn(tenantId, 1, 10))
+                .extracting(r -> r.serviceId()).containsExactly(target);
+    }
 }

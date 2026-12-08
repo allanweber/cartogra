@@ -5,6 +5,7 @@ import io.cartogra.topology.domain.DependencyProtocol;
 import io.cartogra.topology.domain.DependencyType;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -65,4 +66,10 @@ public interface DependencyRepository {
 
     /** Soft-deletes every live declared edge of the pair, whatever its protocol. Returns the removed edges. */
     List<Dependency> softDeleteDeclaredPair(UUID tenantId, UUID sourceServiceId, UUID targetServiceId);
+
+    /**
+     * Soft-deletes, in one statement, the live observed edges of {@code protocol} for each of the pairs.
+     * Declared edges do not change. Returns the removed edges.
+     */
+    List<Dependency> softDeleteObservedPairs(UUID tenantId, Collection<EdgePair> pairs, DependencyProtocol protocol);
 }

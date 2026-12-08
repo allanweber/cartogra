@@ -1,5 +1,8 @@
 package io.cartogra.topology.domain;
 
+import io.cartogra.common.audit.ActorKind;
+import io.cartogra.common.audit.AuditEvent;
+import io.cartogra.common.event.UuidV5;
 import org.mockito.invocation.InvocationOnMock;
 import io.cartogra.topology.repository.ObservedUpsert;
 import io.cartogra.topology.infrastructure.kafka.DependencyEventPublisher;
@@ -9,6 +12,7 @@ import io.cartogra.topology.domain.exception.UnattributedSpanBatchException.Quar
 import io.cartogra.topology.infrastructure.scheduled.DependencyGraphViewRefreshScheduler;
 import io.cartogra.topology.repository.DependencyRepository;
 import io.cartogra.topology.repository.GraphNodeRepository;
+import io.cartogra.topology.repository.EdgePair;
 import io.cartogra.topology.repository.MessagingEndpoint;
 import io.cartogra.topology.repository.PendingSpanLink;
 import io.cartogra.topology.repository.PendingSpanLinkRepository;
@@ -25,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +66,7 @@ class ObservedDependencyServiceTest {
     @Mock SpanIntakeStatsRepository intakeStatsRepository;
 
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    private final List<AuditEvent> audits = new ArrayList<>();
     private ObservedDependencyService service;
 
     @BeforeEach
@@ -68,7 +74,7 @@ class ObservedDependencyServiceTest {
         service = new ObservedDependencyService(graphNodeRepository, dependencyRepository,
                 pendingSpanLinkRepository, unresolvedSpanServiceService, refreshScheduler,
                 new SpanLinkProperties(Duration.ofHours(24), Duration.ofMinutes(1), 1000, Duration.ofHours(24)), meters,
-                new EdgeAuditRecorder(_ -> { }, graphNodeRepository), eventPublisher,
+                new EdgeAuditRecorder(audits::add, graphNodeRepository), eventPublisher,
                 intakeStatsRepository);
     }
 
@@ -591,9 +597,9 @@ class ObservedDependencyServiceTest {
         verify(pendingSpanLinkRepository).joinMessagingEndpoints(eq(TENANT),
                 eq(Set.of(new MessagingEndpoint("orders", SpanKind.PRODUCER, "payments"))), any());
         verify(dependencyRepository).upsertObserved(eq(TENANT), eq(PAYMENTS), eq(NOTIFICATIONS),
-                eq(DependencyProtocol.KAFKA), any());
+                eq(DependencyProtocol.TOPIC), any());
         verify(dependencyRepository).upsertObserved(eq(TENANT), eq(PAYMENTS), eq(CHECKOUT),
-                eq(DependencyProtocol.KAFKA), any());
+                eq(DependencyProtocol.TOPIC), any());
     }
 
     @Test
@@ -620,7 +626,7 @@ class ObservedDependencyServiceTest {
         service.ingest(TENANT, List.of(messaging("notifications", SpanKind.CONSUMER, "orders")));
 
         verify(dependencyRepository).upsertObserved(eq(TENANT), eq(CHECKOUT), eq(NOTIFICATIONS),
-                eq(DependencyProtocol.KAFKA), any());
+                eq(DependencyProtocol.TOPIC), any());
         verify(dependencyRepository, times(1)).upsertObserved(any(), any(), any(), any(), any());
     }
 
@@ -636,6 +642,62 @@ class ObservedDependencyServiceTest {
 
         verify(dependencyRepository, never()).upsertObserved(any(), any(), any(), any(), any());
         assertThat(counter("cartogra.spans.skipped", "reason", "self")).isEqualTo(1);
+    }
+
+    @Test
+    void topicJoinRemovesTheObservedKafkaTwinAndWritesRemovedEvent() {
+        knownNodes();
+        when(dependencyRepository.upsertObserved(any(), any(), any(), any(), any()))
+                .thenAnswer(ObservedDependencyServiceTest::inserted);
+        when(pendingSpanLinkRepository.joinMessagingEndpoints(eq(TENANT), any(), any())).thenReturn(Set.of(
+                new MessagingEndpoint("orders", SpanKind.PRODUCER, "checkout"),
+                new MessagingEndpoint("orders", SpanKind.CONSUMER, "payments")));
+        Dependency twin = new Dependency(UUID.randomUUID(), TENANT, CHECKOUT, PAYMENTS, DependencyType.OBSERVED,
+                DependencyProtocol.KAFKA, null, Instant.now(), Instant.now(), Instant.now());
+        when(dependencyRepository.softDeleteObservedPairs(eq(TENANT), anyCollection(), eq(DependencyProtocol.KAFKA)))
+                .thenReturn(List.of(twin));
+
+        service.ingest(TENANT, List.of(messaging("payments", SpanKind.CONSUMER, "orders")));
+
+        verify(dependencyRepository).softDeleteObservedPairs(TENANT,
+                List.of(new EdgePair(CHECKOUT, PAYMENTS)), DependencyProtocol.KAFKA);
+        verify(eventPublisher).removed(List.of(twin));
+        verify(dependencyRepository).upsertObserved(eq(TENANT), eq(CHECKOUT), eq(PAYMENTS),
+                eq(DependencyProtocol.TOPIC), any());
+        verify(dependencyRepository, never()).softDelete(any(), any());
+        verify(dependencyRepository, never()).softDeleteDeclaredPair(any(), any(), any());
+        AuditEvent removedAudit = audits.stream().filter(a -> a.action().equals("removed")).findFirst().orElseThrow();
+        assertThat(removedAudit.entityId()).isEqualTo(UuidV5.fromNames(TENANT.toString(), CHECKOUT.toString(),
+                PAYMENTS.toString(), "kafka"));
+        assertThat(removedAudit.actorKind()).isEqualTo(ActorKind.SYSTEM);
+        assertThat(removedAudit.payload()).containsEntry("protocol", "kafka").containsEntry("replacedBy", "topic");
+    }
+
+    @Test
+    void topicJoinWithoutKafkaTwinWritesNoRemovedEvent() {
+        knownNodes();
+        when(dependencyRepository.upsertObserved(any(), any(), any(), any(), any()))
+                .thenAnswer(ObservedDependencyServiceTest::inserted);
+        when(pendingSpanLinkRepository.joinMessagingEndpoints(eq(TENANT), any(), any())).thenReturn(Set.of(
+                new MessagingEndpoint("orders", SpanKind.PRODUCER, "checkout"),
+                new MessagingEndpoint("orders", SpanKind.CONSUMER, "payments")));
+        when(dependencyRepository.softDeleteObservedPairs(eq(TENANT), anyCollection(), eq(DependencyProtocol.KAFKA)))
+                .thenReturn(List.of());
+
+        service.ingest(TENANT, List.of(messaging("payments", SpanKind.CONSUMER, "orders")));
+
+        verify(eventPublisher, never()).removed(anyCollection());
+    }
+
+    @Test
+    void batchWithoutMessagingSpansDoesNotLookForKafkaTwins() {
+        knownNodes();
+        when(dependencyRepository.upsertObserved(any(), any(), any(), any(), any()))
+                .thenAnswer(ObservedDependencyServiceTest::inserted);
+
+        service.ingest(TENANT, List.of(client("checkout", "c1", "payments", null)));
+
+        verify(dependencyRepository, never()).softDeleteObservedPairs(any(), anyCollection(), any());
     }
 
     private static ObservedUpsert inserted(InvocationOnMock inv) {

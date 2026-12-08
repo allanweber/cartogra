@@ -191,7 +191,7 @@ class BlastRadiusServiceTest {
     }
 
     @Test
-    void connectionsComeOnlyFromThePreviousHopInTraversalDirection() {
+    void connectionsComeOnlyFromThePreviousHopInTraversalDirectionAndSkipTopicEdges() {
         stubLiveNode();
         UUID b = UUID.randomUUID();
         UUID c = UUID.randomUUID();
@@ -203,6 +203,7 @@ class BlastRadiusServiceTest {
                 edge(b, serviceId, DependencyType.DECLARED, DependencyProtocol.HTTP),
                 edge(c, b, DependencyType.DECLARED, DependencyProtocol.GRPC),
                 edge(c, serviceId, DependencyType.DECLARED, DependencyProtocol.DB),
+                edge(b, serviceId, DependencyType.OBSERVED, DependencyProtocol.TOPIC),
                 edge(serviceId, b, DependencyType.DECLARED, DependencyProtocol.HTTP)));
 
         BlastRadius result = service.compute(tenantId, serviceId, BlastRadiusDirection.DOWNSTREAM, null);
