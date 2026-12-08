@@ -9,6 +9,9 @@ import io.cartogra.topology.infrastructure.otel.OtlpSpanParser.TenantSpans;
 import io.cartogra.topology.infrastructure.otel.OtlpTraceRequest;
 import io.cartogra.web.tenant.TenantContext;
 import io.cartogra.web.tenant.TenantDb;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.TraceFlags;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -50,14 +53,28 @@ public class OtelSpanWorker {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Keeps the trace id for the logs but clears the sampled flag, so the work of this worker
+     * exports no spans and does not feed the span intake again.
+     */
+    private static Context unsampled(Context extracted) {
+        SpanContext parent = Span.fromContext(extracted).getSpanContext();
+        if (!parent.isValid()) {
+            return extracted;
+        }
+        SpanContext unsampled = SpanContext.createFromRemoteParent(parent.getTraceId(), parent.getSpanId(),
+                TraceFlags.getDefault(), parent.getTraceState());
+        return extracted.with(Span.wrap(unsampled));
+    }
+
     @KafkaListener(
             id = "otelSpanWorker",
             topics = SpanLinkConfig.SPANS_TOPIC,
             groupId = "${spring.kafka.consumer.group-id}"
     )
     public void consume(ConsumerRecord<String, String> record, Acknowledgment ack) {
-        Context ctx = W3CTraceContextPropagator.getInstance().extract(
-                Context.current(), record.headers(), GraphNodeEventConsumer.HEADERS_GETTER);
+        Context ctx = unsampled(W3CTraceContextPropagator.getInstance().extract(
+                Context.current(), record.headers(), GraphNodeEventConsumer.HEADERS_GETTER));
 
         try (Scope _ = ctx.makeCurrent()) {
             OtlpTraceRequest request = objectMapper.readValue(record.value(), OtlpTraceRequest.class);

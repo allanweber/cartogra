@@ -83,6 +83,13 @@ processors:
     metrics:
       metric:
         - not IsMatch(name, "^(container_.*|machine_.*|k8s[.]pod[.]phase|k8s[.]container[.]restarts|k8s[.]container[.]ready|k8s[.]node[.]condition_.*|postgresql[.](backends|connection[.]max|db_size|commits|rollbacks|deadlocks)|kafka[.](brokers|topic[.]partitions|partition[.](current_offset|oldest_offset)|consumer_group[.](lag_sum|members))|redis[.](memory[.](used|peak)|maxmemory|clients[.]connected|keys[.]evicted|uptime))$$")
+  # BR-11 (plan 041): the JDBC and Valkey spans stay out of Grafana Cloud, so they do not use the free trace quota.
+  # The traces pipeline of self-tenant.yml keeps them: they give the observed db edges.
+  filter/no-db-spans:
+    error_mode: ignore
+    traces:
+      span:
+        - attributes["db.system"] != nil
   # Grafana Cloud keeps most resource attributes in target_info only. Copy the names that the dashboards
   # group by into the data points.
   transform/k8s-labels:
@@ -106,7 +113,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, transform/redact, batch]
+      processors: [memory_limiter, filter/no-db-spans, transform/redact, batch]
       exporters: [otlphttp/grafana-cloud]
     metrics:
       receivers: [otlp]

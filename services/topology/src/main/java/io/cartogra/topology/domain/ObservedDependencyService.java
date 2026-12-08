@@ -36,6 +36,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 @Service
@@ -136,7 +138,10 @@ public class ObservedDependencyService {
                 }
                 case SERVER -> handleServer(tenantId, span, ownId, names, edges, pendingClients, pendingServers,
                         resolvedClientSpans);
-                case PRODUCER, CONSUMER -> collectMessagingEndpoint(span, messagingEndpoints);
+                case PRODUCER, CONSUMER -> {
+                    addBrokerEdge(span, ownId, names, edges);
+                    collectMessagingEndpoint(span, messagingEndpoints);
+                }
             }
         }
 
@@ -151,8 +156,8 @@ public class ObservedDependencyService {
                               Set<EdgeKey> edges, List<SpanObservation> pendingClients,
                               List<SpanObservation> pendingServers, List<String> unknownNames,
                               Set<SpanRef> resolvedClientSpans) {
-        String targetName = client.peerName() != null ? client.peerName() : client.peerHost();
-        UUID targetId = targetName != null ? names.resolve(targetName) : null;
+        UUID targetId = client.peerName() != null ? names.resolve(client.peerName())
+                : client.peerHost() != null ? names.resolveHost(client.peerHost()) : null;
         if (targetId != null) {
             resolvedClientSpans.add(new SpanRef(client.traceId(), client.spanId()));
             addEdge(edges, sourceId, targetId, client.protocol());
@@ -207,9 +212,11 @@ public class ObservedDependencyService {
 
     /** A DB never emits a SERVER span, so an unmatched DB is dropped instead of parked or recorded. */
     private void handleDb(SpanObservation client, UUID sourceId, NameResolver names, Set<EdgeKey> edges) {
-        UUID targetId = Stream.of(client.peerName(), client.dbName(), client.peerHost())
-                .filter(Objects::nonNull)
-                .map(names::resolve)
+        UUID targetId = Stream.<Supplier<UUID>>of(
+                        () -> client.peerName() != null ? names.resolve(client.peerName()) : null,
+                        () -> client.peerHost() != null ? names.resolveHost(client.peerHost()) : null,
+                        () -> client.dbName() != null ? names.resolve(client.dbName()) : null)
+                .map(Supplier::get)
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
@@ -218,6 +225,19 @@ public class ObservedDependencyService {
             return;
         }
         addEdge(edges, sourceId, targetId, DependencyProtocol.DB);
+    }
+
+    /** A Kafka client gets an edge to its broker. An unresolved broker is dropped, not parked or recorded. */
+    private void addBrokerEdge(SpanObservation span, UUID sourceId, NameResolver names, Set<EdgeKey> edges) {
+        if (span.protocol() != DependencyProtocol.KAFKA || span.peerHost() == null) {
+            return;
+        }
+        UUID brokerId = names.resolveHost(span.peerHost());
+        if (brokerId == null) {
+            count("cartogra.spans.skipped", "reason", "unresolved_broker");
+            return;
+        }
+        addEdge(edges, sourceId, brokerId, DependencyProtocol.KAFKA);
     }
 
     private void collectMessagingEndpoint(SpanObservation span, Set<MessagingEndpoint> endpoints) {
@@ -344,6 +364,8 @@ public class ObservedDependencyService {
     }
 
     private final class NameResolver {
+        private static final Pattern IPV4 = Pattern.compile("\\d+(\\.\\d+){3}");
+
         private final UUID tenantId;
         private final Map<String, UUID> resolved;
         private final Set<String> lookedUp = new HashSet<>();
@@ -358,6 +380,7 @@ public class ObservedDependencyService {
                 }
                 if (span.peerHost() != null) {
                     initial.add(lower(span.peerHost()));
+                    firstLabel(span.peerHost()).ifPresent(initial::add);
                 }
                 if (span.dbName() != null) {
                     initial.add(lower(span.dbName()));
@@ -381,6 +404,24 @@ public class ObservedDependencyService {
                 resolved.putAll(graphNodeRepository.findLiveByLowerNames(tenantId, List.of(key)));
             }
             return resolved.get(key);
+        }
+
+        @Nullable
+        UUID resolveHost(String host) {
+            UUID full = resolve(host);
+            if (full != null) {
+                return full;
+            }
+            return firstLabel(host).map(this::resolve).orElse(null);
+        }
+
+        private static Optional<String> firstLabel(String host) {
+            String key = lower(host);
+            int dot = key.indexOf('.');
+            if (dot <= 0 || key.indexOf(':') >= 0 || IPV4.matcher(key).matches()) {
+                return Optional.empty();
+            }
+            return Optional.of(key.substring(0, dot));
         }
 
         private static String lower(String name) {

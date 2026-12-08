@@ -1,6 +1,6 @@
 # Runbook: Connections
 
-How to connect sources to Cartogra: Kubernetes clusters, SCM providers and webhooks.
+How to connect sources to Cartogra: Kubernetes clusters, SCM providers, webhooks, and traces from Grafana Beyla.
 
 # Kubernetes clusters
 
@@ -342,3 +342,94 @@ Real-time sync is driven by SCM webhooks. The gateway exposes the receiver publi
 | No webhook registration / unknown provider | `404` (`WEBHOOK_CONNECTION_NOT_FOUND`) |
 
 Webhook responses are **not** wrapped in the standard response envelope.
+
+# Traces without code changes (Grafana Beyla)
+
+Grafana Beyla makes OTLP spans from the network calls of your pods with eBPF. You do not change the code of your services. Cartogra makes observed edges from these spans, as it does for spans from an OTel SDK.
+
+## What Cartogra reads
+
+Cartogra makes an observed edge from these spans (ADR-0029, plan 041):
+
+| Edge | Span kind | Attributes |
+|---|---|---|
+| `http` / `grpc` | CLIENT | `server.address`, or `peer.service` |
+| `db` | CLIENT | `db.system`, then `peer.service`, `server.address`, or `db.namespace` |
+| `kafka` to the broker | PRODUCER or CONSUMER | `messaging.system = kafka`, `server.address` |
+| `kafka` producer to consumer | PRODUCER and CONSUMER | `messaging.system = kafka`, `messaging.destination.name` |
+
+The name of the service that sends the span is `service.name`. It must be the name of a service in the catalog.
+
+A host in `server.address` matches a catalog service by its full name first. If no service matches, it matches by its first DNS label. Example: `postgres.shop.svc.cluster.local` matches the service `postgres`. An IP address never matches by a label.
+
+The label rule has a limit. Example: a Kafka client that connects to `kafka-0.kafka-headless.shop.svc.cluster.local` gives the label `kafka-0`, and `kafka-0` does not match the service `kafka`. If this occurs, set `peer.service`, or add a catalog service with that name.
+
+## Before you start
+
+- Beyla runs as a privileged DaemonSet, in the host PID namespace. Make sure that the security policy of your cluster allows this.
+- Create an API key with the scope `spans:write` in Settings → Connections → OpenTelemetry. Cartogra shows the key one time only.
+- Each span goes to the Intake Limit of your plan. Beyla traces each call, so a busy cluster can use the limit quickly.
+
+## Install
+
+1. Create the namespace.
+
+   ```bash
+   kubectl create namespace beyla
+   ```
+
+2. Put the API key in a Secret. Replace `<SPANS_WRITE_KEY>` with your key.
+
+   ```bash
+   kubectl -n beyla create secret generic cartogra-otlp \
+     --from-literal=otlp-headers='X-Cartogra-Api-Key=<SPANS_WRITE_KEY>'
+   ```
+
+3. Write the values file. Replace `shop` with the namespaces of your services. Replace `https://cartogra.dev` with the URL of your Cartogra.
+
+   ```bash
+   cat > beyla-values.yaml <<'VALUES'
+   env:
+     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: https://cartogra.dev/api/otlp/v1/traces
+   envValueFrom:
+     OTEL_EXPORTER_OTLP_HEADERS:
+       secretKeyRef:
+         name: cartogra-otlp
+         key: otlp-headers
+   config:
+     data:
+       discovery:
+         instrument:
+           - k8s_namespace: shop
+   VALUES
+   ```
+
+   The traces endpoint sends only the traces to Cartogra. The intake of Cartogra does not accept metrics.
+
+4. Add the Helm repository of Grafana.
+
+   ```bash
+   helm repo add grafana https://grafana.github.io/helm-charts
+   helm repo update
+   ```
+
+5. Install Beyla.
+
+   ```bash
+   helm upgrade --install beyla grafana/beyla --namespace beyla -f beyla-values.yaml
+   ```
+
+6. Make sure that each Beyla pod is `Running`.
+
+   ```bash
+   kubectl -n beyla get pods
+   ```
+
+## Check the edges
+
+1. Wait 5 minutes.
+2. Open Settings → Connections → OpenTelemetry. The status must show a last span.
+3. If the status shows unknown service names, compare them with the names in the catalog. `service.name` and `server.address` must match a catalog service.
+4. Open the graph. The observed edges show the calls from your pods.
+
+If a `db` or a `kafka` edge does not show, make sure that the spans of Beyla have the attributes in the table above. The attributes can change with the version of Beyla.

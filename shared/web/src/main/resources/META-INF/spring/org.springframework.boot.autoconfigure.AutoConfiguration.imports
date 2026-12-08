@@ -1,0 +1,2 @@
+io.cartogra.web.tracing.JdbcTracingAutoConfiguration
+io.cartogra.web.kafka.KafkaTracingAutoConfiguration

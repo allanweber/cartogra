@@ -146,6 +146,7 @@ public class KubernetesWorker {
                     String namespace = ns.getMetadata().getName();
                     kubernetesClient.services().inNamespace(namespace).list().getItems()
                             .forEach(svc -> {
+                                if (isHeadless(svc)) return;
                                 String name = svc.getMetadata().getName();
                                 present.add(new PresentService(namespace, name));
                                 try {
@@ -184,7 +185,7 @@ public class KubernetesWorker {
         Service svc = knownSvc != null
                 ? knownSvc
                 : kubernetesClient.services().inNamespace(namespace).withName(name).get();
-        if (svc == null) return;
+        if (svc == null || isHeadless(svc)) return;
 
         String healthStatus = knownEndpoints != null
                 ? computeHealthStatusFromEndpoints(knownEndpoints)
@@ -214,6 +215,10 @@ public class KubernetesWorker {
         serviceChangedProducer.publishDiscovered(payload);
         log.info("Published service.discovered ns={} name={} cluster={} deployment={} health={} tenant={}",
                 namespace, name, clusterName, deployment, healthStatus, tenantId);
+    }
+
+    private static boolean isHeadless(Service svc) {
+        return svc.getSpec() != null && "None".equals(svc.getSpec().getClusterIP());
     }
 
     /**

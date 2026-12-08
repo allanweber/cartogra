@@ -212,12 +212,16 @@ class DependencyEventConsumerIT extends AbstractContractIT {
 
         AttributeKey<String> destination = AttributeKey.stringKey("messaging.destination.name");
         AttributeKey<String> source = AttributeKey.stringKey("messaging.destination.name");
+        AttributeKey<String> serverAddress = AttributeKey.stringKey("server.address");
+        String broker = KafkaTestSupport.KAFKA.getHost();
         Awaitility.await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
             List<SpanData> all = spans.list();
             assertThat(all).anyMatch(s -> s.getKind() == SpanKind.PRODUCER
-                    && TOPIC.equals(s.getAttributes().get(destination)));
+                    && TOPIC.equals(s.getAttributes().get(destination))
+                    && broker.equals(s.getAttributes().get(serverAddress)));
             assertThat(all).anyMatch(s -> s.getKind() == SpanKind.CONSUMER
-                    && TOPIC.equals(s.getAttributes().get(source)));
+                    && TOPIC.equals(s.getAttributes().get(source))
+                    && broker.equals(s.getAttributes().get(serverAddress)));
         });
     }
 

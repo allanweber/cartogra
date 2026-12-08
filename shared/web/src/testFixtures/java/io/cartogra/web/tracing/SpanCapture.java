@@ -8,6 +8,7 @@ import io.micrometer.tracing.handler.PropagatingSenderTracingObservationHandler;
 import io.micrometer.tracing.otel.bridge.OtelCurrentTraceContext;
 import io.micrometer.tracing.otel.bridge.OtelPropagator;
 import io.micrometer.tracing.otel.bridge.OtelTracer;
+import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.propagation.ContextPropagators;
@@ -33,6 +34,7 @@ public final class SpanCapture implements AutoCloseable {
     private final List<SpanData> spans = new CopyOnWriteArrayList<>();
     private final SdkTracerProvider tracerProvider;
     private final Tracer tracer;
+    private final OpenTelemetrySdk sdk;
     private final ObservationRegistry registry = ObservationRegistry.create();
 
     public SpanCapture() {
@@ -55,7 +57,7 @@ public final class SpanCapture implements AutoCloseable {
         };
         tracerProvider = SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(exporter)).build();
         var propagators = ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance()));
-        var sdk = OpenTelemetrySdk.builder().setTracerProvider(tracerProvider).setPropagators(propagators).build();
+        sdk = OpenTelemetrySdk.builder().setTracerProvider(tracerProvider).setPropagators(propagators).build();
         tracer = sdk.getTracer("test");
         var micrometerTracer = new OtelTracer(tracer, new OtelCurrentTraceContext(), _ -> { });
         var propagator = new OtelPropagator(propagators, tracer);
@@ -63,6 +65,10 @@ public final class SpanCapture implements AutoCloseable {
                 new PropagatingReceiverTracingObservationHandler<>(micrometerTracer, propagator),
                 new PropagatingSenderTracingObservationHandler<>(micrometerTracer, propagator),
                 new DefaultTracingObservationHandler(micrometerTracer)));
+    }
+
+    public OpenTelemetry openTelemetry() {
+        return sdk;
     }
 
     public ObservationRegistry registry() {

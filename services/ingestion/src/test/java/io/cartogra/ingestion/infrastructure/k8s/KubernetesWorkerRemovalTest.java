@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -65,6 +66,24 @@ class KubernetesWorkerRemovalTest {
         assertThat(payload.observedAt()).isAfterOrEqualTo(before);
         assertThat(payload.services()).containsExactlyInAnyOrder(
                 new PresentService("shop", "cart"), new PresentService("shop", "checkout"));
+    }
+
+    @Test
+    void resync_skipsAHeadlessService() {
+        createNamespace("shop", TENANT_ID.toString());
+        createService("shop", "kafka");
+        client.services().inNamespace("shop").resource(new ServiceBuilder()
+                .withNewMetadata().withName("kafka-headless").withNamespace("shop").endMetadata()
+                .withNewSpec().withClusterIP("None").endSpec()
+                .build()).create();
+
+        worker.resync();
+
+        var captor = ArgumentCaptor.forClass(ServiceResyncedPayload.class);
+        verify(producer).publishResynced(captor.capture());
+        assertThat(captor.getValue().services()).containsExactly(new PresentService("shop", "kafka"));
+        verify(producer).publishDiscovered(any());
+        verify(producer, never()).publishDiscovered(argThat(p -> "kafka-headless".equals(p.name())));
     }
 
     @Test
