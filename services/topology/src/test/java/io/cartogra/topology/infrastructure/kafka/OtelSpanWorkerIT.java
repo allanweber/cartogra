@@ -21,6 +21,14 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
+import io.cartogra.topology.domain.ObservedDependencyService;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
+import io.opentelemetry.sdk.common.CompletableResultCode;
+import io.opentelemetry.sdk.trace.SpanProcessor;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +36,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -41,13 +53,18 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest(properties = "topology.graph-view.refresh-interval=PT1H")
+@Import(OtelSpanWorkerIT.SpanCaptureConfig.class)
 class OtelSpanWorkerIT {
 
     private static final String TOPIC = "cartogra.observability.spans";
@@ -75,6 +92,9 @@ class OtelSpanWorkerIT {
     @Autowired MeterRegistry meterRegistry;
     @Autowired KafkaAdmin kafkaAdmin;
     @Autowired SpanIntakeStatsRepository spanIntakeStatsRepository;
+    @Autowired SpanCaptureConfig.Spans spans;
+    @Autowired Tracer tracer;
+    @MockitoSpyBean ObservedDependencyService observedDependencyService;
 
     private KafkaTemplate<String, String> template;
     private UUID tenant;
@@ -127,6 +147,12 @@ class OtelSpanWorkerIT {
         return Map.of("__TENANT__", tenant.toString(), "__TRACE__", newId(16), "__CLIENT_SPAN__", newId(8),
                 "__SOURCE__", source, "__KIND__", Integer.toString(kind), "__DESTINATION__", destination,
                 "__SYSTEM__", system);
+    }
+
+    private Map<String, String> brokerVars(String source, int kind, String destination, String broker) {
+        return Map.of("__TENANT__", tenant.toString(), "__TRACE__", newId(16), "__CLIENT_SPAN__", newId(8),
+                "__SOURCE__", source, "__KIND__", Integer.toString(kind), "__DESTINATION__", destination,
+                "__BROKER__", broker);
     }
 
     private boolean edgeExists(UUID source, UUID target) {
@@ -316,6 +342,90 @@ class OtelSpanWorkerIT {
         assertThat(count("dependencies")).isEqualTo(1);
         assertThat(count("pending_span_links")).isZero();
         assertThat(count("unresolved_span_services")).isZero();
+    }
+
+    @Test
+    void kafkaClientsGetAnEdgeToTheBrokerAndUnknownBrokersAreDropped() throws Exception {
+        UUID kafka = addNode("kafka");
+        double before = meterRegistry.counter("cartogra.spans.skipped", "reason", "unresolved_broker").count();
+
+        send("messaging-broker.json", brokerVars("checkout", 4, "t1", "kafka.cartogra.svc.cluster.local:9092"));
+        send("messaging-broker.json", brokerVars("payments", 5, "t2", "broker-x:9092"));
+
+        Awaitility.await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(300))
+                .until(() -> edgeExists(checkout, kafka, DependencyProtocol.KAFKA));
+        Awaitility.await().atMost(Duration.ofSeconds(20)).until(() -> meterRegistry
+                .counter("cartogra.spans.skipped", "reason", "unresolved_broker").count() > before);
+
+        assertThat(edgeExists(payments, kafka, DependencyProtocol.KAFKA)).isFalse();
+        assertThat(count("dependencies")).isEqualTo(1);
+        assertThat(count("unresolved_span_services")).isZero();
+    }
+
+    @Test
+    void workerExportsNoSpansAndStillWritesEdges() throws Exception {
+        String trace = newId(16);
+        String parentSpan = newId(8);
+        doAnswer(invocation -> {
+            Span child = tracer.nextSpan().name("worker-child").start();
+            try (Tracer.SpanInScope _ = tracer.withSpan(child)) {
+                return invocation.callRealMethod();
+            } finally {
+                child.end();
+            }
+        }).when(observedDependencyService).ingest(any(), any());
+
+        String json = new String(new ClassPathResource("otel/client-peer-service.json").getInputStream()
+                .readAllBytes(), StandardCharsets.UTF_8);
+        for (var e : vars(trace, newId(8), "checkout", "payments").entrySet()) {
+            json = json.replace(e.getKey(), e.getValue());
+        }
+        var record = new ProducerRecord<String, String>(TOPIC, json);
+        record.headers().add("traceparent",
+                ("00-" + trace + "-" + parentSpan + "-01").getBytes(StandardCharsets.UTF_8));
+        template.send(record);
+        template.flush();
+
+        awaitEdge(checkout, payments);
+
+        Span control = tracer.nextSpan().name("control").start();
+        control.end();
+        Awaitility.await().atMost(Duration.ofSeconds(10))
+                .until(() -> spans.list().stream().anyMatch(s -> s.getName().equals("control")));
+        assertThat(spans.list()).extracting(SpanData::getTraceId).doesNotContain(trace);
+    }
+
+    @TestConfiguration
+    static class SpanCaptureConfig {
+
+        record Spans(List<SpanData> list) {
+        }
+
+        @Bean
+        Spans spans() {
+            return new Spans(new CopyOnWriteArrayList<>());
+        }
+
+        @Bean
+        SpanProcessor capturingSpanProcessor(Spans spans) {
+            return SimpleSpanProcessor.create(new SpanExporter() {
+                @Override
+                public CompletableResultCode export(Collection<SpanData> batch) {
+                    spans.list().addAll(batch);
+                    return CompletableResultCode.ofSuccess();
+                }
+
+                @Override
+                public CompletableResultCode flush() {
+                    return CompletableResultCode.ofSuccess();
+                }
+
+                @Override
+                public CompletableResultCode shutdown() {
+                    return CompletableResultCode.ofSuccess();
+                }
+            });
+        }
     }
 
     @Test

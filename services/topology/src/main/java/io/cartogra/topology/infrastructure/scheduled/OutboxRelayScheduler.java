@@ -13,8 +13,8 @@ public class OutboxRelayScheduler {
         this.relay = relay;
     }
 
-    @Scheduled(fixedDelayString = "${topology.outbox.relay-interval:PT1S}",
-            initialDelayString = "${topology.outbox.relay-interval:PT1S}")
+    @Scheduled(fixedDelayString = "${topology.outbox.relay-interval:PT30S}",
+            initialDelayString = "${topology.outbox.relay-interval:PT30S}")
     public void tick() {
         relay.relayBatch();
     }

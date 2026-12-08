@@ -427,6 +427,108 @@ class ObservedDependencyServiceTest {
         assertThat(recordedUnknown()).isEmpty();
     }
 
+    private void nodes(Map<String, UUID> all) {
+        when(graphNodeRepository.findLiveByLowerNames(eq(TENANT), anyCollection())).thenAnswer(inv -> {
+            Collection<String> asked = inv.getArgument(1);
+            return all.entrySet().stream().filter(e -> asked.contains(e.getKey()))
+                    .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        });
+    }
+
+    private void stubUpsertInserted() {
+        when(dependencyRepository.upsertObserved(eq(TENANT), any(), any(), any(), any()))
+                .thenAnswer(ObservedDependencyServiceTest::inserted);
+    }
+
+    private static SpanObservation brokerSpan(String service, SpanKind kind, String host) {
+        return new SpanObservation(service, kind, "trace", "k1", null, null, host,
+                DependencyProtocol.KAFKA, null, "t1");
+    }
+
+    @Test
+    void fqdnHostResolvesByItsFirstLabel() {
+        UUID registry = UUID.randomUUID();
+        UUID postgres = UUID.randomUUID();
+        nodes(Map.of("registry", registry, "postgres", postgres));
+        stubUpsertInserted();
+
+        service.ingest(TENANT, List.of(db("registry", null, null, "postgres.cartogra.svc.cluster.local")));
+
+        verify(dependencyRepository).upsertObserved(eq(TENANT), eq(registry), eq(postgres),
+                eq(DependencyProtocol.DB), any());
+    }
+
+    @Test
+    void fullHostWinsOverItsFirstLabel() {
+        UUID registry = UUID.randomUUID();
+        UUID postgres = UUID.randomUUID();
+        UUID full = UUID.randomUUID();
+        nodes(Map.of("registry", registry, "postgres", postgres, "postgres.db", full));
+        stubUpsertInserted();
+
+        service.ingest(TENANT, List.of(db("registry", null, null, "postgres.db")));
+
+        verify(dependencyRepository).upsertObserved(eq(TENANT), eq(registry), eq(full),
+                eq(DependencyProtocol.DB), any());
+    }
+
+    @Test
+    void ipAddressNeverResolvesByALabel() {
+        UUID registry = UUID.randomUUID();
+        nodes(Map.of("registry", registry, "10", UUID.randomUUID(), "fe80", UUID.randomUUID()));
+
+        service.ingest(TENANT, List.of(
+                client("registry", "c1", null, "10.0.0.5"),
+                client("registry", "c2", null, "fe80::1")));
+
+        verify(dependencyRepository, never()).upsertObserved(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void dbHostWinsOverDatabaseName() {
+        UUID registry = UUID.randomUUID();
+        UUID postgres = UUID.randomUUID();
+        UUID repo = UUID.randomUUID();
+        nodes(Map.of("registry", registry, "postgres", postgres, "cartogra", repo));
+        stubUpsertInserted();
+
+        service.ingest(TENANT, List.of(db("registry", null, "cartogra", "postgres")));
+
+        verify(dependencyRepository).upsertObserved(eq(TENANT), eq(registry), eq(postgres),
+                eq(DependencyProtocol.DB), any());
+        verify(dependencyRepository, never()).upsertObserved(any(), any(), eq(repo), any(), any());
+    }
+
+    @Test
+    void kafkaClientGetsBrokerEdgeAndKeepsItsEndpoint() {
+        UUID registry = UUID.randomUUID();
+        UUID kafka = UUID.randomUUID();
+        nodes(Map.of("registry", registry, "kafka", kafka));
+        stubUpsertInserted();
+        when(pendingSpanLinkRepository.joinMessagingEndpoints(eq(TENANT), anyCollection(), any()))
+                .thenAnswer(inv -> new java.util.HashSet<MessagingEndpoint>(inv.getArgument(1)));
+
+        service.ingest(TENANT, List.of(brokerSpan("registry", SpanKind.PRODUCER, "kafka")));
+
+        verify(dependencyRepository).upsertObserved(eq(TENANT), eq(registry), eq(kafka),
+                eq(DependencyProtocol.KAFKA), any());
+        verify(pendingSpanLinkRepository).joinMessagingEndpoints(eq(TENANT),
+                eq(java.util.Set.of(new MessagingEndpoint("t1", SpanKind.PRODUCER, "registry"))), any());
+    }
+
+    @Test
+    void unknownBrokerIsDroppedAndCounted() {
+        nodes(Map.of("registry", CHECKOUT));
+        when(pendingSpanLinkRepository.joinMessagingEndpoints(eq(TENANT), anyCollection(), any()))
+                .thenAnswer(inv -> new java.util.HashSet<MessagingEndpoint>(inv.getArgument(1)));
+
+        service.ingest(TENANT, List.of(brokerSpan("registry", SpanKind.CONSUMER, "broker-x")));
+
+        verify(dependencyRepository, never()).upsertObserved(any(), any(), any(), any(), any());
+        assertThat(counter("cartogra.spans.skipped", "reason", "unresolved_broker")).isEqualTo(1);
+        verify(unresolvedSpanServiceService).record(eq(TENANT), eq(List.of()), any());
+    }
+
     @Test
     void dbSpanResolvedByDbNamespaceCreatesDbEdge() {
         knownNodes();

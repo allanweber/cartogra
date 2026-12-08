@@ -133,6 +133,21 @@ class OtlpSpanParserTest {
     }
 
     @Test
+    void kafkaSpansKeepTheBrokerHostWithoutPort() {
+        for (String kind : new String[] {"4", "5"}) {
+            var obs = map(span(kind, """
+                    {"key":"messaging.system","value":{"stringValue":"kafka"}},
+                    {"key":"messaging.destination.name","value":{"stringValue":"t1"}},
+                    {"key":"server.address","value":{"stringValue":"kafka:9092"}}"""), SERVICE)
+                    .getFirst().observations().getFirst();
+
+            assertThat(obs.protocol()).isEqualTo(DependencyProtocol.KAFKA);
+            assertThat(obs.peerHost()).isEqualTo("kafka");
+            assertThat(obs.destination()).isEqualTo("t1");
+        }
+    }
+
+    @Test
     void kafkaProducerAndConsumerKindsCarryDestination() {
         String attrs = """
                 {"key":"messaging.system","value":{"stringValue":"kafka"}},
