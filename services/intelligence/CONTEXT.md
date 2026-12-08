@@ -1,6 +1,6 @@
 # Intelligence Context
 
-**Service**: `services/intelligence` · Port `8084` · Phase 4 · **Planned**
+**Service**: `services/intelligence` · Port `8084` · Phase 7 · **Planned**
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Cartogra is a **multi-tenant service intelligence platform**. It auto-discovers microservices from Kubernetes and SCM providers, maps declared and observed dependencies, guards API contracts, and surfaces AI-generated insights. External clients communicate with the Gateway via REST. The Gateway proxies requests to downstream services via REST using Spring's `RestClient`. Asynchronous events flow over Kafka. No service calls another service's database.
+Cartogra is a **multi-tenant service intelligence platform**. It auto-discovers microservices from Kubernetes and SCM providers, maps declared and observed dependencies, guards API contracts, and will surface AI-generated insights (Phase 7). External clients communicate with the Gateway via REST. The Gateway proxies requests to downstream services with Spring Cloud Gateway (webmvc) routes (ADR-0024). Asynchronous events flow over Kafka. No service calls another service's database.
 
 ---
 
@@ -10,13 +10,15 @@ Cartogra is a **multi-tenant service intelligence platform**. It auto-discovers 
 
 | Service | Phase | Status |
 |---------|-------|--------|
-| `gateway` | Phase 0 | Implemented |
-| `registry` | Phase 0 | Implemented |
-| `ingestion` | Phase 0 | Implemented |
-| `frontend` | Phase 0-2 (ongoing) | Implemented incrementally — catalog, graph page, dependency management, impact panel, risks page all live |
-| `topology` | Phase 1-2 | Implemented — Phase 1 complete; Phase 2 mostly complete (blast radius, cycles, SPOFs, risks shipped — performance evidence in progress) |
-| `contract` | Phase 5 | Planned |
-| `intelligence` | Phase 7 | Planned |
+| `gateway` | Phase 0-5 | Live — auth, routing, guest mode, API keys, trusted OTLP intake |
+| `registry` | Phase 0-4 | Live — catalog, teams, ownership, audit trail, health probes |
+| `ingestion` | Phase 0-5 | Live — SCM and Kubernetes discovery, webhook receiver, spec discovery. Live SCM is Phase 6 |
+| `topology` | Phase 1-3 | Live — dependency graph, blast radius, cycles, SPOFs, observed edges from OTel spans, drift |
+| `contract` | Phase 5 | Live — contract store, diffs, breaking-change engine, consumers, CI check, notifications |
+| `intelligence` | Phase 7 | Not started — no code |
+| `frontend` | Phase 0-5 | Live — catalog, graph, impact, risks, drift, contracts, settings |
+
+Production runs at `cartogra.dev` on a single-node k3s cluster (ADR-0032). Status per phase: [roadmap.md](../roadmap.md).
 
 ---
 
@@ -25,12 +27,12 @@ Cartogra is a **multi-tenant service intelligence platform**. It auto-discovers 
 | Service | Port | Responsibility |
 |---------|------|---------------|
 | `gateway` | 8080 | Auth (JWT issuance), tenant injection (`X-Tenant-Id`), rate limiting (Redis), reverse proxy to domain services |
-| `registry` | 8081 | Service CRUD, team ownership, SCM ingestion, K8s sync, API contract storage |
-| `topology` | 8082 | Dependency graph, blast radius, cycle detection, SPOF scoring, drift detection |
-| `contract` | 8083 | Contract validation, breaking-change detection, consumer-producer matrix, outbox relay |
-| `intelligence` | 8084 | Claude API integration, natural language queries, health score, architecture digest |
+| `registry` | 8081 | Service CRUD, teams and ownership, temporal history, audit trail, health probes |
+| `topology` | 8082 | Dependency graph, blast radius, cycle detection, SPOF scoring, observed edges from OTel spans, drift detection |
+| `contract` | 8083 | Contract store, structured diffs, breaking-change detection, consumers from the graph, CI check, breaking-change notifications |
+| `intelligence` | 8084 | Planned: anti-pattern findings, Claude narrative layer, natural language queries |
 | `ingestion` | 8085 | SCM/K8s sync workers, webhook receivers (GitHub, Azure DevOps), spec discovery |
-| `frontend` | 3000 | TanStack Start SPA — catalog, D3 dependency graph, contract hub, intelligence panel |
+| `frontend` | 3006 | TanStack Start app — catalog, D3 dependency graph, impact, drift, contracts, settings |
 
 ---
 
@@ -46,26 +48,16 @@ Cartogra is a **multi-tenant service intelligence platform**. It auto-discovers 
               │    Gateway      │  JWT · Redis rate limit
               │    :8080        │  X-Tenant-Id injection
               └────────┬────────┘
-          ┌────────────┼────────────┐
-          │            │            │
-          ▼            ▼            ▼
-     ┌─────────┐  ┌──────────┐  ┌──────────┐
-     │Registry │  │Topology  │  │Contract  │
-     │ :8081   │  │  :8082   │  │  :8083   │
-     └────┬────┘  └────┬─────┘  └────┬─────┘
-          │            │              │
-          └────────────┴──────────────┘
-                       │ Kafka
-                       ▼
-              ┌─────────────────┐
-              │  Intelligence   │
-              │    :8084        │
-              └─────────────────┘
+     ┌────────────┬───────┴─────┬────────────┐
+     ▼            ▼             ▼            ▼
+┌─────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐
+│Registry │  │Topology  │  │Contract  │  │Ingestion │  Webhooks (GitHub, Azure DevOps)
+│ :8081   │  │  :8082   │  │  :8083   │  │  :8085   │  K8s watch · SCM polling
+└────┬────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘
+     │            │             │             │
+     └────────────┴──── Kafka ──┴─────────────┘
 
-     ┌─────────────────┐
-     │   Ingestion     │  Webhooks (GitHub, Azure DevOps)
-     │    :8085        │  K8s watch · SCM polling
-     └─────────────────┘
+     Intelligence (:8084) — planned, no code
 ```
 
 ---
@@ -104,7 +96,7 @@ Auth flows: local email+password with Resend OTP, Google OAuth, GitHub OAuth, pe
 ### Observability
 
 - **Tracing:** OpenTelemetry on every JVM service; OTLP export; W3C `traceparent` propagated to all downstream HTTP calls and Kafka message headers.
-- **Metrics:** Micrometer → Prometheus → Grafana.
+- **Metrics:** Micrometer → OTLP. Locally: the LGTM stack of Docker Compose (ADR-0008). Production: Grafana Cloud through an in-cluster collector (ADR-0036).
 - **Logs:** Structured JSON; every log line includes `traceId`.
 - **HTTP envelope:** All REST responses carry `traceId` in body and `X-Trace-Id` response header.
 
@@ -132,7 +124,7 @@ Webhook receivers (GitHub, Azure DevOps) are exempt — they respond as the upst
 | Channel | Protocol | When to use |
 |---------|----------|-------------|
 | External (client → Gateway) | REST / JSON / HTTPS | Browser, API clients, CI integrations |
-| Internal synchronous (Gateway → service) | REST / JSON / HTTP (`RestClient`) | Gateway-proxied calls to domain services (registry, topology, contract, intelligence) |
+| Internal synchronous (Gateway → service) | REST / JSON / HTTP (Spring Cloud Gateway routes, a circuit breaker on each route) | Gateway-proxied calls to domain services (registry, ingestion, topology, contract) |
 | Internal asynchronous (service → service) | Kafka | Event propagation, decoupled workflows, fan-out |
 
 No service calls another service's database — all cross-service data access goes through the Gateway (REST) or Kafka.
@@ -140,7 +132,7 @@ No service calls another service's database — all cross-service data access go
 ### Messaging
 
 - Apache Kafka for all async event propagation.
-- Topic naming: `cartogra.{domain}.{entity}.{event}`.
+- Topic naming: one topic per entity for lifecycle events, `cartogra.{domain}.{entity}.changed`. A topic with a single kind of event keeps `cartogra.{domain}.{entity}.{event}`. See [kafka-topics.md](kafka-topics.md).
 - Every Kafka message uses the standard event envelope (`event_id`, `event_type`, `entity_id`, `tenant_id`, `timestamp`, `version`, `correlation_id`, `payload`).
 - W3C `traceparent` included as a Kafka header on every producer send.
 
@@ -154,19 +146,23 @@ No service calls another service's database — all cross-service data access go
 POST /registry/services (via Gateway)
   → Registry validates + persists
   → Publishes service.registered on cartogra.registry.service.changed
-  → Topology consumer updates graph
-  → Intelligence consumer updates health baseline
+  → Topology consumer adds the graph node
+  → Contract consumer updates its service projection
 ```
 
 ### Breaking Contract Change
 
 ```
-POST /ingestion/webhooks/github (raw, no envelope)
-  → Ingestion detects spec change
-  → Publishes cartogra.ingestion.spec.updated
-  → Contract consumer runs compatibility check
-  → Publishes cartogra.contract.check.failed (if breaking)
-  → Notification pipeline → Slack/Teams webhook
+SCM sync or webhook event (raw, no envelope)
+  → Ingestion finds the OpenAPI spec of a repository
+  → Publishes cartogra.ingestion.spec.discovered
+  → Contract stores the version and diffs it against the previous version
+  → Breaking-change engine classifies the diff
+  → If breaking: Contract sends to the Slack and Teams webhooks of the notification rules directly, with no topic
+
+CI: POST /api/v1/contracts/check (X-Cartogra-Api-Key)
+  → Contract diffs the proposed spec against the latest version
+  → The GitHub Action fails the PR check if the change is breaking
 ```
 
 ---
@@ -177,4 +173,5 @@ POST /ingestion/webhooks/github (raw, no envelope)
 - [kafka-topics.md](kafka-topics.md) — full topic catalog
 - [ADR-0001](../adr/0001-postgresql-over-graph-database.md) — graph storage decision
 - [ADR-0002](../adr/0002-scm-provider-abstraction.md) — SCM SPI decision
-- ADR-0003 — gRPC for internal sync communication (Superseded 2026-05-18; deferred to Phase 6 research)
+- [ADR-0024](../adr/0024-gateway-circuit-breaking-via-route-filter-not-restclient.md) — gateway routes with circuit breakers
+- [ADR-0032](../adr/0032-production-on-single-node-k3s.md) — production on single-node k3s

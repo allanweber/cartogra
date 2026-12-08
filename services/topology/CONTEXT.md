@@ -1,6 +1,6 @@
 # Topology Context
 
-**Service**: `services/topology` · Port `8082` · Phase 1 · **Live**
+**Service**: `services/topology` · Port `8082` · Phases 1–3 · **Live**
 
 ---
 

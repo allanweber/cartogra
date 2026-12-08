@@ -9,13 +9,13 @@
 
 | Context | Module | Status |
 |---------|--------|--------|
-| **Identity & Access** | `services/gateway` | Live (Phase 0/1) |
-| **Service Catalog** | `services/registry` | Live (Phase 0/1) |
-| **Ingestion** | `services/ingestion` | Live (Phase 0/1) |
-| **Topology** | `services/topology` | Live (Phase 1 complete — backfill, dependency CRUD, graph read; Phase 2 mostly complete — blast radius [2.1], impact panel [2.2], cycles [2.3], SPOFs [2.4], risks [2.5] shipped; performance evidence [2.6] in progress) |
+| **Identity & Access** | `services/gateway` | Live (auth, guest mode [4.3], API keys [5.5], trusted OTLP intake) |
+| **Service Catalog** | `services/registry` | Live (catalog, teams, ownership, audit trail [4.1]) |
+| **Ingestion** | `services/ingestion` | Live (SCM and Kubernetes discovery, spec discovery [5.8]; live SCM is Phase 6) |
+| **Topology** | `services/topology` | Live (Phases 1–3 — dependency graph, blast radius, cycles, SPOFs, risks, observed edges from OTel spans, drift) |
 | **Contract** | `services/contract` | Live (Phase 5 — contract store [5.1], diff + timeline [5.2], breaking-change engine [5.3], consumers from the graph [5.4], CI check [5.5], GitHub Action [5.6, `ci-extensions/github-action/`], spec discovery [5.8]) |
-| **Intelligence** | `services/intelligence` | Empty directory (Phase 7) |
-| **Frontend Shell** | `frontend/` | Partial (Phase 1) |
+| **Intelligence** | `services/intelligence` | Not started — only `CONTEXT.md` (Phase 7) |
+| **Frontend Shell** | `frontend/` | Live (Phases 0–5) |
 | **Shared Kernel** | `shared/common` | Live |
 
 ---
@@ -170,8 +170,8 @@ Topic list: [`docs/architecture/kafka-topics.md`](docs/architecture/kafka-topics
 - `services/gateway/CONTEXT.md` — Identity & Access context
 - `services/registry/CONTEXT.md` — Service Catalog context
 - `services/ingestion/CONTEXT.md` — Ingestion context
-- `services/topology/CONTEXT.md` — Topology context (Phase 1 complete, Phase 2 mostly complete)
-- `services/contract/CONTEXT.md` — Contract context (5.1 store, 5.2 diff, 5.4 consumers live)
+- `services/topology/CONTEXT.md` — Topology context
+- `services/contract/CONTEXT.md` — Contract context
 - `services/intelligence/CONTEXT.md` — Intelligence context (planned)
 - `frontend/CONTEXT.md` — Frontend Shell context
 - `shared/common/CONTEXT.md` — Shared Kernel

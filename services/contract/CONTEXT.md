@@ -1,6 +1,6 @@
 # Contract Context
 
-**Service**: `services/contract` · Port `8083` · Context path `/api/v1/contracts` · Phase 5 · **Live: contract store (5.1), diff + timeline (5.2), breaking-change engine (5.3), consumers (5.4), CI check (5.5), spec discovery (5.8)**; alerts planned
+**Service**: `services/contract` · Port `8083` · Context path `/api/v1/contracts` · Phase 5 · **Live: contract store (5.1), diff + timeline (5.2), breaking-change engine (5.3), consumers (5.4), CI check (5.5), spec discovery (5.8), notifications (5.7)**
 
 ---
 

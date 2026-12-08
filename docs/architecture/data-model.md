@@ -2,10 +2,20 @@
 
 Each service owns its schema entirely. No cross-service joins. Cross-aggregate references store IDs only.
 
-## Implementation Status
+## Tables per service
 
-| Schema group | Phase | Status |
-|---|---|---|
+The Flyway migrations in `services/<service>/src/main/resources/db/migration/` are the source of truth. The column
+tables below cover only the main tables. Read the migration for a table that is not below.
+
+| Service | Tables |
+|---|---|
+| Registry | `tenants`, `billing_plans`, `tenant_oidc_configs`, `users`, `refresh_tokens`, `invitations`, `teams`, `team_members`, `services`, `services_history`, `audit_events`, `api_keys` |
+| Ingestion | `scm_connections`, `k8s_clusters`, `sync_jobs`, `tenant_spec_paths`, `monorepo_services` |
+| Topology | `graph_nodes`, `dependencies`, `dependency_drifts`, `dependency_graph_edges` (materialized view), `tenant_topology_settings`, `processed_events`, `unresolved_span_services`, `pending_span_links`, `span_intake_stats`, `outbox` |
+| Contract | `services` (projection), `deleted_services`, `api_contracts`, `contract_versions`, `discovered_specs`, `inbound_edges`, `contract_checks`, `notification_rules`, `notification_log` |
+| Intelligence | None. Phase 7 is not started |
+
+---|---|---|
 | Registry — tenants, teams, users, scm_connections | Phase 0 | Implemented |
 | Registry — services, services_history | Phase 1 | Planned |
 | Registry — api_keys (5.5) | Phase 5 | Implemented |
@@ -60,17 +70,6 @@ All tables follow these conventions unless noted:
 | `password_hash` | TEXT | NULL for OAuth-only accounts |
 | `otp_secret` | TEXT | Encrypted |
 | `roles` | TEXT[] | `admin`, `member`, `viewer` |
-| `created_at` | TIMESTAMPTZ | |
-| `deleted_at` | TIMESTAMPTZ | |
-
-### `scm_connections`
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | UUID PK | |
-| `tenant_id` | UUID NOT NULL | |
-| `provider` | TEXT NOT NULL | `github` \| `azure_devops` |
-| `installation_id` | TEXT | GitHub App installation |
-| `credentials` | JSONB | Encrypted; PAT/SP for Azure, App key for GitHub |
 | `created_at` | TIMESTAMPTZ | |
 | `deleted_at` | TIMESTAMPTZ | |
 
@@ -290,6 +289,20 @@ Index: `(tenant_id, service_id, created_at DESC)`.
 
 ## Ingestion Service (`services/ingestion`)
 
+### `scm_connections`
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | UUID PK | |
+| `tenant_id` | UUID NOT NULL | |
+| `provider` | VARCHAR(50) NOT NULL | `github` \| `azure_devops` |
+| `config` | JSONB NOT NULL | Provider settings; the credential is encrypted with `CLUSTER_CREDENTIALS_KEY` |
+| `sync_scheduler` / `poll_interval_minutes` | BOOLEAN / INT | Scheduled sync, default 15 minutes |
+| `next_sync_at` / `last_sync_at` | TIMESTAMPTZ | |
+| `last_sync_status` / `last_sync_error` | TEXT | |
+| `webhook_enabled` | BOOLEAN | |
+| `created_at` / `updated_at` | TIMESTAMPTZ | |
+| `deleted_at` | TIMESTAMPTZ | |
+
 ### `tenant_spec_paths` _(5.8)_
 The custom OpenAPI probe paths of each tenant; a tenant with no row probes only the defaults. RLS `tenant_isolation`.
 
@@ -304,28 +317,7 @@ The custom OpenAPI probe paths of each tenant; a tenant with no row probes only 
 
 ## Intelligence Service (`services/intelligence`)
 
-### `nl_query_logs`
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | UUID PK | |
-| `tenant_id` | UUID NOT NULL | |
-| `user_id` | UUID | |
-| `query_text` | TEXT NOT NULL | |
-| `response_text` | TEXT | |
-| `model` | TEXT | Claude model used |
-| `latency_ms` | INTEGER | |
-| `feedback` | TEXT | `positive` \| `negative` \| NULL |
-| `created_at` | TIMESTAMPTZ | |
-
-### `health_scores`
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | UUID PK | |
-| `tenant_id` | UUID NOT NULL | |
-| `service_id` | UUID NOT NULL | |
-| `score` | NUMERIC(5,2) | 0–100 |
-| `factors` | JSONB | Score breakdown |
-| `computed_at` | TIMESTAMPTZ | |
+No tables. Phase 7 (`docs/roadmap.md`) will add `analysis_runs` and `anti_pattern_findings`.
 
 ---
 

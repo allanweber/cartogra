@@ -63,7 +63,7 @@ All rules are enforced via [CLAUDE.md](CLAUDE.md) and the files under [.claude/r
 
 - **Backend:** Spring Boot 4, Spring Data JDBC (never JPA), constructor injection, `@RestControllerAdvice`, OTel on every service
 - **Frontend:** TanStack Start + Router + Query + Table + Forms, shadcn/ui, Zustand, no Redux
-- **Infra:** Multi-stage Dockerfiles, non-root user, K8s probes + resource limits, Terraform `for_each`
+- **Infra:** Multi-stage Dockerfiles, non-root user, K8s probes + resource limits, Helm charts
 - **Database:** Flyway migrations only, `tenant_id` on every domain table, soft deletes via `deleted_at`
 
 ---

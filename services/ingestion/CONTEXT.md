@@ -1,6 +1,6 @@
 # Ingestion Context
 
-**Service**: `services/ingestion` · Port `8085` · Phase 0/1 · **Live**
+**Service**: `services/ingestion` · Port `8085` · Phases 0–5 · **Live** (live SCM: Phase 6)
 
 ---
 
