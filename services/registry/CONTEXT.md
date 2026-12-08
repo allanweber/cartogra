@@ -1,6 +1,6 @@
 # Service Catalog Context — Registry
 
-**Service**: `services/registry` · Port `8081` · Phase 0/1 · **Live**
+**Service**: `services/registry` · Port `8081` · Phases 0–5 · **Live**
 
 ---
 

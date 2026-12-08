@@ -1,6 +1,6 @@
 # Identity & Access Context — Gateway
 
-**Service**: `services/gateway` · Port `8080` · Phase 0/1 · **Live**
+**Service**: `services/gateway` · Port `8080` · Phases 0–5 · **Live**
 
 ---
 

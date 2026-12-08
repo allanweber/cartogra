@@ -1,6 +1,6 @@
 # Frontend Shell Context
 
-**Module**: `frontend/` · Port `3000` · Phase 1 · **Partial**
+**Module**: `frontend/` · Port `3006` (dev) · Phases 0–5 · **Live**
 
 ---
 
