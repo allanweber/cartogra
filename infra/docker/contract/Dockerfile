@@ -12,11 +12,12 @@ RUN --mount=type=cache,target=/root/.gradle,sharing=locked chmod +x ./gradlew &&
 FROM eclipse-temurin:25-jre-jammy AS runtime
 
 # --only-upgrade pulls jammy-security fixes for packages already on the base image
-# (libssl3/openssl: CVE-2026-84782; apt/libapt-pkg6.0: CVE-2026-109518) without a
+# (libssl3/openssl: CVE-2026-84782; apt/libapt-pkg6.0: CVE-2026-109518;
+# libc6/libc-bin/locales: CVE-2026-136270) without a
 # general `apt-get upgrade -y` pulling in unrelated package churn.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
-    && apt-get install -y --only-upgrade libssl3 openssl apt libapt-pkg6.0 \
+    && apt-get install -y --only-upgrade libssl3 openssl apt libapt-pkg6.0 libc6 libc-bin locales \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 appuser
 
