@@ -48,6 +48,7 @@ contract:
     base-url: ${RESEND_BASE_URL:https://api.resend.com}
   notifications:
     allow-local-webhooks: ${CONTRACT_NOTIFICATIONS_ALLOW_LOCAL_WEBHOOKS:false}
+    base-url: ${FRONTEND_BASE_URL:http://localhost:3006}
 
 server:
   port: 8083

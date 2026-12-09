@@ -1,5 +1,6 @@
 package io.cartogra.contract.domain;
 
+import io.cartogra.contract.config.NotificationWebhookProperties;
 import io.cartogra.contract.infrastructure.email.EmailSender;
 import io.cartogra.contract.infrastructure.slack.WebhookSender;
 import io.cartogra.contract.repository.NotificationRuleRepository;
@@ -113,7 +114,8 @@ class BreakingChangeNotifierTest {
     }
 
     private BreakingChangeNotifier notifier() {
-        return new BreakingChangeNotifier(ruleRepository, webhookSender, emailSender, serviceRepository);
+        return new BreakingChangeNotifier(ruleRepository, webhookSender, emailSender, serviceRepository,
+                new NotificationWebhookProperties(false, "https://example.test"));
     }
 
     private static NotificationRule rule(UUID serviceId, boolean enabled, String slack, String teams, String email) {

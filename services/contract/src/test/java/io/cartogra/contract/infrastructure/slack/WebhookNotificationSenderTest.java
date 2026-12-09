@@ -10,19 +10,26 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpResponse;
 
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -56,16 +63,10 @@ class WebhookNotificationSenderTest {
         UUID rule = UUID.randomUUID();
         DeliveryAttemptRepository repository = mock(DeliveryAttemptRepository.class);
         WebhookNotificationSender sender = new WebhookNotificationSender(repository,
-                new TraceparentRequestInterceptor(), new NotificationWebhookProperties(false));
+                new TraceparentRequestInterceptor(), resolver(false));
         String url = "http://localhost:" + WIRE_MOCK.port() + "/hook";
 
-        List<DeliveryAttempt> rows;
-        Thread.currentThread().interrupt();
-        try {
-            rows = sender.send(tenant, rule, null, DeliveryAttempt.SLACK, url, "test text");
-        } finally {
-            Thread.interrupted();
-        }
+        List<DeliveryAttempt> rows = sender.send(tenant, rule, null, DeliveryAttempt.SLACK, url, "test text");
 
         assertThat(rows).hasSize(1);
         DeliveryAttempt row = rows.get(0);
@@ -83,7 +84,7 @@ class WebhookNotificationSenderTest {
         UUID tenant = UUID.randomUUID();
         DeliveryAttemptRepository repository = mock(DeliveryAttemptRepository.class);
         WebhookNotificationSender sender = new WebhookNotificationSender(repository,
-                new TraceparentRequestInterceptor(), new NotificationWebhookProperties(false));
+                new TraceparentRequestInterceptor(), resolver(false));
 
         List<DeliveryAttempt> rows = sender.send(tenant, UUID.randomUUID(), null, DeliveryAttempt.SLACK,
                 "http://10.0.0.1/hook", "test text");
@@ -108,7 +109,7 @@ class WebhookNotificationSenderTest {
             }
         };
         WebhookNotificationSender sender = new WebhookNotificationSender(repository, failing,
-                new NotificationWebhookProperties(true));
+                resolver(true));
         String url = "http://localhost:" + WIRE_MOCK.port() + "/hook";
 
         List<DeliveryAttempt> rows = sender.send(tenant, UUID.randomUUID(), null, DeliveryAttempt.SLACK, url,
@@ -129,7 +130,7 @@ class WebhookNotificationSenderTest {
         UUID rule = UUID.randomUUID();
         DeliveryAttemptRepository repository = mock(DeliveryAttemptRepository.class);
         WebhookNotificationSender sender = new WebhookNotificationSender(repository,
-                new TraceparentRequestInterceptor(), new NotificationWebhookProperties(true));
+                new TraceparentRequestInterceptor(), resolver(true));
         String url = "http://localhost:" + WIRE_MOCK.port() + "/hook";
         WIRE_MOCK.stubFor(post(urlPathEqualTo("/hook")).willReturn(aResponse().withStatus(200)));
 
@@ -144,5 +145,84 @@ class WebhookNotificationSenderTest {
         verify(repository).finish(eq(tenant), eq(row.id()), eq(200), isNull(),
                 eq(DeliveryAttempt.SENT), any(Instant.class));
         assertThat(WIRE_MOCK.findAll(postRequestedFor(urlPathEqualTo("/hook")))).hasSize(1);
+    }
+
+    private static PinnedDnsResolver resolver(boolean allowLocal) {
+        return new PinnedDnsResolver(new NotificationWebhookProperties(allowLocal, "https://example.test"));
+    }
+
+    private static InetAddress ip(String literal) {
+        try {
+            return InetAddress.getByName(literal);
+        } catch (UnknownHostException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0.1.2.3", "100.64.0.1", "100.127.255.254", "192.0.0.8", "198.18.0.1",
+            "198.19.255.254", "240.0.0.1", "255.255.255.255", "64:ff9b::a00:1", "64:ff9b:1::1", "2002:a00:1::1",
+            "::ffff:10.0.0.1", "fd00::1", "169.254.169.254", "127.0.0.1", "10.1.1.1"})
+    void blocklistRefusesAddress(String literal) {
+        assertThat(PinnedDnsResolver.isBlocked(ip(literal))).as(literal).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"100.63.255.255", "100.128.0.1", "198.17.255.255", "198.20.0.1", "8.8.8.8",
+            "2606:4700::1111"})
+    void blocklistPassesAddress(String literal) {
+        assertThat(PinnedDnsResolver.isBlocked(ip(literal))).as(literal).isFalse();
+    }
+
+    @Test
+    void ipv4MappedIpv6AddressIsAnIpv4Address() {
+        assertThat(ip("::ffff:10.0.0.1")).isInstanceOf(Inet4Address.class);
+    }
+
+    @Test
+    void resolverResolvesOnceAndReturnsTheCheckedAddress() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        PinnedDnsResolver resolver = new PinnedDnsResolver(
+                new NotificationWebhookProperties(false, "https://example.test"),
+                host -> new InetAddress[] {calls.getAndIncrement() == 0 ? ip("93.184.216.34") : ip("10.0.0.5")});
+
+        InetAddress[] addresses = resolver.resolve("hooks.example.test");
+
+        assertThat(addresses).containsExactly(ip("93.184.216.34"));
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void resolverThrowsWhenOneAddressIsBlocked() {
+        PinnedDnsResolver resolver = new PinnedDnsResolver(
+                new NotificationWebhookProperties(false, "https://example.test"),
+                host -> new InetAddress[] {ip("93.184.216.34"), ip("100.64.1.1")});
+
+        assertThatThrownBy(() -> resolver.resolve("hooks.example.test"))
+                .isInstanceOf(BlockedDestinationException.class);
+    }
+
+    @Test
+    void blockedResolutionWritesOneBlockedRowAndOpensNoConnection() {
+        DeliveryAttemptRepository repository = mock(DeliveryAttemptRepository.class);
+        PinnedDnsResolver blocked = new PinnedDnsResolver(
+                new NotificationWebhookProperties(false, "https://example.test"),
+                host -> new InetAddress[] {ip("100.64.1.1")});
+        WebhookNotificationSender sender = new WebhookNotificationSender(repository,
+                new TraceparentRequestInterceptor(), blocked);
+
+        List<DeliveryAttempt> rows = sender.send(UUID.randomUUID(), UUID.randomUUID(), null,
+                DeliveryAttempt.SLACK, "http://hooks.example.test:" + WIRE_MOCK.port() + "/hook", "text");
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).errorCode()).isEqualTo("BLOCKED_DESTINATION");
+        assertThat(WIRE_MOCK.findAll(postRequestedFor(urlPathEqualTo("/hook")))).isEmpty();
+    }
+
+    @Test
+    void localHostResolvesToLoopbackOnlyWhenAllowed() {
+        assertThat(resolver(true).resolve("localhost")).allMatch(InetAddress::isLoopbackAddress);
+        assertThatThrownBy(() -> resolver(false).resolve("localhost"))
+                .isInstanceOf(BlockedDestinationException.class);
     }
 }

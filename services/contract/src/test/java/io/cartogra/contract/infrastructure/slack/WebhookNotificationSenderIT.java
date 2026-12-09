@@ -3,6 +3,8 @@ package io.cartogra.contract.infrastructure.slack;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.cartogra.contract.AbstractContractIT;
+import io.cartogra.contract.config.NotificationWebhookProperties;
+import io.cartogra.web.client.TraceparentRequestInterceptor;
 import io.cartogra.contract.domain.DeliveryAttempt;
 import io.cartogra.contract.repository.DeliveryAttemptRepository;
 import org.junit.jupiter.api.AfterAll;
@@ -15,11 +17,15 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.net.InetAddress;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
@@ -32,6 +38,9 @@ class WebhookNotificationSenderIT extends AbstractContractIT {
 
     @Autowired
     private WebhookNotificationSender sender;
+
+    @Autowired
+    private TraceparentRequestInterceptor interceptor;
 
     @Autowired
     private DeliveryAttemptRepository logRepository;
@@ -149,6 +158,101 @@ class WebhookNotificationSenderIT extends AbstractContractIT {
         List<DeliveryAttempt> persisted = logRepository.listByRule(tenant, ruleId, 50, 0);
         assertThat(persisted).hasSize(1);
         assertThat(persisted.get(0).errorCode()).isEqualTo("HTTP_401");
+    }
+
+    private WebhookNotificationSender senderWith(boolean allowLocal, PinnedDnsResolver.Lookup lookup) {
+        var props = new NotificationWebhookProperties(allowLocal, "http://base.test");
+        return new WebhookNotificationSender(logRepository, interceptor, new PinnedDnsResolver(props, lookup));
+    }
+
+    private static InetAddress ip(int... octets) throws java.net.UnknownHostException {
+        byte[] b = new byte[octets.length];
+        for (int i = 0; i < b.length; i++) {
+            b[i] = (byte) octets[i];
+        }
+        return InetAddress.getByAddress(b);
+    }
+
+    // S-1 (BR-2): one lookup per send. The first answer is used. A second lookup would answer 10.0.0.5 and block.
+    @Test
+    void s1ResolvesOnceAndConnectsOnlyToFirstAddress() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID ruleId = UUID.randomUUID();
+        seedRule(tenant, ruleId);
+        AtomicInteger calls = new AtomicInteger();
+        var s = senderWith(true, host -> calls.incrementAndGet() == 1
+                ? new InetAddress[] {ip(127, 0, 0, 1)}
+                : new InetAddress[] {ip(10, 0, 0, 5)});
+        WIRE_MOCK.stubFor(post(urlPathEqualTo("/x")).willReturn(aResponse().withStatus(200)));
+
+        List<DeliveryAttempt> rows = s.send(tenant, ruleId, null, DeliveryAttempt.SLACK,
+                "http://localhost:" + WIRE_MOCK.port() + "/x", "t");
+
+        assertThat(calls.get()).isEqualTo(1);
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).outcome()).isEqualTo(DeliveryAttempt.SENT);
+        assertThat(WIRE_MOCK.findAll(postRequestedFor(urlPathEqualTo("/x")))).hasSize(1);
+    }
+
+    // S-2 (BR-2, BR-7)
+    @Test
+    void s2CgnatAddressIsBlockedWithoutConnection() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID ruleId = UUID.randomUUID();
+        seedRule(tenant, ruleId);
+        var s = senderWith(true, host -> new InetAddress[] {ip(100, 64, 1, 1)});
+
+        List<DeliveryAttempt> rows = s.send(tenant, ruleId, null, DeliveryAttempt.SLACK,
+                "http://hooks.example.test:" + WIRE_MOCK.port() + "/x", "t");
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).outcome()).isEqualTo(DeliveryAttempt.FAILED);
+        assertThat(rows.get(0).errorCode()).isEqualTo("BLOCKED_DESTINATION");
+        assertThat(WIRE_MOCK.findAll(anyRequestedFor(urlPathEqualTo("/x")))).isEmpty();
+        assertThat(logRepository.listByRule(tenant, ruleId, 50, 0)).hasSize(1);
+    }
+
+    // S-4 (BR-3)
+    @Test
+    void s4RedirectIsNotFollowedAndNotRetried() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID ruleId = UUID.randomUUID();
+        seedRule(tenant, ruleId);
+        var s = senderWith(true, InetAddress::getAllByName);
+        WIRE_MOCK.stubFor(post(urlPathEqualTo("/x")).willReturn(aResponse().withStatus(302)
+                .withHeader("Location", "http://127.0.0.2:" + WIRE_MOCK.port() + "/redirected")));
+
+        List<DeliveryAttempt> rows = s.send(tenant, ruleId, null, DeliveryAttempt.SLACK,
+                "http://localhost:" + WIRE_MOCK.port() + "/x", "t");
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).outcome()).isEqualTo(DeliveryAttempt.FAILED);
+        assertThat(rows.get(0).errorCode()).isEqualTo("HTTP_302");
+        assertThat(WIRE_MOCK.findAll(postRequestedFor(urlPathEqualTo("/x")))).hasSize(1);
+        assertThat(WIRE_MOCK.findAll(anyRequestedFor(urlEqualTo("/redirected")))).isEmpty();
+    }
+
+    // S-5 (BR-5)
+    @Test
+    void s5LocalWebhookFollowsTheFlag() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID ruleId = UUID.randomUUID();
+        seedRule(tenant, ruleId);
+        WIRE_MOCK.stubFor(post(urlPathEqualTo("/x")).willReturn(aResponse().withStatus(200)));
+        String url = "http://localhost:" + WIRE_MOCK.port() + "/x";
+
+        List<DeliveryAttempt> allowed = senderWith(true, InetAddress::getAllByName)
+                .send(tenant, ruleId, null, DeliveryAttempt.SLACK, url, "t");
+        assertThat(allowed).hasSize(1);
+        assertThat(allowed.get(0).outcome()).isEqualTo(DeliveryAttempt.SENT);
+        assertThat(WIRE_MOCK.findAll(postRequestedFor(urlPathEqualTo("/x")))).hasSize(1);
+
+        List<DeliveryAttempt> denied = senderWith(false, InetAddress::getAllByName)
+                .send(tenant, ruleId, null, DeliveryAttempt.SLACK, url, "t");
+        assertThat(denied).hasSize(1);
+        assertThat(denied.get(0).outcome()).isEqualTo(DeliveryAttempt.FAILED);
+        assertThat(denied.get(0).errorCode()).isEqualTo("BLOCKED_DESTINATION");
+        assertThat(WIRE_MOCK.findAll(postRequestedFor(urlPathEqualTo("/x")))).hasSize(1);
     }
 
     private void seedRule(UUID tenant, UUID ruleId) {
