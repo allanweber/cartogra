@@ -239,9 +239,9 @@ Stories are listed in execution order; numbers are kept stable for their issues,
 
 *Security*
 
-- [ ] **[I1] Webhook SSRF by DNS rebinding.** The check resolves the host, and then the HTTP client resolves it again. Pin the address that was checked, and add 100.64.0.0/10, 198.18.0.0/15, and `64:ff9b::/96` to the blocklist.
-- [ ] **[I6] Escape the notification text.** Escape the Slack and Teams markup (`<!channel>`, `<url|label>`) in the service name and the spec paths, limit the length of the message, and get the base URL from the configuration, not from the code.
-- [ ] **[I7] Refuse the keys of a deleted tenant.** Add `t.deleted_at IS NULL` to the API key lookup.
+- [x] **[I1] Webhook SSRF by DNS rebinding.** The check resolves the host, and then the HTTP client resolves it again. Pin the address that was checked, and add 100.64.0.0/10, 198.18.0.0/15, and `64:ff9b::/96` to the blocklist.
+- [x] **[I6] Escape the notification text.** Escape the Slack and Teams markup (`<!channel>`, `<url|label>`) in the service name and the spec paths, limit the length of the message, and get the base URL from the configuration, not from the code.
+- [x] **[I7] Refuse the keys of a deleted tenant.** Add `t.deleted_at IS NULL` to the API key lookup.
 
 *Performance*
 
