@@ -28,7 +28,7 @@ type RiskExposure = 'low' | 'medium' | 'high' | 'critical'
 
 function computeRiskScore(service: RegistryService): number {
   const health = normalizeHealth(service.healthStatus)
-  let score = health === 'down' ? 60 : health === 'degraded' ? 35 : 5
+  let score = health === 'down' ? 60 : health === 'degraded' || health === 'unknown' ? 35 : 5
   if (service.lastDeployedAt) {
     const days = (Date.now() - new Date(service.lastDeployedAt).getTime()) / 86400000
     score += Math.min(30, Math.floor(days * 1.5))
@@ -44,6 +44,7 @@ function deriveTeamHealth(services: RegistryService[]): ServiceHealth {
   const healths = services.map((s) => normalizeHealth(s.healthStatus))
   if (healths.includes('down')) return 'down'
   if (healths.includes('degraded')) return 'degraded'
+  if (healths.includes('unknown')) return 'unknown'
   return 'healthy'
 }
 
@@ -544,6 +545,7 @@ function HealthDot({ health }: { health: ServiceHealth }) {
         health === 'healthy' && 'bg-success',
         health === 'degraded' && 'bg-warning',
         health === 'down' && 'bg-critical',
+        health === 'unknown' && 'bg-muted-foreground',
       )}
     />
   )
@@ -558,6 +560,7 @@ function HealthBadge({ health }: { health: ServiceHealth }) {
         health === 'healthy' && 'border-success bg-success-subtle text-success',
         health === 'degraded' && 'border-warning bg-warning-subtle text-warning',
         health === 'down' && 'border-critical bg-critical-subtle text-critical',
+        health === 'unknown' && 'border-muted-foreground bg-muted text-muted-foreground',
       )}
     >
       <HealthDot health={health} />

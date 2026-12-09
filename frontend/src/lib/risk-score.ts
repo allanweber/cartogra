@@ -1,6 +1,6 @@
 import { normalizeHealth } from '#/lib/registry-types'
 
-import type { RegistryService } from '#/lib/registry-types'
+import type { RegistryService, ServiceHealth } from '#/lib/registry-types'
 
 export type RiskBand = 'low' | 'moderate' | 'high'
 
@@ -15,15 +15,22 @@ export interface RiskBreakdown {
   factors: RiskFactor[]
 }
 
+const HEALTH_FACTOR_LABEL: Record<ServiceHealth, string> = {
+  healthy: 'Health check passing',
+  degraded: 'Health degraded',
+  down: 'Service is down',
+  unknown: 'Health unknown',
+}
+
 // Weights are an internal triage heuristic, not a measured probability — the breakdown
 // below is what makes that legible instead of asking users to trust an opaque number.
 export function computeRiskBreakdown(service: RegistryService): RiskBreakdown {
   const health = normalizeHealth(service.healthStatus)
   const factors: RiskFactor[] = []
 
-  const healthPoints = health === 'down' ? 60 : health === 'degraded' ? 35 : 5
+  const healthPoints = health === 'down' ? 60 : health === 'degraded' || health === 'unknown' ? 35 : 5
   factors.push({
-    label: health === 'down' ? 'Service is down' : health === 'degraded' ? 'Health degraded' : 'Health check passing',
+    label: HEALTH_FACTOR_LABEL[health],
     points: healthPoints,
   })
 

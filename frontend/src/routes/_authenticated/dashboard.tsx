@@ -75,6 +75,7 @@ function DashboardPage() {
   const healthyCount = services.filter((s) => normalizeHealth(s.healthStatus) === 'healthy').length
   const degradedCount = services.filter((s) => normalizeHealth(s.healthStatus) === 'degraded').length
   const downCount = services.filter((s) => normalizeHealth(s.healthStatus) === 'down').length
+  const unknownCount = services.filter((s) => normalizeHealth(s.healthStatus) === 'unknown').length
 
   const healthScore = services.length > 0 ? Math.round((healthyCount / services.length) * 100) : 0
 
@@ -136,7 +137,7 @@ function DashboardPage() {
                 <div
                   className="flex h-2.5 overflow-hidden rounded-full bg-muted"
                   role="img"
-                  aria-label={`Health: ${healthyCount} healthy, ${degradedCount} degraded, ${downCount} down`}
+                  aria-label={`Health: ${healthyCount} healthy, ${degradedCount} degraded, ${downCount} down, ${unknownCount} unknown`}
                 >
                   <div
                     className="bg-success transition-all"
@@ -150,11 +151,16 @@ function DashboardPage() {
                     className="bg-critical transition-all"
                     style={{ width: `${services.length > 0 ? (downCount / services.length) * 100 : 0}%` }}
                   />
+                  <div
+                    className="bg-muted-foreground transition-all"
+                    style={{ width: `${services.length > 0 ? (unknownCount / services.length) * 100 : 0}%` }}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                   <LegendItem colorClass="bg-success" label="Healthy" count={healthyCount} />
                   <LegendItem colorClass="bg-warning" label="Degraded" count={degradedCount} />
                   <LegendItem colorClass="bg-critical" label="Down" count={downCount} />
+                  <LegendItem colorClass="bg-muted-foreground" label="Unknown" count={unknownCount} />
                   <Link
                     to="/catalog"
                     className="ml-auto flex items-center gap-1 text-primary hover:underline"

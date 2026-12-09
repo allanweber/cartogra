@@ -121,23 +121,26 @@ class ServiceFilterIT {
     }
 
     @Test
-    void filterByDegradedIncludesUnknown() throws Exception {
-        // New services start with UNKNOWN health — they must appear under health=degraded
+    void filterByUnknownIncludesNewServicesAndDegradedDoesNot() throws Exception {
         HttpResponse<String> created = HTTP.send(
                 post("/api/v1/registry/services", """
-                        {"name":"filter-degraded-unknown-svc"}"""), HttpResponse.BodyHandlers.ofString());
+                        {"name":"filter-unknown-svc"}"""), HttpResponse.BodyHandlers.ofString());
         assertThat(created.statusCode()).isEqualTo(201);
         String svcId = MAPPER.readTree(created.body()).get("data").get("id").asString();
 
+        assertThat(idsForHealth("unknown")).as("a new service has UNKNOWN health").contains(svcId);
+        assertThat(idsForHealth("degraded")).as("UNKNOWN is not DEGRADED").doesNotContain(svcId);
+    }
+
+    private List<String> idsForHealth(String health) throws Exception {
         HttpResponse<String> filtered = HTTP.send(
-                get("/api/v1/registry/services?health=degraded&limit=50"), HttpResponse.BodyHandlers.ofString());
+                get("/api/v1/registry/services?health=" + health + "&limit=100"), HttpResponse.BodyHandlers.ofString());
         assertThat(filtered.statusCode()).isEqualTo(200);
-        JsonNode items = MAPPER.readTree(filtered.body()).get("data").get("items");
-        boolean found = false;
-        for (JsonNode item : items) {
-            if (svcId.equals(item.get("id").asString())) { found = true; break; }
+        List<String> ids = new ArrayList<>();
+        for (JsonNode item : MAPPER.readTree(filtered.body()).get("data").get("items")) {
+            ids.add(item.get("id").asString());
         }
-        assertThat(found).as("new service with UNKNOWN health must appear under health=degraded filter").isTrue();
+        return ids;
     }
 
     @Test

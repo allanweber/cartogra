@@ -69,21 +69,43 @@ class KubernetesWorkerRemovalTest {
     }
 
     @Test
-    void resync_skipsAHeadlessService() {
+    void resync_skipsAHeadlessServiceWithTheSelectorOfAClusterIpService() {
         createNamespace("shop", TENANT_ID.toString());
-        createService("shop", "kafka");
-        client.services().inNamespace("shop").resource(new ServiceBuilder()
-                .withNewMetadata().withName("kafka-headless").withNamespace("shop").endMetadata()
-                .withNewSpec().withClusterIP("None").endSpec()
-                .build()).create();
+        createServiceWithSelector("shop", "kafka", null, Map.of("app", "kafka"));
+        createServiceWithSelector("shop", "kafka-headless", "None", Map.of("app", "kafka"));
 
         worker.resync();
 
         var captor = ArgumentCaptor.forClass(ServiceResyncedPayload.class);
         verify(producer).publishResynced(captor.capture());
         assertThat(captor.getValue().services()).containsExactly(new PresentService("shop", "kafka"));
-        verify(producer).publishDiscovered(any());
         verify(producer, never()).publishDiscovered(argThat(p -> "kafka-headless".equals(p.name())));
+    }
+
+    @Test
+    void resync_keepsAHeadlessServiceThatIsTheOnlyServiceOfItsPods() {
+        createNamespace("shop", TENANT_ID.toString());
+        createServiceWithSelector("shop", "postgres", "None", Map.of("app", "postgres"));
+        createServiceWithSelector("shop", "kafka", null, Map.of("app", "kafka"));
+
+        worker.resync();
+
+        var captor = ArgumentCaptor.forClass(ServiceResyncedPayload.class);
+        verify(producer).publishResynced(captor.capture());
+        assertThat(captor.getValue().services()).containsExactlyInAnyOrder(
+                new PresentService("shop", "postgres"), new PresentService("shop", "kafka"));
+        verify(producer).publishDiscovered(argThat(p -> "postgres".equals(p.name())));
+    }
+
+    @Test
+    void serviceEvent_forAHeadlessTwin_sendsNothing() {
+        createNamespace("shop", TENANT_ID.toString());
+        createServiceWithSelector("shop", "kafka", null, Map.of("app", "kafka"));
+        createServiceWithSelector("shop", "kafka-headless", "None", Map.of("app", "kafka"));
+
+        worker.handleServiceEvent("shop", "kafka-headless");
+
+        verify(producer, never()).publishDiscovered(any());
     }
 
     @Test
@@ -148,6 +170,14 @@ class KubernetesWorkerRemovalTest {
         client.services().inNamespace(namespace).resource(new ServiceBuilder()
                 .withNewMetadata().withName(name).withNamespace(namespace).endMetadata()
                 .withNewSpec().endSpec()
+                .build()).create();
+    }
+
+    private void createServiceWithSelector(String namespace, String name, String clusterIp,
+                                           Map<String, String> selector) {
+        client.services().inNamespace(namespace).resource(new ServiceBuilder()
+                .withNewMetadata().withName(name).withNamespace(namespace).endMetadata()
+                .withNewSpec().withClusterIP(clusterIp).withSelector(selector).endSpec()
                 .build()).create();
     }
 }

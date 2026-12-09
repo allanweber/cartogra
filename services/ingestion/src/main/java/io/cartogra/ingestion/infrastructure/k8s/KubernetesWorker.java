@@ -144,9 +144,10 @@ public class KubernetesWorker {
                 .filter(this::belongsToTenant)
                 .forEach(ns -> {
                     String namespace = ns.getMetadata().getName();
-                    kubernetesClient.services().inNamespace(namespace).list().getItems()
+                    List<Service> services = kubernetesClient.services().inNamespace(namespace).list().getItems();
+                    services.stream()
+                            .filter(svc -> !isHeadlessTwin(svc, services))
                             .forEach(svc -> {
-                                if (isHeadless(svc)) return;
                                 String name = svc.getMetadata().getName();
                                 present.add(new PresentService(namespace, name));
                                 try {
@@ -185,7 +186,11 @@ public class KubernetesWorker {
         Service svc = knownSvc != null
                 ? knownSvc
                 : kubernetesClient.services().inNamespace(namespace).withName(name).get();
-        if (svc == null || isHeadless(svc)) return;
+        if (svc == null) return;
+        if (isHeadless(svc)
+                && isHeadlessTwin(svc, kubernetesClient.services().inNamespace(namespace).list().getItems())) {
+            return;
+        }
 
         String healthStatus = knownEndpoints != null
                 ? computeHealthStatusFromEndpoints(knownEndpoints)
@@ -217,8 +222,27 @@ public class KubernetesWorker {
                 namespace, name, clusterName, deployment, healthStatus, tenantId);
     }
 
+    /**
+     * A headless Service with the same pod selector as a Service with a cluster IP is only a second DNS name for
+     * those pods, for example kafka-headless next to kafka. A headless Service that is the only Service of its pods
+     * stays in the catalog.
+     */
+    private static boolean isHeadlessTwin(Service svc, List<Service> namespaceServices) {
+        if (!isHeadless(svc)) return false;
+        Map<String, String> selector = selectorOf(svc);
+        if (selector.isEmpty()) return false;
+        return namespaceServices.stream()
+                .filter(other -> !isHeadless(other))
+                .anyMatch(other -> selector.equals(selectorOf(other)));
+    }
+
     private static boolean isHeadless(Service svc) {
         return svc.getSpec() != null && "None".equals(svc.getSpec().getClusterIP());
+    }
+
+    private static Map<String, String> selectorOf(Service svc) {
+        if (svc.getSpec() == null || svc.getSpec().getSelector() == null) return Map.of();
+        return svc.getSpec().getSelector();
     }
 
     /**

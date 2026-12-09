@@ -53,6 +53,11 @@ describe('computeRiskBreakdown — health', () => {
     expect(breakdown.factors).toContainEqual({ label: 'Health degraded', points: 35 })
   })
 
+  it('scores an unknown service at 35 points with an unknown-specific label', () => {
+    const breakdown = computeRiskBreakdown(service({ healthStatus: 'UNKNOWN', lastDeployedAt: daysAgo(0.1) }))
+    expect(breakdown.factors).toContainEqual({ label: 'Health unknown', points: 35 })
+  })
+
   it('scores a healthy service at 5 points with a passing-specific label', () => {
     const breakdown = computeRiskBreakdown(service({ healthStatus: 'HEALTHY', lastDeployedAt: daysAgo(0.1) }))
     expect(breakdown.factors).toContainEqual({ label: 'Health check passing', points: 5 })

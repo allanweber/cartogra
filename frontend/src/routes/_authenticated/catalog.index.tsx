@@ -26,7 +26,7 @@ import { PermissionGuard } from '#/components/PermissionGuard'
 const catalogSearchSchema = z.object({
   q: z.string().optional(),
   team: z.string().optional(),
-  health: z.enum(['healthy', 'degraded', 'down']).optional(),
+  health: z.enum(['healthy', 'degraded', 'down', 'unknown']).optional(),
   source: z.string().optional(),
   tech: z.array(z.string()).optional(),
   view: z.enum(['grid', 'list']).optional(),
@@ -45,6 +45,7 @@ const HEALTH_OPTIONS: Array<{ label: string; value: ServiceHealth | 'all'; dbVal
   { label: 'Healthy', value: 'healthy', dbValue: 'HEALTHY' },
   { label: 'Degraded', value: 'degraded', dbValue: 'DEGRADED' },
   { label: 'Down', value: 'down', dbValue: 'UNHEALTHY' },
+  { label: 'Unknown', value: 'unknown', dbValue: 'UNKNOWN' },
 ]
 
 const SOURCE_OPTIONS: Array<{ label: string; value: ScmSource | 'all' }> = [
@@ -181,6 +182,7 @@ function CatalogPage() {
     healthy: services.filter((s) => normalizeHealth(s.healthStatus) === 'healthy').length,
     degraded: services.filter((s) => normalizeHealth(s.healthStatus) === 'degraded').length,
     down: services.filter((s) => normalizeHealth(s.healthStatus) === 'down').length,
+    unknown: services.filter((s) => normalizeHealth(s.healthStatus) === 'unknown').length,
   }
 
   const pageDescription = isLoading ? undefined : `${total} service${total !== 1 ? 's' : ''}`
@@ -341,7 +343,7 @@ function CatalogPage() {
         {/* Health quick-filter chips + freshness indicator */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
-            {(['healthy', 'degraded', 'down'] as ServiceHealth[]).map((value) => (
+            {(['healthy', 'degraded', 'down', 'unknown'] as ServiceHealth[]).map((value) => (
               <Button
                 key={value}
                 variant="ghost"
@@ -359,6 +361,7 @@ function CatalogPage() {
                     value === 'healthy' && 'bg-success',
                     value === 'degraded' && 'bg-warning',
                     value === 'down' && 'bg-critical',
+                    value === 'unknown' && 'bg-muted-foreground',
                   )}
                 />
                 {value.charAt(0).toUpperCase() + value.slice(1)} ({healthCounts[value]})
@@ -607,6 +610,7 @@ function HealthDot({ health }: { health: ServiceHealth }) {
         health === 'healthy' && 'bg-success',
         health === 'degraded' && 'bg-warning',
         health === 'down' && 'bg-critical',
+        health === 'unknown' && 'bg-muted-foreground',
       )}
     />
   )
@@ -620,6 +624,7 @@ function HealthLabel({ health }: { health: ServiceHealth }) {
         health === 'healthy' && 'text-success',
         health === 'degraded' && 'text-warning',
         health === 'down' && 'text-critical',
+        health === 'unknown' && 'text-muted-foreground',
       )}
     >
       <HealthDot health={health} />
@@ -636,6 +641,7 @@ function HealthCell({ health }: { health: ServiceHealth }) {
         health === 'healthy' && 'text-success',
         health === 'degraded' && 'text-warning',
         health === 'down' && 'text-critical',
+        health === 'unknown' && 'text-muted-foreground',
       )}
     >
       <HealthDot health={health} />

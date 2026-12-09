@@ -386,9 +386,9 @@ public class JdbcServiceRepository implements ServiceRepository {
         }
         if (filter.healthStatus() != null) {
             ServiceHealthStatus requested = ServiceHealthStatus.fromString(filter.healthStatus());
-            if (requested == ServiceHealthStatus.DEGRADED) {
+            if (requested == ServiceHealthStatus.UNKNOWN) {
                 sql.append(" AND health_status IN (:healthStatuses)");
-                params.addValue("healthStatuses", List.of("degraded", "unknown", "probe_auth_failed"));
+                params.addValue("healthStatuses", List.of("unknown", "probe_auth_failed"));
             } else {
                 sql.append(" AND health_status = :healthStatus");
                 params.addValue("healthStatus", requested.toDbValue());

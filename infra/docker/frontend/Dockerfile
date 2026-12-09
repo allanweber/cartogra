@@ -56,9 +56,12 @@ RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
 # (CVE-2026-13221, CVE-2026-8376 and others fixed in 5.36.0-7+deb12u4).
 # The libpam packages get CVE-2025-6020 (fixed in 1.5.2-6+deb12u3).
 # libzstd1 (CVE-2026-124851) and zlib1g (CVE-2026-85091) get the deb12u1 fixes.
+# libc6 and libc-bin get CVE-2026-136270 (fixed in 2.36-9+deb12u15).
+# The util-linux packages get CVE-2026-53613 (fixed in 2.38.1-5+deb12u4).
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && apt-get install -y --only-upgrade libpcre2-8-0 perl-base \
     libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g \
+    libc6 libc-bin bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder --chown=node:node /app/frontend/dist ./dist
