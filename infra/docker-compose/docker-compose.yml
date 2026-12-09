@@ -274,6 +274,7 @@ services:
       INTERNAL_TOKEN_KEY: ${INTERNAL_TOKEN_KEY:?Set INTERNAL_TOKEN_KEY to at least 32 random bytes (openssl rand -base64 48)}
       RESEND_API_KEY: ${RESEND_API_KEY:-re_placeholder}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-no-reply@cartogra.dev}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:3006}
       REGISTRY_URI: http://registry:8081
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,metrics,info

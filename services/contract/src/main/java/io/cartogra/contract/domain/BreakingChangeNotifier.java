@@ -1,5 +1,6 @@
 package io.cartogra.contract.domain;
 
+import io.cartogra.contract.config.NotificationWebhookProperties;
 import io.cartogra.contract.infrastructure.email.EmailSender;
 import io.cartogra.contract.infrastructure.slack.WebhookSender;
 import io.cartogra.contract.repository.NotificationRuleRepository;
@@ -23,23 +24,27 @@ public class BreakingChangeNotifier {
     private final WebhookSender webhookSender;
     private final EmailSender emailSender;
     private final ServiceProjectionRepository serviceRepository;
+    private final NotificationWebhookProperties notificationProperties;
 
     public BreakingChangeNotifier(NotificationRuleRepository ruleRepository,
                                   WebhookSender webhookSender, EmailSender emailSender,
-                                  ServiceProjectionRepository serviceRepository) {
+                                  ServiceProjectionRepository serviceRepository,
+                                  NotificationWebhookProperties notificationProperties) {
         this.ruleRepository = ruleRepository;
         this.webhookSender = webhookSender;
         this.emailSender = emailSender;
         this.serviceRepository = serviceRepository;
+        this.notificationProperties = notificationProperties;
     }
 
     /** Loads the tenant-wide rule and the Service rule in one query, then sends their enabled destinations. */
     public void notifyBreaking(UUID tenantId, UUID serviceId, @Nullable UUID contractId, String serviceName,
                                UUID checkId, CheckResult result) {
-        String text = BreakingChangeMessage.render(serviceName, contractId, result).text();
+        BreakingChangeMessage message = BreakingChangeMessage.render(serviceName, contractId, result,
+                notificationProperties.baseUrl());
         for (NotificationRule rule : ruleRepository.findMatching(tenantId, serviceId)) {
             try {
-                sendToRule(tenantId, rule, checkId, text);
+                sendToRule(tenantId, rule, checkId, message);
             } catch (RuntimeException e) {
                 log.error("Notification delivery failed for rule {} of check {}", rule.id(), checkId, e);
             }
@@ -50,26 +55,26 @@ public class BreakingChangeNotifier {
     public List<DeliveryAttempt> testRule(UUID tenantId, NotificationRule rule) {
         String serviceName = rule.serviceId() == null ? "all services"
                 : serviceRepository.findName(tenantId, rule.serviceId()).orElse(rule.serviceId().toString());
-        String text = BreakingChangeMessage.test(serviceName, null).text();
-        return sendToRule(tenantId, rule, null, text);
+        BreakingChangeMessage message = BreakingChangeMessage.test(serviceName, null, notificationProperties.baseUrl());
+        return sendToRule(tenantId, rule, null, message);
     }
 
     private List<DeliveryAttempt> sendToRule(UUID tenantId, NotificationRule rule, @Nullable UUID checkId,
-                                             String text) {
+                                             BreakingChangeMessage message) {
         List<DeliveryAttempt> rows = new ArrayList<>();
         if (!rule.enabled()) {
             return rows;
         }
         if (rule.slackWebhookUrl() != null) {
             rows.addAll(webhookSender.send(tenantId, rule.id(), checkId, DeliveryAttempt.SLACK,
-                    rule.slackWebhookUrl(), text));
+                    rule.slackWebhookUrl(), message.slackText()));
         }
         if (rule.teamsWebhookUrl() != null) {
             rows.addAll(webhookSender.send(tenantId, rule.id(), checkId, DeliveryAttempt.TEAMS,
-                    rule.teamsWebhookUrl(), text));
+                    rule.teamsWebhookUrl(), message.teamsText()));
         }
         for (String email : rule.emailAddresses()) {
-            rows.addAll(emailSender.send(tenantId, rule.id(), checkId, email, text));
+            rows.addAll(emailSender.send(tenantId, rule.id(), checkId, email, message.emailText()));
         }
         return rows;
     }

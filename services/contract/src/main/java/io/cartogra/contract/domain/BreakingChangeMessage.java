@@ -4,69 +4,142 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.function.UnaryOperator;
 
-/** The text sent to Slack, Teams, and email for one breaking check or one rule test. */
-public record BreakingChangeMessage(String text) {
+/**
+ * The raw parts of one breaking check or one rule test, rendered as one text for each channel. Each value from
+ * outside the code is cut to a maximum length, then escaped for the channel.
+ */
+public record BreakingChangeMessage(
+        String serviceName,
+        boolean test,
+        String baselineVersion,
+        List<CompatibilityChange> changes,
+        List<Consumer> consumers,
+        @Nullable UUID contractId,
+        String baseUrl
+) {
 
-    public static final String BASE_URL = "https://cartogra.dev";
+    static final int MAX_VALUE_LENGTH = 200;
+    static final int MAX_CHANGES = 20;
+    static final int MAX_CONSUMERS = 20;
+    static final int MAX_TEXT_LENGTH = 3500;
+    private static final String ELLIPSIS = "…";
+    private static final String TEAMS_SPECIAL = "\\*_[]()#`<>";
 
-    public static BreakingChangeMessage render(String serviceName, @Nullable UUID contractId, CheckResult result) {
-        StringBuilder text = new StringBuilder();
-        appendHeader(text, serviceName, false);
-        text.append("Baseline version: ").append(result.baselineVersion()).append('\n');
-        appendChanges(text, result.changes());
-        appendConsumers(text, result.affectedConsumers());
-        appendLink(text, contractId);
-        return new BreakingChangeMessage(text.toString());
+    public static BreakingChangeMessage render(String serviceName, @Nullable UUID contractId, CheckResult result,
+                                               String baseUrl) {
+        return new BreakingChangeMessage(serviceName, false, String.valueOf(result.baselineVersion()),
+                result.changes(), result.affectedConsumers(), contractId, baseUrl);
     }
 
-    public static BreakingChangeMessage test(String serviceName, @Nullable UUID contractId) {
-        StringBuilder text = new StringBuilder();
-        appendHeader(text, serviceName, true);
-        text.append("Baseline version: n/a\n");
-        text.append("Changes: none\n");
-        appendConsumers(text, List.of());
-        appendLink(text, contractId);
-        return new BreakingChangeMessage(text.toString());
+    public static BreakingChangeMessage test(String serviceName, @Nullable UUID contractId, String baseUrl) {
+        return new BreakingChangeMessage(serviceName, true, "n/a", List.of(), List.of(), contractId, baseUrl);
     }
 
-    private static void appendHeader(StringBuilder text, String serviceName, boolean test) {
+    public String slackText() {
+        return build(BreakingChangeMessage::escapeSlack);
+    }
+
+    public String teamsText() {
+        return build(BreakingChangeMessage::escapeTeams);
+    }
+
+    public String emailText() {
+        return build(UnaryOperator.identity());
+    }
+
+    private String build(UnaryOperator<String> escape) {
+        StringBuilder body = new StringBuilder();
         if (test) {
-            text.append("[TEST] ");
+            body.append("[TEST] ");
         }
-        text.append("BREAKING contract change for ").append(serviceName).append('\n');
+        body.append("BREAKING contract change for ").append(value(serviceName, escape)).append('\n');
+        body.append("Baseline version: ").append(value(baselineVersion, escape)).append('\n');
+        appendChanges(body, escape);
+        appendConsumers(body, escape);
+        String link = linkLine();
+        int bodyLimit = Math.max(0, MAX_TEXT_LENGTH - link.length());
+        return cutText(body.toString(), bodyLimit) + link;
     }
 
-    private static void appendChanges(StringBuilder text, List<CompatibilityChange> changes) {
-        text.append("Changes: ").append(changes.size()).append('\n');
-        changes.forEach(change -> {
-            text.append("- ").append(change.rule().id()).append(": ").append(change.message());
-            String location = change.method() == null ? change.path()
-                    : change.method() + " " + change.path();
-            text.append(" at ").append(location);
+    private void appendChanges(StringBuilder body, UnaryOperator<String> escape) {
+        if (test) {
+            body.append("Changes: none\n");
+            return;
+        }
+        body.append("Changes: ").append(changes.size()).append('\n');
+        changes.stream().limit(MAX_CHANGES).forEach(change -> {
+            body.append("- ").append(value(change.rule().id(), escape)).append(": ")
+                    .append(value(change.message(), escape));
+            String path = value(change.path(), escape);
+            String location = change.method() == null ? path : value(change.method(), escape) + " " + path;
+            body.append(" at ").append(location);
             if (change.location() != null) {
-                text.append(' ').append(change.location());
+                body.append(' ').append(value(change.location(), escape));
             }
-            text.append('\n');
+            body.append('\n');
         });
-    }
-
-    private static void appendConsumers(StringBuilder text, List<Consumer> consumers) {
-        text.append("Affected Consumers: ").append(consumers.size()).append('\n');
-        if (!consumers.isEmpty()) {
-            text.append(consumers.stream()
-                    .map(consumer -> consumer.serviceName() == null
-                            ? consumer.serviceId().toString() : consumer.serviceName())
-                    .collect(Collectors.joining(", "))).append('\n');
+        if (changes.size() > MAX_CHANGES) {
+            body.append(ELLIPSIS).append(" and ").append(changes.size() - MAX_CHANGES).append(" more\n");
         }
     }
 
-    private static void appendLink(StringBuilder text, @Nullable UUID contractId) {
-        text.append("Contract: ").append(BASE_URL).append("/contracts");
+    private void appendConsumers(StringBuilder body, UnaryOperator<String> escape) {
+        body.append("Affected Consumers: ").append(consumers.size()).append('\n');
+        if (consumers.isEmpty()) {
+            return;
+        }
+        List<String> names = consumers.stream().limit(MAX_CONSUMERS)
+                .map(consumer -> value(consumer.serviceName() == null
+                        ? consumer.serviceId().toString() : consumer.serviceName(), escape))
+                .toList();
+        body.append(String.join(", ", names));
+        if (consumers.size() > MAX_CONSUMERS) {
+            body.append(", ").append(ELLIPSIS).append(" and ").append(consumers.size() - MAX_CONSUMERS)
+                    .append(" more");
+        }
+        body.append('\n');
+    }
+
+    private String linkLine() {
+        StringBuilder link = new StringBuilder("Contract: ").append(baseUrl).append("/contracts");
         if (contractId != null) {
-            text.append('/').append(contractId);
+            link.append('/').append(contractId);
         }
-        text.append('\n');
+        return link.toString();
+    }
+
+    private static String value(String raw, UnaryOperator<String> escape) {
+        String cut = raw.length() > MAX_VALUE_LENGTH
+                ? raw.substring(0, MAX_VALUE_LENGTH) + ELLIPSIS : raw;
+        return escape.apply(cut);
+    }
+
+    private static String cutText(String body, int limit) {
+        if (body.length() <= limit) {
+            return body;
+        }
+        String cut = body.substring(0, Math.max(0, limit - ELLIPSIS.length() - 1));
+        if (!cut.isEmpty() && Character.isHighSurrogate(cut.charAt(cut.length() - 1))) {
+            cut = cut.substring(0, cut.length() - 1);
+        }
+        return cut + ELLIPSIS + "\n";
+    }
+
+    static String escapeSlack(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    static String escapeTeams(String value) {
+        StringBuilder out = new StringBuilder(value.length() + 8);
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (TEAMS_SPECIAL.indexOf(c) >= 0) {
+                out.append('\\');
+            }
+            out.append(c);
+        }
+        return out.toString();
     }
 }

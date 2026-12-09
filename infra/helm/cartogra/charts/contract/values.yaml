@@ -9,6 +9,7 @@ env:
   REGISTRY_URI: http://registry:8081
   OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
   RESEND_FROM_EMAIL: no-reply@cartogra.dev
+  FRONTEND_BASE_URL: "https://{{ .Values.global.host }}"
   MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,metrics,info
 
 image:

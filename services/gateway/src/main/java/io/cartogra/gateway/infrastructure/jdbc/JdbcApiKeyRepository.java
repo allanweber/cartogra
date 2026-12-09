@@ -34,6 +34,7 @@ public class JdbcApiKeyRepository implements ApiKeyRepository {
             WHERE k.key_hash = :hash
               AND k.revoked_at IS NULL
               AND k.deleted_at IS NULL
+              AND t.deleted_at IS NULL
               AND (k.expires_at IS NULL OR k.expires_at > now())
             """;
         return jdbc.query(sql, new MapSqlParameterSource("hash", keyHash), JdbcApiKeyRepository::mapRow)
