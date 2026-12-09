@@ -28,7 +28,7 @@ The Phase 5 gate (`plans/038-phase-5-gate/record.md`, `/improve` table) found th
 
 ## Business rules
 ### I1: webhook SSRF
-- **BR-1**: The webhook client is Apache HttpClient 5 (`org.apache.httpcomponents.client5:httpclient5`), through Spring `HttpComponentsClientHttpRequestFactory`. The Spring Boot BOM gives the version. No version is fixed in Gradle.
+- **BR-1**: The webhook client is Apache HttpClient 5 (`org.apache.httpcomponents.client5:httpclient5`), through Spring `HttpComponentsClientHttpRequestFactory`. The root `build.gradle.kts` fixes httpclient5 5.6.5, httpcore5 5.4.4, and httpcore5-h2 5.4.4 in its list of CVE overrides. The BOM version (5.5.2 with httpcore5 5.3.6) has CVE-2026-54399 and CVE-2026-54428.
 - **BR-2**: A `DnsResolver` of the webhook client resolves the host and checks each address with BR-4. If one address is blocked, the resolver throws `BlockedDestinationException` and the client opens no connection. If all addresses pass, the resolver returns them, and the client connects only to them. The code does not resolve the host a second time.
 - **BR-3**: The client does not follow redirects (`disableRedirectHandling()`). A 3xx response is a final `FAILED` attempt with the code `HTTP_3xx`, and it gets no retry.
 - **BR-4**: The blocklist refuses these addresses:
@@ -135,3 +135,6 @@ The Phase 5 gate (`plans/038-phase-5-gate/record.md`, `/improve` table) found th
 - `infra/helm/cartogra/charts/contract/values.yaml`, `infra/docker-compose/docker-compose.yml`.
 - `services/gateway/.../infrastructure/jdbc/JdbcApiKeyRepository.java`.
 - `docs/roadmap.md`: tick I1, I6, and I7.
+
+## Changes during execution
+- 2026-12-09: BR-1 changed. The BOM gave httpclient5 5.5.2 with httpcore5 5.3.6, and the Trivy scan of the contract image found CVE-2026-54399 and CVE-2026-54428 (HIGH). The user chose to upgrade httpclient5 to 5.6.5. The BOM also fixes the httpcore5 version, so httpcore5 and httpcore5-h2 get 5.4.4 too, in the root list of CVE overrides.
