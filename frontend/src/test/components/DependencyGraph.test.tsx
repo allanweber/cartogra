@@ -50,6 +50,14 @@ describe('nodeAppearance', () => {
     expect(appearance.glyph).toBe('')
   })
 
+  it.each(['UNKNOWN', 'PROBE_AUTH_FAILED'])('marks a %s node as unknown with a neutral fill and a dotted stroke', (status) => {
+    const appearance = nodeAppearance(node({ healthStatus: status as 'UNKNOWN' }))
+    expect(appearance.ariaLabel).toBe('payments, unknown')
+    expect(appearance.fill).toBe('var(--color-muted-foreground)')
+    expect(appearance.strokeDasharray).toBe('1,2')
+    expect(appearance.glyph).toBe('')
+  })
+
   it('marks a down node with a thicker stroke and an exclamation glyph', () => {
     const appearance = nodeAppearance(node({ healthStatus: 'UNHEALTHY', tier: 'STANDARD' }))
     expect(appearance.ariaLabel).toBe('payments, down, standard tier')

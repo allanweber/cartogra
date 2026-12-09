@@ -493,6 +493,7 @@ export function TeamDialog({
                                     health === 'healthy' && 'bg-success',
                                     health === 'degraded' && 'bg-warning',
                                     health === 'down' && 'bg-critical',
+                                    health === 'unknown' && 'bg-muted-foreground',
                                   )}
                                   aria-hidden="true"
                                 />

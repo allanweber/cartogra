@@ -64,13 +64,15 @@ function linkKey(source: string, target: string, protocol: GraphEdge['protocol']
 }
 
 const healthColor = scaleOrdinal<string, string>()
-  .domain(['healthy', 'degraded', 'down'])
-  .range(['var(--color-success)', 'var(--color-warning)', 'var(--color-critical)'])
+  .domain(['healthy', 'degraded', 'down', 'unknown'])
+  .range(['var(--color-success)', 'var(--color-warning)', 'var(--color-critical)', 'var(--color-muted-foreground)'])
 
-// Health is never signaled by fill color alone: degraded nodes get a dashed outline
-// and down nodes get an exclamation glyph, so the state also reads for color-blind users.
+// Health is never signaled by fill color alone: degraded nodes get a dashed outline, unknown nodes a dotted
+// outline, and down nodes an exclamation glyph, so the state also reads for color-blind users.
 function healthDasharray(health: ServiceHealth): string | null {
-  return health === 'degraded' ? '3,2' : null
+  if (health === 'degraded') return '3,2'
+  if (health === 'unknown') return '1,2'
+  return null
 }
 
 // Settle instantly instead of animating — D3's tick loop is JS-driven, so the global

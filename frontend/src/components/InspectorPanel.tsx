@@ -24,6 +24,7 @@ function healthDotClass(healthStatus: GraphNode['healthStatus']): string {
   const health = normalizeHealth(healthStatus)
   if (health === 'down') return 'bg-critical'
   if (health === 'degraded') return 'bg-warning'
+  if (health === 'unknown') return 'bg-muted-foreground'
   return 'bg-success'
 }
 

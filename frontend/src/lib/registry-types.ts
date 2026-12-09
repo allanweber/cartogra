@@ -1,4 +1,4 @@
-export type ServiceHealth = 'healthy' | 'degraded' | 'down'
+export type ServiceHealth = 'healthy' | 'degraded' | 'down' | 'unknown'
 export type ServiceTierValue = 'CRITICAL' | 'STANDARD' | 'EXPERIMENTAL'
 export type ServiceHealthStatus = 'HEALTHY' | 'DEGRADED' | 'UNHEALTHY' | 'PROBE_AUTH_FAILED' | 'UNKNOWN'
 export type ScmSource = 'github' | 'gitlab' | 'azuredevops' | 'bitbucket' | 'kubernetes'
@@ -100,7 +100,7 @@ export function normalizeHealth(raw: string): ServiceHealth {
   if (upper === 'HEALTHY') return 'healthy'
   if (upper === 'DEGRADED') return 'degraded'
   if (upper === 'UNHEALTHY' || upper === 'DOWN') return 'down'
-  return 'degraded'
+  return 'unknown'
 }
 
 export const SCM_LABEL: Record<string, string> = {

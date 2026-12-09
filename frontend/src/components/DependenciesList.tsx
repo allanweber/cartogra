@@ -21,6 +21,7 @@ type Direction = 'upstream' | 'downstream'
 function healthDotClass(health: ServiceHealth): string {
   if (health === 'down') return 'bg-critical'
   if (health === 'degraded') return 'bg-warning'
+  if (health === 'unknown') return 'bg-muted-foreground'
   return 'bg-success'
 }
 
