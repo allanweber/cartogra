@@ -265,6 +265,22 @@ class OtlpIntakeIT extends AbstractGatewayIT {
     }
 
 
+    /** S-11 (BR-16): a key of a deleted tenant gets 401 and writes no record. */
+    @Test
+    void keyOfADeletedTenantIsUnauthorized() throws Exception {
+        UUID deletedTenant = UUID.randomUUID();
+        seedTenant(deletedTenant, "business", null, null);
+        String raw = "ctg_live_" + UUID.randomUUID();
+        seedKey(raw, deletedTenant, new String[] {"spans:write"}, null);
+        byte[] body = request(deletedTenant, spanBuilder().build()).toByteArray();
+        assertThat(post(raw, PROTOBUF, null, body).status()).isEqualTo(200);
+
+        superuserJdbc().update("UPDATE tenants SET deleted_at = now() WHERE id = :id",
+            new MapSqlParameterSource("id", deletedTenant));
+
+        assertThat(post(raw, PROTOBUF, null, body).status()).isEqualTo(401);
+    }
+
     @Test
     void refusesWrongCredentials() throws Exception {
         String revoked = "ctg_live_" + UUID.randomUUID();

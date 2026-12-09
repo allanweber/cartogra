@@ -124,6 +124,19 @@ class JdbcApiKeyRepositoryIT extends AbstractGatewayIT {
         assertThat(authenticator.authenticate("ctg_expired")).isEmpty();
     }
 
+    /** S-11 (BR-16). */
+    @Test
+    void keyOfADeletedTenantIsNotFound() {
+        seed("ctg_deleted_tenant", null, null);
+        assertThat(authenticator.authenticate("ctg_deleted_tenant")).isPresent();
+
+        superuserJdbc().update("UPDATE tenants SET deleted_at = now() WHERE id = :id",
+            new MapSqlParameterSource("id", tenantId));
+
+        assertThat(authenticator.authenticate("ctg_deleted_tenant")).isEmpty();
+        assertThat(authenticator.authenticate("ctg_deleted_tenant")).isEmpty();
+    }
+
     @Test
     @NoTenantScope
     void lookupNeedsTheSystemScopeBecauseOfRls() {
